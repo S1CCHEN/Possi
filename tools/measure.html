@@ -1,0 +1,90 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<pre id="out" style="color:#0f0;font:12px monospace"></pre>
+<script>
+function analyze(src, cb) {
+  var img = new Image();
+  img.onload = function () {
+    var W = img.naturalWidth, H = img.naturalHeight;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    var d = g.getImageData(0, 0, W, H).data;
+    function px(x, y) { var i = (y * W + x) * 4; return [d[i], d[i+1], d[i+2]]; }
+    // 1) 黑胶盘：左半区里接近黑且成片
+    var minX = W, maxX = -1, minY = H, maxY = -1;
+    for (var y = 0; y < H; y++) {
+      for (var x = 0; x < W * 0.6; x++) {
+        var p = px(x, y);
+        if (p[0] < 70 && p[1] < 70 && p[2] < 70) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+      }
+    }
+    var disc = { x0: minX, x1: maxX, y0: minY, y1: maxY, cx: (minX+maxX)/2, cy: (minY+maxY)/2, D: Math.max(maxX-minX, maxY-minY) };
+    // 2) 白臂：连通域（只在上半 / 盘附近，避开右侧歌词）
+    var white = new Uint8Array(W * H), stack = [];
+    for (var yy = 0; yy < H; yy++) {
+      for (var xx = 0; xx < W; xx++) {
+        if (xx > W * 0.62) continue;
+        var q = px(xx, yy);
+        if (q[0] > 205 && q[1] > 205 && q[2] > 205) {
+          if (yy < disc.y0 + disc.D * 0.55) white[yy*W+xx] = 1;
+        }
+      }
+    }
+    var best = null;
+    for (var yy2 = 0; yy2 < H; yy2++) {
+      for (var xx2 = 0; xx2 < W * 0.62; xx2++) {
+        if (!white[yy2*W+xx2]) continue;
+        var n = 0, bx0 = xx2, bx1 = xx2, by0 = yy2, by1 = yy2, sumx = 0, sumy = 0;
+        stack.push(xx2, yy2); white[yy2*W+xx2] = 0;
+        while (stack.length) {
+          var cy = stack.pop(), cx = stack.pop();
+          n++; sumx += cx; sumy += cy;
+          if (cx < bx0) bx0 = cx; if (cx > bx1) bx1 = cx;
+          if (cy < by0) by0 = cy; if (cy > by1) by1 = cy;
+          for (var k = -1; k <= 1; k++) for (var m = -1; m <= 1; m++) {
+            var nx = cx + m, ny = cy + k;
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+            if (white[ny*W+nx]) { white[ny*W+nx] = 0; stack.push(nx, ny); }
+          }
+        }
+        if (!best || n > best.n) best = { n: n, x0: bx0, x1: bx1, y0: by0, y1: by1 };
+      }
+    }
+    // 3) 每一行的宽度（找球径 / 管径 / 唱头）
+    var rows = [];
+    for (var ry = best.y0; ry <= best.y1; ry++) {
+      var lo = 1e9, hi = -1;
+      for (var rx = best.x0; rx <= best.x1; rx++) {
+        var pp = px(rx, ry);
+        if (pp[0] > 205 && pp[1] > 205 && pp[2] > 205 && rx < W*0.62) { if (rx < lo) lo = rx; if (rx > hi) hi = rx; }
+      }
+      if (hi >= 0) rows.push({ y: ry, w: hi - lo + 1, lo: lo, hi: hi });
+    }
+    var maxRow = rows.reduce(function (a, b) { return b.w > a.w ? b : a; }, rows[0]);
+    cb({
+      W: W, H: H,
+      disc: { cx: Math.round(disc.cx), cy: Math.round(disc.cy), D: Math.round(disc.D), top: disc.y0 },
+      arm: best,
+      ballW: rows.slice(0, 12).reduce(function (a,b){ return b.w>a.w?b:a; }, rows[0]).w,
+      maxRow: maxRow,
+      lastRow: rows[rows.length-1],
+      // 归一化：以盘径 D = 100，盘心为 (50,50)
+      ballCx: +(((best.x0 + 4) - disc.cx) / disc.D * 100 + 50).toFixed(1),
+      armTopRel: +((best.y0 - disc.cy) / disc.D * 100).toFixed(1),
+      headX: +((best.x1 - disc.cx) / disc.D * 100 + 50).toFixed(1),
+      headY: +((best.y1 - disc.cy) / disc.D * 100).toFixed(1),
+      tubeW: rows[Math.floor(rows.length * 0.55)].w
+    });
+  };
+  img.src = src;
+}
+var results = {};
+var pend = 2;
+function done(k, v) { results[k] = v; if (--pend === 0) document.getElementById('out').textContent = JSON.stringify(results, null, 1); }
+analyze('../shots/ref/arm_close.jpg', function (r) { done('close', r); });
+analyze('../shots/ref/arm_open.jpg', function (r) { done('open', r); });
+</script></body></html>

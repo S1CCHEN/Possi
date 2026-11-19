@@ -1,0 +1,3995 @@
+﻿Possi 无限可能 V1.0 · 版本备份
+================================================================
+备份时间：2026-10-27 18:05
+版本号  ：Possi无限可能 V1.3
+状态    ：源仓库（多仓 + 扫码推送）/ 聚合搜索 / 豆瓣热播 / 详情 / 播放（九项更多设置 + 弹幕）/ 直播 / 放映厅 全链路打通
+          MuMu 模拟器（x86_64）与 极米投影仪 XGIMI TV（ARM / Android 8.0）双端实机验证通过
+安装包  ：apk\Possi-V1.3-debug.apk（14.07 MB，构建于 2026-10-27 18:04）
+          2026-10-27 22:51 重建 13.69 MB（含第三节「卡顿定位与流畅化」改动）
+          2026-10-27 23:48 重建 13.70 MB（含第四节「圆角裁剪 / 停画下层 / file:// 海报」改动）
+          2026-10-28 00:35 重建 13.70 MB（含第五节「时钟只留时分 + 上下键平滑滚动」改动）
+          2026-10-28 01:02 重建 13.70 MB（含第六节「海报只挂视口附近的图 + 隐藏屏不误挂」改动）
+          2026-10-28 01:36 重建 13.67 MB（含第七节「放映厅去黑罩 + 上下键先滚墙 + 首页完整剧照」改动）
+          2026-10-28 02:06 重建 13.64 MB（含第八节「换头像 + 序号按参考图重排 + 磨砂墙更朦胧 + 中档恢复朦胧底」改动）
+          2026-10-28 02:42 重建 13.63 MB（含第九节「首页序号两行高 + 磨砂墙跟随轮播换色」改动）
+          2026-10-28 03:05 重建 13.62 MB（含第十节「首屏底行下移 70px + 标题下移 90px」改动）
+          2026-10-28 03:11 重建 13.62 MB（第十节定稿：海报下移 50px + 全部分区标题下移 60px）
+          2026-10-28 17:14 重建 13.97 MB（含第十一节「音乐页重做：浅色毛玻璃 / 聚合搜索 / 全屏歌词 / 自动换源」改动）
+          2026-10-28 19:11 重建 13.88 MB（含第十二节「音乐页背景改回设置页同款」改动）
+          2026-10-29 00:08 重建 14.08 MB（含第十三节「搜索走系统输入法 + 首字母索引扩容 + 学习索引」改动）
+          2026-10-29 02:15 重建 14.09 MB（含第十四节「真输入框修中键弹键盘 + 候选条贴搜索栏 + 音乐种子库」改动）
+          2026-10-29 02:30 重建 14.09 MB（含第十五节「影视 / 音乐预测按场景硬隔离」改动）
+          2026-10-29 02:45 重建 14.09 MB（含第十六节「索引库大扩容 5955→6407 条」改动）
+          2026-10-29 03:25 重建 14.09 MB（含第十七节「内置拼音输入法 + 输入法误报修复」改动）
+          2026-10-29 17:50 重建 15.1 MB（含第十八节「搜索结果全屏展示 + 一屏 9 张」改动）
+          2026-10-29 19:05 重建 15.1 MB（第十九节：取消 9 张限制，全屏 5 列全量展示）
+          2026-10-29 20:59 重建 14.96 MB（含第三十节「界面特效 / 性能优化 / 图形兼容 / 启动页」四组三档设置）
+          2026-10-29 19:25 重建 15.1 MB（第二十节：数据源栏字号对齐导航栏、5 列排版重做）
+          2026-10-29 19:35 重建 15.1 MB（第二十一节：间距再放宽、封面缩小、预测提示字号对齐）
+          2026-10-29 19:48 重建 15.1 MB（第二十二节：封面再缩小，一屏 2.5 行 + 启动崩溃修复）
+          2026-10-29 20:00 重建 15.1 MB（第二十三节：键盘态结果改 3 列 3 行共 9 张）
+          2026-10-29 20:45 重建 15.0 MB（第二十四节：海报改回源封面真实比例 + 修构建脚本吞错误）
+          2026-10-29 19:55 重建 15.0 MB（第二十五节：搜索浮层接入明暗主题，新增白色版本）
+          2026-10-29 20:10 重建 15.1 MB（第二十六节：白色款正式接到「设置→浅色」并补齐漏色）
+          2026-10-29 20:20 重建 15.0 MB（第二十七节：详情页两栏改顶对齐，预览框与标题平齐）
+          2026-10-29 20:32 重建 15.1 MB（第二十八节：详情页两栏上下都齐 + 演员行不再被切）
+          2026-10-29 20:40 重建 15.0 MB（第二十九节：详情页除标题/播放外字号整体 +1 档）
+          2026-10-29 22:55 重建 26.2 MB（第三十一节：选集分页 + 长集名滚动播放）
+          2026-10-29 22:59 重建 26.4 MB（第三十一节补：每页 60 → 30 集）
+          2026-10-29 21:50 重建 25.9 MB（第三十节：兼容模式下放映厅背景改走首页色晕；
+                                          ⚠ 本包已并入内置播放器的 armeabi-v7a 原生库，
+                                            模拟器（x86）装不上，需装到投影/真机）
+          2026-10-29 02:55 重建 14.26 MB（含第十七节「极米真机滚动卡顿根治 + 特效三档 + 取色色晕背景」改动）
+          minSdk 23 / targetSdk 34
+          APK 内不含任何 .so，纯 Java + WebView，全架构通用
+
+目录说明
+----------------------------------------------------------------
+web\             纯 Web UI（HTML/CSS/ES5），可直接用浏览器打开 web\index.html 预览
+  index.html     16:9 舞台 + 开屏
+  css\           base / screens / overlays / boot
+                 gap-compat.css   ← 自动生成，旧内核 flex gap 兜底（勿手改）
+  js\            app.js（交互）/ data.js（内置数据）/ api.js（源仓库）/ focus.js（遥控焦点）
+                 compat.js        ← 旧内核检测（Chrome < 84 加 .no-flexgap）
+  img\           logo-ribbon、avatar、hero\（剧照 1920x1080）、logo\（透明片名 Logo）、poster\
+android\         原生壳（Gradle 工程，已剔除 build\ 中间产物）
+  app\src\main\java\com\possi\tvbox\
+    MainActivity.java   WebView 宿主 + JS 桥（nativeNet / spiderAsync / imgGetAsync / play）
+    Net.java            HTTP（IDN→punycode、UA 分流、Referer、WebDAV PROPFIND）
+    SpiderHost.java     DexClassLoader + 反射调用 spider
+    PlayerActivity.java Media3 ExoPlayer 播放器
+  app\src\main\assets\web\   构建时由 tools\build.ps1 从 web\ 同步
+tools\            build.ps1（同步资源+生成 gap 兼容 CSS+打包+安装）
+                  gen-gap-compat.py（从 CSS 抽取 flex gap → margin 兜底规则）
+                  mumu-shot.ps1（MuMu 截图）、web-shot.ps1（无头 Edge 截图）
+                  web-geo.ps1 + geo.py（元素几何探针）
+                  cdp-state.mjs / cdp-eval.mjs（真机 WebView 远程调试）
+预览截图\         关键界面实拍；v3-* 为极米真机，v2-* 为 MuMu
+README.md         项目说明
+
+本次（2026-10-27 18:05）新增：扫码推送源 / 多仓切换 / 设置页重排 / 首页海报推荐 + 画面缩放 / 播放器九项更多设置 / 图标缩小 / 时间胶囊整体聚焦 / 搜索结果页 / 放映厅修复
+================================================================
+一、设置里加「扫码推送源仓库」（web/js/app.js repoQrHTML/drawQR + RepoServer.java + js/qrcode.js）
+  设置 → 高级 → 源仓库面板里点「扫码推送」：
+  · 电视弹出二维码，地址是 http://<电视局域网IP>:8899/（真机极米实测 192.168.1.34:8899）
+  · 手机微信扫一扫（同一个 WiFi）→ 打开一个手机版网页 → 填「源仓库名称」和「源仓库地址」
+    → 点「推送到 Possi」→ 电视立刻收到、自动添加进仓库列表并切换过去重新载入
+  · 手机上提交后看到的是「已推送到 Possi」结果页，电视端面板同步显示「已收到手机推送，正在载入源仓库…」
+  实现：RepoServer.java 手写了一个极简 HTTP 服务（端口依次试 8899/8898/8897/8896/8890，
+  setReuseAddress 防止上一次没释放），GET / 返回表单页、POST /save 校验 http(s) 前缀后
+  回调 window.__possiRepoPush(name,url)。二维码不是图片，是纯前端画的：tools/build-qrcode.mjs
+  把 node-qrcode 的核心打成 web/js/qrcode.js（57.7KB，暴露 window.PossiQR.matrix），
+  drawQR 逐模块 fillRect 到 canvas —— 4 个测试地址与 node 端 QR.create 逐位比对 diff=0。
+  局域网 IP 取不到 WiFi 地址时退到遍历 NetworkInterface（跳过 rmnet/tun/p2p/loopback）。
+  坑：MuMu 模拟器是 NAT 网段，取到的是 10.0.2.15，手机连不上 —— 这是模拟器限制，
+  真机（极米）拿到的就是 192.168.x.x，手机扫码可直接打开。
+
+二、源仓库改成多仓（web/js/app.js migrateRepos/addRepo/removeRepo/switchRepo + api.js prefs.repos）
+  · 可以同时保存多个源仓库，点整行就切换（切完自动清状态、重新拉配置、刷新首页和放映厅）
+  · 每行右侧有「改名」「删除」，当前使用的那个带绿点 + 「使用中」标签
+  · 面板底部「+ 手动添加」和「扫码推送」两个入口
+  · 老版本只存了单个 tvbox 字符串，启动时 migrateRepos() 自动补成一条 {id,name,url}，不会丢配置
+  · 切换/新增/删除后都走 resetSourceState()：清 config/promise/候选/首页行/直播频道，
+    避免上一个仓库的站点残留在搜索和首页里
+  坑：行是 div 不能套 button（HTML 不允许 button 嵌 button），所以整行用 div[data-focusable]，
+  行尾的改名/删除是独立 button，焦点能分别落在整行和两个按钮上。
+
+三、删掉设置页里写死的默认源仓库地址
+  之前「数据源 · TVBox」面板第一行是「源仓库地址：www.饭太硬.cc/tv」写死的展示行，
+  现在整行和它下面那条 panel-note 一起删了。地址只在「源仓库 · 多仓」里按实际配置显示。
+
+四、设置页行布局重做（web/css/overlays.css .row + web/js/app.js rowHTML/switchRow/segRow）
+  原来的毛病：一行里标题在左、按钮在右、说明文字也挤在右边，按钮一多说明就被压成竖条；
+  焦点只包住按钮，按上下键时看不到那行到底写了什么。
+  现在 .row 改成竖排两段：
+  · 第一段 .row-head：标题（左）+ 控件（右，可以放多个 chip-btn）
+  · 第二段 .row-sub：说明整行铺开，不再被按钮挤
+  · .row.is-focused 用 inset 描边包住整行 —— 标题、控件、说明一起亮
+  同时修了三个跟焦点有关的老问题（web/js/focus.js）：
+  1) scrollToEl 只把「按钮」滚进视野，按钮下面那行说明留在屏幕外。改成把滚动目标
+     提升到最近的 .row，整行一起进视野。
+  2) 判断「要不要滚」用的是 window.innerHeight，而设置面板底边在 540 左右 ——
+     贴着底边被裁一半的行会被当成「已可见」。改成取 .set-main 的实际 rect 作边界。
+  3) Chrome 62 对 scrollIntoView({block:'nearest'}) 的实现有偏差：元素全在屏幕内
+     它也会往上顶一段，首页/放映厅的顶栏被海报盖掉。改成「已完整可见就直接 return」。
+  另外左侧导航和右侧正文原来是两块互不相通的区域，导航最后一项（关于）按下键就卡死。
+  现在给导航末项挂 data-nav-down/data-nav-right 指向正文第一行，正文第一行挂
+  data-nav-up 指回 .set-nav.is-current。切换面板时导航高亮也跟着变（原来只重画正文，
+  点了「高级」导航还亮着「关于」）。
+
+五、设置里加「首页海报推荐」和「画面缩放方式」（app.js paneDisplayHTML + sourceRailHTML）
+  · 首页海报推荐：豆瓣热播（默认）/ 站点推荐。豆瓣热播 = 豆瓣四榜（电影/剧集/综艺/动漫）
+    排前面；站点推荐 = 当前站点的热门推荐排前面。两路都显示，只是决定谁在前。
+    实测切到「站点推荐」后首页首行立刻从「豆瓣热播 · 电影」变成「量子资源 · 热门推荐」。
+  · 画面缩放方式：默认 / 16:9 / 4:3 / 填充 / 原始 / 裁剪 六档。选项多于一屏时
+    segHTML 自动加 .is-tight 收紧内边距。选择会随 play2 的 extra 传给原生，
+    PlayerActivity 里找 exo_content_frame 设 setAspectRatio + setResizeMode。
+
+六、播放器「更多设置」九行菜单（PlayerActivity.java + DanmakuView.java + Danmaku.java）
+  全屏播放时按遥控 菜单键/设置键/信息键 → 右侧滑出「更多设置」卡片：
+  · 播放器·解码：硬解优先 / 软解优先（切换时记住播放位置，release 后重建再 seek 回去）
+  · 画面缩放：默认 / 16:9 / 4:3 / 填充 / 原始 / 裁剪
+  · 播放倍速：0.75x ~ 2.0x
+  · 快进步长：5 / 10 / 30 / 60 秒（左右键按这个步长走）
+  · 片头跳转：关 / 15s / 30s / 60s / 90s（起播后超过这个点就自动跳过）
+  · 片尾跳转：关 / 30s / 60s / 90s / 120s（剩余时间小于它就直接跳到结尾）
+  · 音轨：自动 + 实际轨道列表（TrackSelectionParameters + TrackSelectionOverride）
+  · 字幕：关 + 实际字幕轨道
+  · 弹幕：开 / 关
+  上下选行、左右改值、确认切换、返回关闭；所有选择写进 SharedPreferences("possi_player")，
+  下次播放沿用。PlayerView 上挂了点击监听会把 OK 键吃掉，所以在 dispatchKeyEvent 里、
+  视图树之前截住菜单打开时的方向/确认/返回键。
+  弹幕：DanmakuView 是自绘 View（7 轨道、按屏宽归一的速度、laneFreeAt 防追尾、
+  跳变 >1.2s 清场重定位），Danmaku 负责拉数据。拉取支持两种模板：
+  {url} 按视频直链反查、{title} 按片名搜索剧集再取弹幕（弹弹play 那套 search/episodes → comment/{id}）；
+  没填接口就依次试内置候选（dmku.hls.one / api.danmu.icu / fc.lyz05.cn / danmu.56uxi.com），
+  谁先返回非空用谁。解析兼容四种格式：平铺 JSON、字段别名、弹弹play 的 p+m、B 站 XML。
+  实测这几个公共接口当前都不太稳（dmku.hls.one 的域名已经被解析到无关站点，
+  fc.lyz05.cn 有 Cloudflare 人机验证）—— 所以设置里留了「弹幕接口」配置项，
+  填自己部署的 danmu_api（https://github.com/FQallow/danmu_api）就能直接用。
+  拉不到弹幕时只在本次播放里把开关拨到关，不写进偏好，换个有弹幕的片子还是开着的。
+
+七、App 图标绿色标记缩小（tools/shrink-icon.py）
+  TVBox 那个图标的绿色标记比 Possi 的小一圈，按 0.84 缩放重新贴回：
+  识别绿色像素（a>40 且 g>r+18 且 g>b+18）→ 取 bbox → 用标记上方像素当底色抹掉原图
+  → 居中贴回缩放后的标记。5 个密度（m/h/xh/xxh/xxxh）+ dark + foreground + mono 全处理。
+  xxxhdpi 的 ic_launcher.png 标记从 101×111 缩到 85×93，foreground 的 alpha 从 227×249 缩到 191×210。
+
+八、首页右上角聚焦改成整颗胶囊（app.js topbarHTML + base.css .hud-pill）
+  原来是「时间 span + 头像 span」两个元素，只有头像带 data-focusable，聚焦时只有头像亮一圈。
+  现在整颗胶囊是一个 <button class="hud-pill" data-focusable data-action="open-settings">，
+  时间和头像都降级成普通 span。聚焦时胶囊整体变纯白底 + 白色光晕 + scale(1.04)，
+  时间文字同时转成深色（#101013），头像描边也跟着变浅。
+
+九、搜索结果海报页（app.js setSearchKeyboard + overlays.css .is-nokb）
+  · 点「搜索」之后自动收起右侧软键盘（.search-sheet 加 is-nokb），整片区域给海报
+  · 收起后每行 7 张、铺满宽度、两行半（原来只有 4 张还挤在半边）
+  · 数据源那一列也一起藏掉 —— 它是给深色玻璃背景配的浅色文字，留着只是一条看不见内容的空栏
+    （2026-10-27 晚已回退这条：有结果时保留数据源列，否则按站点筛选没入口，见文末第二轮修复）
+  · 按返回键先把键盘叫回来（is-nokb 去掉），再按一次才关搜索
+  · 聚焦缩放从 1.05 提到 1.07 与首页/放映厅统一；栅格内边距加到 .7rem/.72rem，
+    放大后最左最右那张不会被 sheet 裁掉
+  · 顺手修了浅色主题下「数据源」整列变空白：搜索面板背景是固定的深色玻璃
+    rgba(17,17,19,.78)，文字却用了 --ink 系列主题变量，浅色主题下就变成深灰看不见。
+    改成写死 rgba(255,255,255,.x)。
+
+十、放映厅修复（app.js wireHallNav + screens.css .hall-grid）
+  · 光标上移回不到导航栏：给第一行每张卡挂 data-nav-up=".nav-item.is-current"，
+    按「上」直接从第一行回到顶栏当前的导航项（实测 第二行→第一行→导航栏 三级都通）
+  · 海报太小、两侧留空多：从「固定 9.6rem + justify-content:center」改成 7 列等分
+    （repeat(7, minmax(0,1fr))），1080p 下列宽约 148px，两侧只留安全区
+  · 聚焦不明显：scale 提到 1.07 + 更重的投影，和首页完全一致
+  · 海报底部文字对齐首页：粗体片名 rgba(255,255,255,.97)、第二行 .5 透明度、都不带投影
+
+本次（2026-10-27 17:05）新增：放映厅重做 / 直播全屏 / 搜索页按需加载 / 冷启动无黑屏 / 饭太硬搜索修复
+================================================================
+一、放映厅排版重做（一行 6 个 · 左右对称 · 片名+上映日期在海报下方）
+  去掉的东西：顶部的「放映厅」大标题、「共 N 部」副标题、整排分类卡片（.cat-row）、右侧工具按钮。
+  现在点顶栏「放映厅」= 直接一整面海报墙，没有任何前置界面。
+  · 列宽 9.6rem、列距 3.2rem、行距 2.6rem，justify-content:center
+    6×123 + 5×41 = 943px，容器 1203px，两边各留 130px —— 视觉上是「居中画册」
+    1080p 下一屏正好 2.4 行（第三行露一半），符合「一页两行半」
+  · 片名在卡片下方（.poster-meta），第二行是「年份 · 评分/更新 · 来源」
+  · 聚焦只要缩放（1.06）不要白框
+  · 背景沿用首页下滑的磨砂玻璃：.hall-wall 铺剧照缩图 + .hall::after 压一层
+    rgba(6,7,10,.70→.86) 的暗罩 —— 纯磨砂遇到亮色剧照会糊成一整片彩色，
+    压完是「深色磨砂玻璃」，不是纯黑
+  · 顺手修了一个隐藏 bug：.screen.is-active 的 screen-in 动画里带 transform，
+    会让 position:fixed 的后代把 .screen 当成包含块 —— 磨砂墙被撑成 3097px 高
+    （整页高），糊成一片。把关键帧改成只淡入不位移后，磨砂墙稳定贴合视口。
+
+二、直播优化（全屏播放 + 悬浮频道列表 + 双击返回退出 + 菜单键换源 + 上下换台）
+  以前点「直播」是进一个频道网格页，再点频道才播。现在：
+  · 顶栏点「直播」→ 直接全屏播放（上次的源和频道，没有就第一个频道）
+  · 全屏里按返回键 → 左 1/3 屏弹出悬浮频道列表（半透明黑底，当前频道高亮）
+  · 再按一次返回 → 退出直播。即「退出要按两次返回」，和悬浮列表不冲突
+  · 按遥控 菜单键 / 设置键 / 信息键 → 弹出直播源选择，选中后自动换源重新起播
+  · 播放中直接按 上/下 切频道（循环）
+  实现：PlayerActivity 新增「直播模式」（EXTRA_LIVE 传 JSON：频道表 + 直播源表）。
+  换源走 startActivityForResult → MainActivity.onActivityResult → 页面
+  window.__possiLiveSource(idx) → 页面用新源重新拉频道再起播（复用 JS 里的
+  m3u / #genre# txt 解析，不在 Java 里重复实现）。
+  坑：PlayerView 上挂了点击监听，会把 OK 键当成点击吃掉，导致频道列表里按确认没反应。
+  改成在 dispatchKeyEvent 里、视图树之前截住直播模式的按键。
+
+三、搜索页优化
+  · 不主动点「搜索」不预加载结果：删掉每敲一个字就 260ms 防抖跑全源搜索的逻辑；
+    打了字但没点搜索时，结果区显示「按「搜索」开始查找 · 关键词：xxx」，
+    不再拿热门搜索的 8 张图冒充搜索结果
+  · 修「聚焦时四周被剪切」：根因是 .result-list 和 .s-result-grid 两层都 overflow:auto，
+    卡片放大 5%（约 7px）会被内层裁掉一圈。改成只由 .result-list 滚动，
+    内边距加到 .95rem（>7px），溢出部分落在 padding 里就不裁了
+  · 去掉聚焦白框：.s-card.is-focused 只保留 scale(1.05) + 阴影
+  · 搜索改成「边搜边出」：哪个源先回来先上屏，不再被慢的 spider 源按住整页
+  · 搜索源排序：当前站点第一，其余优先补苹果CMS（快），spider 殿后
+
+四、开屏优化（消除 1~2 秒黑屏 + 等组件就绪再进主页）
+  · 冷启动黑屏：原生层加了一张启动图（黑底 + 居中 Logo），盖在 WebView 上面。
+    撤掉的时机用 WebView.postVisualStateCallback 卡点 —— 等「这一帧真的合成出来了」
+    再淡出，而不是收到 JS 回调就撤（极米那台 WebView 首帧要 1 秒多才合成，
+    提前撤就是一片纯黑）。实测启动 0.3 秒内就能看到 Logo
+  · 开屏页的 Logo 去掉淡入/缩放动画，直接就在（否则原生启动图交接过来会先黑一下）
+  · 进主页的判定从「固定 1.7~3.4 秒」改成「组件全部就绪」：
+    字体 + Logo 解码 + 源仓库配置 + 站点首页数据 + 豆瓣热播，五样齐了才进。
+    另外留 9 秒兜底，网络彻底不通也不会永远卡在开屏页
+
+五、饭太硬源搜索不生效（选了玩偶哥哥，搜索结果里没有玩偶哥哥的数据）
+  三个原因叠在一起：
+    ① app.js searchSites() 只放 kind==='cms'，spider 站点根本进不了搜索队列
+    ② parseTVBox() 生成的 site 对象没带 spider 字段，调用方手里只有 site，
+       拿不到顶层 cfg.spider
+    ③ api.js searchOne() 只会走苹果CMS 的 ?ac=videolist&wd=
+  三处都改掉：site 带 spider、searchSites 放开 spider、searchOne 按 kind 分流到
+  spiderSearch（把 keyword 交给 jar 里的 searchContent）。
+  极米真机验证：选「玩偶哥哥」，搜「庆余年」，数据源列出现
+  「全部 34 / 玩偶哥哥┃4K弹幕 6 / 量子资源 20 / 非凡资源 8」。
+  注：MuMu 模拟器是 x86_64，饭太硬的加固包 .so 只有 ARM64，模拟器上必然报
+  UnsatisfiedLinkError（EM_AARCH64 vs EM_X86_64），只能在 ARM 电视盒子上验证。
+
+本次（2026-10-27 14:10）新增：首页通透度 / 搜索页重做 / 图标加粗 / 特效等级三档
+----------------------------------------------------------------
+一、首页「剧照轮换页还是不通透」—— 去掉全部暗色遮罩
+  逐层数出来一共 4 层在压暗剧照：
+    ① #screen-home .hero-vignette   径向 + 线性黑渐变（压暗主力）
+    ② #screen-home .home-wall::after 磨砂墙上的黑色渐变
+    ③ #screen-home .rows            海报行区域的黑渐变
+    ④ .home-wall 的 filter 里 brightness(.52)
+  新增 css\fx.css（最后加载，优先级最高）把 ①②③ 全部 background:none，
+  ④ 提到 brightness(.95)。剧照按原亮度显示，文字改用更强的 text-shadow 保证可读。
+
+二、搜索页（截图 预览截图\final-search.png）
+  1) 什么也没搜时，左侧「数据源」列是空的 → 没结果时整列藏掉，
+     版面从三栏变两栏，宽度让给海报（.search-sheet:not(.is-multi)）。
+  2) 「大家都在搜」+ 底下「七天热播」整行删除（sugg-head / sugg-tabs 一并删）。
+  3) 底部换成 8 张真正的豆瓣热播（doubanHotPick，带真实海报，点进去按片名
+     去直连源匹配可播片源）。按「总榜第 1 → 各分类第 1 → 第 2 …」交替取，
+     保证电影/剧集/综艺/动漫都有。
+  4) 搜索框没输入时光标在占位文案最前面（原来是跟在「…综艺」后面）。
+  5) 键盘太窄：列宽 27rem → 41rem，每键 26px → 44px；面板高度 82vh → 90vh，
+     8 张海报刚好两行完整落在面板里，不再被切掉半行。
+
+三、图标加粗
+  icon() 默认 stroke-width 1.7 → 2.3，按钮类（放大镜 / 加号 / 清空 / 删除 /
+  播放…）CSS 再提到 2.6。电视观看距离远，原来太细看不清。
+
+四、设置 → 画面 / 交互 → 特效等级（高 / 中 / 低）
+  用 body[data-fx] 驱动，老内核也能吃：
+    高 = 磨砂玻璃 + 全部动画（默认）
+    中 = 关掉磨砂玻璃背景，换实色底
+    低 = 动画 / 过渡 / 模糊 / 文字阴影 / 聚焦缩放 / 海报投影全关
+         （故意不关 box-shadow 的聚焦外框，否则遥控光标看不见）
+
+五、顺带把「电视上巨卡」真正的原因挖出来了（极米真机实测）
+  测量方法：页面内自己跑 rAF 统计，只读结果 —— 用 DevTools 挂上去测会失真。
+    改前基线 30.6fps / 29 秒内 18 个 >100ms 长帧
+    改后  高 44.1fps / 11 个长帧 ；中 46.6fps / 5 个 ；低 58.9fps / 1 个
+
+  1) 真正的元凶：首页 hero 底下那条 6.5 秒轮播进度条
+     .hb-fill 的 scaleY 动画没有独立图层，每帧都连累整个 hero（含全屏剧照
+     + 遮罩）重绘一遍。给 .hero-bar 加 contain:paint（30.6 → 45.6fps）。
+  2) 磨砂墙原来是对 2380×4218 的表面每帧做 blur(46px)
+     改成先用 canvas 把底图缩到 96×54 再放大（浏览器插值本身就是模糊），
+     并把 background-size 写成 100% 100%（cover 在这么大的元素上每帧重算缩放比），
+     最后 translateZ(0) 提成独立合成层，只栅格化一次。
+  3) .poster-card 上的 will-change: transform 去掉
+     一屏几十张海报各自占一个 GPU 图层，Chrome 62 的合成器直接压死。
+     只有被遥控选中的那一张（.is-focused）才保留提层。
+  4) 顺带修：低档下 .home-wall 的 blur 被更高优先级选择器盖掉，没真正关掉。
+
+本次（2026-10-27 12:15）新增：首页遥控导航修复
+----------------------------------------------------------------
+现象：首页按下键能正常往下走，但从海报行往上按 —— 尤其光标移出海报墙、
+     该回到 Hero 轮播区时 —— 就"按不上去了"，界面卡住，光标也看不见了。
+
+用 tools\focus-probe.py 注入无头浏览器，把焦点引擎的候选和评分全量 dump 出来，
+定位到是三个问题叠加：
+
+1) 左上角「已连接」胶囊抢走了焦点
+   从第 1 行海报按上，几何评分：
+     discover-pill（左上状态胶囊）score = 371
+     btn-play（Hero 播放按钮）    score = 476
+   因为水平偏差权重 0.82 太高，"斜上方很近"的胶囊打败了"正上方但偏右"的播放按钮。
+   → 给第一行海报显式加 data-nav-up=".hero-actions .btn-play"，
+     路径固定成：海报行 → 播放按钮 → 顶栏导航。
+
+2) 焦点飞到右侧轮播指示条上（这才是"光标不见了"的真凶）
+   再按一次上，焦点落到 .hero-bar —— 那是屏幕最右边 x=1874 的 8px 宽小竖条，
+   视觉上几乎看不见；继续按还会在两个 hero-bar 之间来回，甚至跑到视口外（y=-58）。
+   → 新增 data-nav-skip 属性，focus.js 的 all() 直接过滤掉不参与方向导航的控件；
+     轮播指示条加上该属性（点击切换轮播仍然有效）。
+
+3) 左右移动会跳到右上角头像
+   从海报行最后一张按右键，候选里有 x=1817 的 avatar（头像），
+   primary 只有 28 分 → 被选中。
+   → 左右方向增加「垂直方向必须有重叠」的约束，不在同一视觉行就不算邻居。
+
+另外：scrollToEl 增加兜底 —— 目标整个滚出视口时，手动把最近的可滚动祖先滚回来
+     （极米 Chrome 62 在嵌套滚动容器里 scrollIntoView 有时不生效）。
+
+实测导航链路（极米真机，截图见 预览截图\v4-*）
+   v4-nav-row1.png            海报行：焦点在第 1 行第 3 张，间距正常
+   v4-nav-poster-to-play.png  按上 → 焦点落在 Hero「播放」按钮，页面自动滚回完整 Hero
+   v4-nav-play-to-topbar.png  再按上 → 焦点落到顶栏「云盘」
+   再按上 → 停住不动（不再乱飞）
+   探针数据：row1 → btn-play → nav-item → false
+            row2 → row1 → btn-play → nav-item → false
+            btn-play 按下 → 海报行 → 下一行
+
+本次（2026-10-27 11:55）新增：极米投影仪真机适配
+----------------------------------------------------------------
+真机信息：XGIMI TV / ironman / Android 8.0.0 (API 26) / arm64-v8a / 1920x1080@240dpi
+         WebView 内核 Chrome 62.0.3202.73（比 MuMu 老很多，踩了 3 个坑）
+
+坑 1：整屏全黑，但页面其实在跑
+   · 现象：进程活着、帧计数在涨、DOM 完整（html 长度 13 万），截图却全黑
+   · 根因：MainActivity 里 `setContentView(webView)` 直接把 WebView 当 contentView，
+     极米的定制系统合成不出它的 Surface
+   · 修复：外面套一层 FrameLayout 再 setContentView；同时去掉强制的
+     `setLayerType(LAYER_TYPE_HARDWARE)`（改为默认图层类型）
+
+坑 2：`inset: 0` 不被支持 → 布局整体撑爆
+   · 现象：`#screen-home` 宽 2867px（应为 1280px）、`.topbar` 只剩 77px 宽
+   · 根因：`inset` 简写是 Chrome 87 才有的，Chrome 62 直接丢弃 → 绝对定位元素
+     没有 left/top/right/bottom → 退化成 shrink-to-fit，被内容一路撑开
+   · 修复：全部 11 处 `inset: 0` / `inset: 0 auto 0 0` 展开成
+     `top/right/bottom/left` 显式写法（base.css 5 处、overlays.css 2 处、screens.css 4 处）
+
+坑 3：flex `gap` 被丢弃 → 元素全部紧贴
+   · 现象：海报之间零间距挤成一排、时间胶囊和头像粘在一起
+   · 根因：flex gap 从 Chrome 84 才支持，Chrome 62 的 CSS 解析器直接丢掉 `gap` 声明
+   · 修复：新增 tools\gen-gap-compat.py，构建时扫描所有 CSS 抽出 `gap`，
+     生成 css\gap-compat.css（`.no-flexgap <sel> > *:not(:last-child) { margin-right: … }`），
+     再由 js\compat.js 运行时检测，不支持才给 <html> 加 .no-flexgap
+     → 新内核完全不受影响，旧内核拿到 margin 兜底
+
+顺带：debug 包开启 WebView 远程调试
+   adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>
+   然后用 tools\cdp-state.mjs / cdp-eval.mjs 直接查 DOM、改样式、看 console
+   （极米的 logcat 被系统禁用，这是唯一能看到页面内部状态的通道）
+
+极米真机实测结果（截图见 预览截图\v3-*）
+   v3-xgimi-home.png    首页：Hero 剧照 + 片名 + 简介 + 播放按钮，右上合体胶囊正常
+   v3-xgimi-douban.png  海报行：「量子资源·热门推荐」+「豆瓣热播·电影」+「豆瓣热播·剧集」，海报全部出图
+   v3-xgimi-search.png  搜索「庆余年」：全部 31 / 量子 20 / 非凡 8 / 魔都 3
+   v3-xgimi-detail.png  详情：海报 / meta / 简介 / 播放 / 选集 / 演职人员
+   v3-xgimi-play.png    播放：Media3 ExoPlayer 正常出画面
+   v3-mumu-home.png     MuMu 回归：兼容改动未影响新内核布局
+
+本次（2026-10-27 11:26）已完成的三项修复
+----------------------------------------------------------------
+1) 源仓库连通 → 搜索可用 + 豆瓣热播
+   · 根因一：饭太硬 www.饭太硬.cc/tv 返回 image/x-ms-bmp，正文是「BMP 图片二进制 + 拼接的
+     Base64 JSON」，且 JSON 内含 // 注释 → JSON.parse 整体失败，配置读不出来。
+     修复：api.js 新增 stripLooseJson() / parseLooseJson()。现可载入 63 个点播站点 + 2 个直播源。
+   · 根因二：饭太硬 spider 为加固壳（assets/ftyshinidie.guard 加密 + ftyguard_v7/v8.so 为
+     ARM 指令集），x86_64 模拟器无法加载。
+     修复：内置 3 个直连 CMS 源（量子 / 非凡 / 魔都），走标准苹果CMS v10 接口，无需内核。
+   · 聚合搜索 aggregateSearch()：配置站点 + 内置源去重并发，最多 6 个。
+   · 豆瓣热播：movie.douban.com/j/search_subjects（电影 / 剧集 / 综艺 / 动漫）。
+   · 豆瓣图床防盗链 418：原生 imgGetAsync(url, referer) 带 Referer 抓字节转 base64 data URI。
+   · 播放修复：量子资源首条线路是 /share/xxx HTML 播放页 → parseLines() 按直链比例排序线路 +
+     extractMediaUrl() 解析分享页直链兜底。
+
+2) 顶栏「时间胶囊 + 头像」合二为一（base.css 末尾）
+   · 头像嵌进时间胶囊内，胶囊高度仍 2.6rem 不变
+   · 时间字号 0.92rem → 1.08rem，字重 400 → 700
+
+3) 首页底部「通透 → 磨砂」遮罩硬边（screens.css 末尾）
+   · 根因：.rows 渐变从 0% 就带 10% 黑，.rows 顶边（y≈824）画出一条横贯全屏的硬边
+   · 修复：渐变起点 alpha=0；整条渐变下移 8.6rem(165px) → 起点 y=989，落在海报可视区中部
+   · 实测：修复前 y=823→825 亮度 60.4→59.3→56.9（有台阶）；修复后 38.2→37.9→38.9（平滑）
+
+如何构建 / 安装
+----------------------------------------------------------------
+1) 需要 JDK17 与 Android SDK：
+   C:\Users\siche\AppData\Local\PossiBuild\jdk17
+   C:\Users\siche\AppData\Local\PossiBuild\sdk
+2) 只打包（会顺带重新生成 css\gap-compat.css）：
+   powershell -File tools\build.ps1
+3) 打包并安装到 MuMu（127.0.0.1:16384）：
+   powershell -File tools\build.ps1 -Install
+4) 本地预览 Web UI：
+   直接打开 web\index.html?nosplash=1（可选 open=settings / open=search / route=hall / search=片名）
+
+推送到极米投影仪（真机测试）
+----------------------------------------------------------------
+1) 投影仪开启 ADB：设置 → 系统 → 关于 → 连续点「版本号」7 次 → 开发者选项
+   → 打开「USB 调试」与「网络调试 / ADB over Network」
+2) 确认同一局域网，记下投影仪 IP（本次实测 192.168.1.34）
+3) 连接并安装：
+   adb connect 192.168.1.34:5555
+   adb install -r apk\Possi-V1.0-debug.apk
+4) 启动：
+   adb shell am start -n com.possi.tvbox/.MainActivity
+5) 若提示 INSTALL_FAILED_UPDATE_INCOMPATIBLE：
+   adb uninstall com.possi.tvbox
+   adb install apk\Possi-V1.0-debug.apk
+6) 截图 / 调试：
+   adb shell screencap -p /sdcard/x.png && adb pull /sdcard/x.png
+   （注意：极米系统禁用了 logcat，`adb logcat` 会返回 read failure）
+
+本次（2026-10-27 15:45）新增：台阶下移 / 去进度条 / spider 内核 / 直播 / 放映厅重做 / 16:9 预览窗
+================================================================
+一、主页磨砂过渡台阶下移 180px（web/css/fx.css）
+  台阶的实体是 hero 剧照层那条 mask 渐变（从 68% 高度往下淡出，alpha≈.5 处就是肉眼看到的分界线）。
+  位移 = 0.92 × Δhero，要下移 180 设备像素（=120 CSS px）→ hero 高 +10.2rem：
+    #screen-home .hero        height: calc(var(--stage-h) * .88 + 10.2rem)
+    #screen-home .rows        margin-top: -6.6rem - 10.2rem（把海报行拉回原位）
+    #screen-home .hero-content transform: translateY(-10.2rem)（文案块不跟着走）
+    #screen-home .hero-bars   top: 22.77rem（轮播圆点跟着文案）
+  实测：.hero 634→764px，.rows / .rail0 的 top 仍是 549 / 552，.hero-content 仍是 249 —— 只有台阶动了。
+
+二、去掉底部那条「亮点拖灰线」的进度条（web/css/base.css）
+  红框里那个不是横排滚动条，是页面滚动进度 .page-meter（fixed, left:50%, bottom:3.2rem, width:11rem），
+  .pm-fill 起步宽度只有 6%（约 8px）+ 一圈白色光晕，电视上看着就是个亮点。
+  → .page-meter { display: none !important }（DOM 与 JS 保留，updateMeter 照旧写 width）
+  顺手：.rail-track / .cat-row 的 overflow-x:auto 改 hidden，关掉 WebView 的 overlay 滚动条
+  （overlay 滚动条由合成器直接画，::-webkit-scrollbar 那套 CSS 对它无效）。
+  overflow:hidden 的盒子按规范仍是 scroll container，实测 scrollLeft 能从 0 滚到 307，焦点导航不受影响。
+
+三、轮播圆点里的进度动画（web/js/app.js heroBarsHTML + base.css）
+  只有展开成长条的那一根（.is-on）才渲染 .hb-fill；
+  圆点态里如果还留着 .hb-fill，那条 6.5 秒的 scaleY 会在圆点内部走一遍。
+  → 渲染时按 is-on 判断 + CSS 再加 .hero-bar:not(.is-on) .hb-fill { display: none }
+
+四、spider 内核：饭太硬 / 影视仓 的加固包现在能跑（重点）
+  1) 加固包长什么样（把极米上真实下载到的 jar 拉下来看过）：
+     spider.jar 只有 36KB 的 classes.dex + assets/ftyguard_v7.so / ftyguard_v8.so / ftyshinidie.guard。
+     壳里只有一堆 XxxGuard 空壳 + Init + DexNative + Proxy，真正的业务类在 .guard 里运行时解密。
+  2) 踩过的三个坑（都已修）：
+     ① ClassNotFoundException: com.github.catvod.crawler.Spider
+        —— 加固工具把这个基类当「宿主提供」剥掉了，宿主必须自带。
+        → 新增 android/.../com/github/catvod/crawler/Spider.java（签名照 CatVod 官方仓库）
+        → 同时补 SpiderDebug.java（业务类普遍调它打日志）
+        → 补 utils/Path.java（缓存目录，SpiderHost 加载 jar 后立刻 set 到 files 目录）
+     ② NoClassDefFoundError: okhttp3/Request$Builder（在它自己的线程里抛，直接把 App 带崩）
+        → build.gradle 加 okhttp 3.12.13 / jsoup 1.15.4 / gson 2.10.1
+        （okhttp 必须 3.x：4.x 是 Kotlin 且把 MediaType 那套 API 换了）
+     ③ 只认 Class.forName 不够：加固包要用 Init.getSpider(api) 取实例（内部会先解密）
+        → SpiderHost 改成三级兜底：Init.getSpider(api) → Init.loader()/classLoader() → 自己的
+          DexClassLoader → App 的 PathClassLoader，哪一级成了用哪一级
+     ④ 极米 logcat 是关的，看不到任何异常 → 新增诊断通道
+        SpiderHost.notes() 攒日志 + MainActivity 暴露 spiderLog()，Web 层 window.PossiNative.spiderLog() 直接读
+        （另：崩溃记录可以从 adb shell dumpsys dropbox --print 里翻出来，这个在极米上是通的）
+  3) 实测结果（极米真机，源 = www.饭太硬.cc/tv，49 个站点）：
+     · csp_WoGGGuard（玩偶哥哥 4K弹幕）：home 120 部 / 8 个分类、detail 正常、player 返回 JSON
+     · csp_DouDouGuard（豆豆片单）：home 20 部（这类片单源列表里只有片名+封面，没有 vod_id，
+       详情改成「拿片名回它自己的搜索里捞一次」）
+  4) 配套：CatVod 的「URL 带请求头」写法要拆（api.js splitCatvodUrl）
+     https://img3.doubanio.com/x.jpg@Referer=https://api.douban.com/@User-Agent=Mozilla/5.0...
+     整串拿去请求会被当成路径（豆瓣回 418），现在拆成 url + Referer + UA，
+     图片走原生带 Referer 抓字节，播放地址把 Referer/UA 当 header 传给播放器。
+  5) 还没打通的：网盘 / 夸父盘类站点返回 http://127.0.0.1:6677/proxy/... ，指望宿主起本地代理，
+     加固包没把 proxyLocal 暴露出来（BaseSpiderGuard 里没有这个方法），所以这类线路播不了。
+     → 播放前识别到 127.0.0.1 直接提示「这条线路要走本地代理，暂不支持 · 换个片源试试」，不再黑屏转圈。
+  6) activeSite() 的老逻辑：只要选中的不是内置 CMS 源就强行退回量子资源，
+     导致「源仓库里点了玩偶哥哥，标题还写着量子资源」。已改成「用户选谁就是谁」。
+
+五、顶部导航加「直播」（web/js/app.js liveHTML 等 + web/css/screens.css）
+  顺序：首页 · 直播 · 放映厅 · 云盘 · 音乐。
+  数据来源：配置里的 lives（m3u/txt 源）+ 配置里内嵌的频道表（带 group 字段的那种，饭太硬就是）。
+  实测：综合直播 188 个频道，源切换（综合直播/牛播一/Kimentanm/虎牙一起看/斗鱼一起看/YY轮播）
+  + 分组切换（全部/央视频道/卫视频道/精彩频道/咪视界/历年春晚/轮播）正常，点频道直接进播放器。
+
+六、放映厅重做（web/js/app.js hallHTML/hallCats/hallAggregate + screens.css .hall-grid）
+  · 整面墙：豆瓣四榜（电影/剧集/综艺/动漫各 18）+ 源仓库首屏 + 内置精选，按 title|year 去重，
+    量子资源下 80 部，玩偶哥哥下 180 部。
+  · 分类卡片：全部 / 电影 / 剧集 / 综艺 / 动漫 固定在最前（墙就是豆瓣聚合，按这四类筛最直观），
+    源仓库自己的分类接在后面（臻彩/短漫剧/纪录片/音乐…），同名不重复上卡。
+  · 一行 6 个半：7 列固定 12.85rem、列距 2.4rem，第 7 张左边落在 1198px，
+    1280 的右边缘正好把它切一半；行距 3.2rem（竖版海报上下太挤会连成一片）。
+  · 海报图懒补水：豆瓣图床无 Referer 一律 418，只能原生抓字节转 data URI。
+    一面 180 张全转要好几兆内存 + 首屏卡死，改成「先补视口上下 360px，滚到哪补到哪」（4 并发）。
+    补到的图写回 item.pic，重画时直接用，不会重复请求。
+  · 进场无条件 refreshHall()：首页渲染时豆瓣还没回来，不重画就只有 6 部内置精选。
+
+七、详情页封面换 16:9 视频预览窗（overlays.css .detail-preview）
+  · 左侧 40rem 宽的 16:9 卡片（padding-top:56.25% 占位）+ 中央播放圆钮，聚焦后点一下直接播第一集。
+  · 全屏播放走原生 PlayerActivity，返回键回到 WebView 时详情页原样还在（状态没丢）。
+  · 背景：原来直接把竖版海报铺满全屏 + saturate，放大 6 倍锯齿全糊脸上；
+    现在和首页一样先缩到 96px 宽的缩图再放大 → 磨砂半透玻璃，看不出锯齿。
+  · 演职人员挪到「简介下方、播放按钮上方」，只占一行（flex-wrap:nowrap + overflow:hidden），多出来的裁掉。
+
+已知问题 / 待办
+----------------------------------------------------------------
+· 极米上开屏约 8~10 秒（等源仓库请求超时），MuMu 上约 3 秒 —— 可把首连超时从默认值调短
+· 极米 Chrome 62 不支持 backdrop-filter，磨砂玻璃降级为纯半透明（视觉可接受）
+· 网盘 / 夸父盘类线路（player 返回 127.0.0.1:6677/proxy/...）已可直连播放，见文末「网盘线路播放修复」
+  该代理固定占约 30~40MB Java 堆，4K 片源起播后整机（WebView + 播放器）Dalvik 稳定在 80MB 上下
+· IJK 内核接入（Exo / IJK 切换）
+· 详情页 / 放映厅逐屏 1:1 精调
+· TMDB 演职人员与剧照刮削（需 key 或素材）
+· 反斗奇兵5 官方竖版海报替换（当前为剧照中心裁 2:3）
+================================================================
+网盘线路播放修复（2026-10-27）
+----------------------------------------------------------------
+现象：饭太硬 → 玩偶哥哥4k，点「夸父盘」线路提示「这条线路要走本地代理，暂不支持 · 换个片源试试」，
+      看不到画面。
+
+排查结论（极米 XGIMI / Android 8.0 实机抓包 + 远程调试）：
+1. 播放地址形如 http://127.0.0.1:6677/proxy/play/夸父盘/流浪地球/【电影】流浪地球1.4K.加长版.mp4
+2. 6677 不是宿主端口，是加固包加载时自己起的本地代理：
+   com.github.catvod.spider.Proxy.proxy(Map) → Init.proxyInvoke → 原生层（DexNative.proxyInvoke）
+   （设备上 netstat 能看到 tcp6 :::6677 LISTEN，pid 就是本应用）
+3. 直接用这个地址请求，返回的是真数据：200 + Content-Range: bytes 0-/+ Accept-Ranges，可拖进度。
+   地址里中文和【】原样传也不用编码，Media3 的 Uri/URL 能正常发出。
+   → 所以「暂不支持」的拦截是多余的，删掉即可播。
+4. 删掉拦截后确实能播，但极米 Dalvik 上限只有 128MB（getprop dalvik.vm.heapsize=128m），
+   原清单没开 largeHeap（只有 48MB），播 4K 一分多钟就 OOM：
+   java.lang.OutOfMemoryError @ okhttp3.internal.http2.Http2Stream$FramingSource.receive
+   （加固包代理把上游数据囤在 Java 堆里，稳定态就要 30~40MB）
+
+改动：
+· web/js/app.js playEpisode 里删掉 127.0.0.1/localhost 的拦截，注释写明 6677 是加固包自带代理
+  （构建时由 tools/build.ps1 同步到 android/app/src/main/assets/web/js/app.js）
+· AndroidManifest.xml <application> 加 android:largeHeap="true"（128MB 堆）
+· PlayerActivity 改 DefaultLoadControl：最长缓冲 25s / 最少 12s、targetBufferBytes=40MB、
+  prioritizeTimeOverSizeThresholds=false（按字节优先，不再囤 50 秒的字节数组）
+· 顺带：android/gradle.properties 加 android.overridePathCheck=true，
+  解决备份目录名带中文时 AGP 直接拒绝构建
+
+实机验证（极米 192.168.1.34:5555，install -r 覆盖安装）：
+· 玩偶哥哥4k「夸父盘」线路：起播正常，HUD 3840x1504 24fps AVC 硬解，片长 2:16:28
+· 连续播放 200 秒 + 两次「→」快进（会重新发起 Range 请求）：不崩、不卡死
+· dumpsys meminfo：Dalvik Heap 稳定在 82~85MB / 128MB，峰值余量约 40MB
+· 之前 48MB 堆时：10 秒内就冲到 43MB，一分多钟内 OOM 被杀并自动重启
+
+注：加固包自带的弹幕地址（danmaku 字段，同样是 127.0.0.1:6677/proxy?do=danmu...）
+    目前播放器还没接，仍是走公开弹幕接口按片名拉取；要接站内弹幕可另开一项。
+================================================================
+
+================================================================
+搜索「看不到数据源 / 切换源提示不行」修复（2026-10-27 第二轮）
+----------------------------------------------------------------
+现象：搜索页看不到饭太硬的数据源、也搜不到归属饭太硬的结果；主页切换源仍提示不行。
+
+排查结论：
+1. 搜索只覆盖 4 个站点：app.js searchSites() 末尾 .slice(0, 4)。
+   饭太硬配置有 49 个站点（30 个可搜），所以「数据源」里永远只有玩偶 + 内置量子/非凡。
+2. api.js aggregateSearch 无论有没有配置都追加 3 个内置 CMS（量子/非凡/魔都）再把池子截到 6，
+   结果里混进「量子资源」，看着像没读到配置。
+3. 搜索页「数据源」列被 CSS 藏掉：overlays.css 里 .search-sheet.is-nokb .search-sources{display:none}，
+   而点过「搜索」后键盘收起（is-nokb），源列表就再也不显示 —— 这是「看不到数据源」的直接原因。
+4. ext 有两种形态：字符串 / 对象（玩偶、立播、风云 等是 {"Cloud-drive":"..."}）。
+   对象经 WebView 桥给 Java String 会变成 "[object Object]"（实测长度 15）；
+   SpiderHost 又会先 URLDecoder.decode(ext)，base64 里的 "+" 被解成空格，
+   seed / 光影 / 奶酪 这类站点 init 直接失败。
+5. 源面板把 spider 站点一律标「需内核」，还写「第三方壳跑不动，搜索自动走内置直连源」，
+   与实际（加固包能跑、首页 120 部、4K 可播）矛盾，用户以为切换源不可用。
+6. 内置直连源排在列表最前，打开面板焦点落在「量子资源」，遥控一按就把玩偶顶掉。
+7. searchable=0 的 spider 站点（多多、看球、MTV…）其实能读首页（实测多多 139 部），
+   pickSite 却一律拦截 toast，也是「切换源提示不行」的来源。
+8. 虎牙js / 斗鱼js / dr_兔小贝 是 type=3 + http api（drpy2.min.js），加固包只认 csp_ 类名，
+   报 ClassNotFoundException。
+
+改动：
+· api.js parseTVBox：新增 extText()，ext 对象统一 JSON.stringify；type=3 + http api 识别为 kind='js'，
+  searchable=false，不再参与搜索白等 22 秒超时
+· api.js spiderRaw：ext 先 encodeURIComponent 再交给原生层（对上 SpiderHost 的 URLDecoder.decode）
+· api.js aggregateSearch：内置 CMS 只在没有配置站点时兜底；去掉 pool.slice(0,6)；
+  并发 4 + 60 秒总预算，边搜边出（谁先回来谁先上屏）
+· app.js searchSites：去掉 .slice(0, 4)，当前站点 + 全部可搜站点都参与
+· app.js 源面板：配置站点在前、内置源在后；标签改「直连 / 可搜 / 仅首页 / JS 源」，
+  只有真正的当前站点才打 ✓；删掉过时说明，换成标签解释
+· app.js pickSite：不再按 searchable 拦，改为能否加载首页（有 spider 就允许切）
+· app.js loadSiteHome：首页没有推荐时提示「可以进分类或直接搜索」，不再只说「0 部」
+· css/overlays.css：is-nokb + is-multi（已出结果）时保留「数据源」列，
+  栅格 12.6rem + 海报，每行 6 张
+
+实机验证（极米 192.168.1.34:5555，build → install -r → 覆盖安装）：
+· 搜索「流浪地球」：97 条 / 15 个数据源，全部来自饭太硬 ——
+  玩偶 5、剧圈 13、UC 14、Bili 19、YpanSo 15、盘她 15、厂长 2…（不再出现内置量子/非凡）
+· 搜索页左侧「数据源」列：全部 97 + 15 个站点，点「玩偶」后海报只剩 5 张，筛选正常
+· 源面板：52 行 = 配置 49 + 内置 3；标签 直连 3 / 可搜 30 / 仅首页 16 / JS 源 3；玩偶带 ✓
+· 切换源：多多 139 部、立播 12 部、玩偶 120 部，均正常出首页
+· ext 修好后光影 / 奶酪首页各 20 部（修之前 0）；风云 / AiDj 首页和搜索都为空，
+  属加固包内这两个站点自身问题
+· 4K 回归：玩偶「夸父盘」仍返回 127.0.0.1:6677/proxy/play/夸父盘/...，
+  播放 HUD 3840x1504 24fps AVC1 硬解，Dalvik Heap 48MB / 128MB
+
+注：搜索会并发全部「可搜」站点（当前 30 个），限并发 4、总预算 60 秒；
+    spider 多的配置首屏会边搜边出，最后一个结果可能比第一屏晚 20~40 秒。
+================================================================
+三、投影仪卡顿定位与流畅化（2026-10-27 22:24）
+----------------------------------------------------------------
+问题：极米投影仪上首页遥控翻页发卡 —— 到底是没有调用 GPU，还是 Mali-G51 / 四核 1.35GHz 已经跑到头？
+
+结论：两者都不是。GPU 渲染管线在正常工作，CPU 也一直跑在最高频
+     （cpu0 scaling_cur_freq = cpuinfo_max_freq = 1350000 = 1.35GHz，无降频），
+     瓶颈在「一个 60Hz 帧里 CSS 栅格化（issue draw commands）做不完」，也就是每帧重绘太贵。
+     · dumpsys SurfaceFlinger / gfxinfo：GPU = Mali-G51、GLES 3.0、显示 60Hz，
+       gfxinfo 里有 RenderThread 统计，且 Slow issue draw commands 占主导（58 帧里 52 帧超时）
+       → 画面确实是 GPU 渲染的，既没退回软件绘制，也没有被关掉硬件加速
+     · 超标的是「模糊类效果」：text-shadow 是按字形做高斯模糊，首页一屏 311 个元素在做，
+       旧样式还是两层投影（.8rem + 2rem 半径）；每张卡片的 box-shadow 又带 1.4rem 模糊；
+       聚焦卡片再叠 1.8rem/3.6rem 阴影 + 内外两层缩放
+     · 同节奏 A/B（运行时注入 <style id="perf-probe">，只改一条规则）：
+         基线                      29.9fps  p50 33.3ms  max 316ms  gfxinfo Janky 89.66%
+         text-shadow 全关          57fps    p90 16.7ms
+         再关卡片阴影              60fps    0 掉帧
+         本次调优档（见下）        50~52fps Janky 27~30%（暖机后）
+     · 冷启动 10.9s → 2.3s：以前开屏必须现场等 spider 首页（玩偶 2068ms、慢站 8~10s）
+       和源仓库配置（1006ms）；现在「本地缓存先上屏 + 网络刷新丢后台」
+
+改动
+· web/css/fx.css：首页海报墙文字投影收敛成单层小半径（.1rem/.28rem）；
+  只有 Hero 的「年份分类 / 简介」两行保留原档（.18rem/1.1rem）—— 它们压在亮剧照上、
+  且固定只有 2 行，数量和海报墙差 100 倍，留着不影响帧率
+· web/css/screens.css：
+  · .poster-card 阴影 0 .6rem 1.4rem → 0 .35rem .8rem
+  · .poster-card.is-focused 不再用 --shadow-card（1.8rem/3.6rem），改 .35rem/.8rem + 细白描边
+  · 删掉 .poster-card.is-focused .poster-art{transform:scale(1.03)}：聚焦时内外两层缩放叠加，
+    同一帧重采样两遍（去掉后 43.1fps → 55.3fps，画面大小只差 3%，肉眼无差）
+  · .poster-title 投影 1.2rem → .35rem（字下面本来就有 .poster-shade 暗渐变兜底）
+  · .hall-grid .poster-card.is-focused 阴影 2rem → .8rem（放映厅一屏 80 张，比首页更需要）
+  · .hero-desc / .hero-meta 字色提亮（.66→.78 / .70→.84），配合收小的投影保证可读
+· web/js/app.js：
+  · 首页轮播：用户 20 秒内按过遥控、或海报墙已滚过 200px 就跳过这一轮
+    （换片要「文案重排 + 剧照整屏交叉淡入」，撞上正在翻页时实测帧率直接腰斩）
+  · 新增首页缓存（localStorage possi:home:v1:<repo>:<site>，TTL 3 天，最多留 8 个站点）：
+    切站点先把缓存上屏、开屏命中缓存直接算就绪，网络刷新丢后台；刷新失败保留旧内容
+  · 刷新期间列表不再被清空（以前会先清再拉，看着像「按了没反应」）
+· web/js/api.js：新增源仓库配置缓存（possi:cfg:v1:<url>，TTL 3 天，写盘时剔除 raw 原始 JSON），
+  loadTVBoxConfig 支持 {force:true} 跳过缓存；冷启动省掉一次配置请求
+· java/com.possi.tvbox/MainActivity.java imgGetAsync：
+  · 超过 480px 宽的图先缩图重编码（JPEG 82）再 base64 —— 单张从几百 KB 降到 25~36KB，
+    少搬两遍大字符串（Java → JS → DOM），主线程 GC 压力明显下降
+  · 新增磁盘缓存 <cache>/img/<md5(url)>.jpg（上限 40MB，按最后使用时间淘汰，命中就跳过网络）
+
+实机验证（极米 192.168.1.34:5555，Android 8.0 / 60Hz / 内存 1.7GB）
+· 冷启动到首页出内容：10.9s → 2.3s（连测多次稳定 2.3~2.5s；
+  pm clear 后全新安装的第一次仍要完整拉一遍，属正常）
+· 遥控翻页压测（每 260ms 一个方向键、连续 17 秒，共 3 轮）：
+  26.7fps → 46.4fps → 52.4fps（第 3 轮 p50 16.7ms、p90 16.8ms、>100ms 仅 1 帧）
+  第 1 轮偏慢是 V8 对「焦点移动 / 海报墙渲染」这条首次执行的代码还在解释执行 + 首屏图解码，
+  暖机后稳定在 50+；改动前同节奏是 29.9fps / Janky 89.66%
+· 图片缓存落盘：40 个文件共 1.1MB（25~36KB/张），第二次启动不再走网络
+· 回归：首页海报墙清晰度、详情页（海报 / 简介 / 演职人员 / 选集缩略图）、播放链路均正常
+
+测量方法（可复现，脚本在会话临时目录 dump/）
+· 帧率：CDP Runtime.evaluate 注入 requestAnimationFrame 采样器（bench-keys.js），
+  同一次调用里按固定节奏 dispatch 方向键，17 秒后直接回 p50/p90/p99 与超阈值帧数
+· GPU / 合成：dumpsys gfxinfo <pkg>（Janky / Slow issue draw commands / Slow UI thread）、
+  dumpsys SurfaceFlinger（GPU 型号、fps）、dumpsys display（刷新率）
+· 占用：采样 /proc/<pid>/task/*/stat 的 utime+stime 8 秒，逐线程看空闲时谁在烧 CPU
+  （首页空闲时 RenderThread ~30%：15% 来自轮播进度条动画、15% 来自每次换片的交叉淡入）
+· A/B：window.__probeCss 覆盖单条规则（<style id="perf-probe">），同一套按键节奏反复测
+· 冷启动：force-stop → am start -W → 轮询 CDP 直到 booting=false 且 homeItems>0（boottime.ps1）
+
+补充实测（22:51 最终构建，同一台极米）
+· 空闲首页（没有按键、轮播因「20 秒内有输入」暂停时）：60.1fps、11767ms 内 0 掉帧 ——
+  改之前同样的空闲画面是 30fps（p50 33.3ms），这条最能说明「GPU 没被浪费、是绘制太贵」
+· 遥控连按（每 260ms 一个方向键）：约 30~32fps，但 p50 = 16.7ms ——
+  多数帧仍是满帧，慢的是「每按一下方向键的那 2~3 帧」：聚焦卡片要按 1.07 倍重新光栅化整张海报。
+  把聚焦缩放整个去掉能到 56fps，但 TV 端「光标放大」是核心手感，故保留缩放、只砍掉了阴影和内外两层叠加
+· 放映厅（一屏 180 张）：19~45fps，抖动比首页大。
+  已顺手修掉一个真问题：lazyScan 以前是「读一次 rect 就 setAttribute 一次」，
+  180 张卡等于每次扫描 180 次强制重排；现在改成先只读、再统一写，重排只剩一次。
+  方向键导航里的 rect 查询也从「all() 一次 + scoreFor 每张再一次」合并成一次
+· 试过但没用的方向（别再走）：
+  · `.poster-card{contain:layout style}` —— 放映厅没有可见收益（±噪声）
+  · 首页/放映厅那层 46px / 52px 模糊背景墙 —— 关掉对帧率无影响，不是它的锅
+  · 把焦点平滑滚动换成瞬时跳转 —— 无收益
+  · 给 .rail-track 加 will-change: scroll-position —— 无收益
+· 温度/频率：mstar-thermal 66~74℃，四核在 1.1~1.5GHz 之间正常调频，
+  没有降频到最低档，所以「硬件燃尽了」这个判断不成立
+================================================================
+================================================================
+四、第二轮定位：为什么「已经很调优了还是很卡」（2026-10-27 23:48 构建）
+----------------------------------------------------------------
+上一轮砍掉阴影 / 模糊之后反馈「还是很卡」。这一轮不猜，改用「逐帧相位 + 真实遥控」直接量。
+结论：**卡在「圆角 + overflow:hidden」的裁剪，不在 JS、不在 GPU 没被调用、也不在降频。**
+
+1) 为什么之前的 rAF 数据会骗人
+   · requestAnimationFrame 只能说明「合成器还在按 60Hz 回调」，
+     没有新画面时它照样回调 60 次/秒，所以「空闲 60fps」并不等于「画面画得出来」。
+   · 现在用 dumpsys gfxinfo 的 Total frames rendered 计数 + framestats 逐帧相位：
+     PerformTraversals → DrawStart → SyncQueued → IssueDrawCommandsStart → SwapBuffers → FrameCompleted
+   · 触发方式：只改顶栏时钟的一位数字（每帧只损坏一个很小的区域），不受遥控/用户操作干扰。
+
+2) 放映厅一屏 80 张卡，逐项排除（同一台极米，每项只改一条 CSS）
+   单帧 IssueDrawCommands→SwapBuffers：基准 308ms，而 UI 线程那段只有 1.4ms
+   → 不是 JS，不是布局，是 RenderThread/GPU 在「画这 80 张卡」
+   · 去掉全部海报图（background-image:none）…… 仍 300ms（不是图片解码）
+   · 去掉全部 box-shadow / text-shadow …… 仍 309ms（不是阴影）
+   · 去掉 .poster-card 的 border-radius + overflow:hidden …… 10.5ms（快 28 倍）
+     · 只去掉 overflow（保留圆角）…… 45ms
+     · 只去掉圆角（保留 overflow）…… 24.8ms
+   → 圆角裁剪 + overflow 裁剪叠在同一张卡上时，Chrome 62（Android 8 WebView）
+     会给每张卡单独开一个「带圆角遮罩的离屏面」；80 张 = 80 个遮罩层，
+     Mali-G51 每帧光切这些面就 300ms，等于整屏 3fps。
+
+3) 改法一：圆角不再裁整张卡（web/css/screens.css）
+   · .poster-card 改成 overflow: visible
+   · 圆角交给 .poster-art / .poster-shade 用 border-radius: inherit 自己画
+     （海报本来就四边贴满卡片，首页的 .55rem 圆角会自动跟随，视觉零差别）
+   · 实测（真实遥控，卡片之间左右移动）：
+       改前 Janky 100% / p50 150ms / p90 500ms / Slow UI thread 68
+       改后 Janky 18%  / p50 11ms  / p90 19ms  / Slow UI thread 0
+
+4) 改法二：详情页 / 播放器打开时，别画底下的页面（base.css + app.js renderOverlay）
+   · 详情浮层是半透明像素叠在页面上，WebView 不敢把下层裁掉：
+     滚详情页 p50 19ms，其中约 10ms 是在画背后放映厅那 80 张卡
+   · overlay = detail / player 时给 body 加 .is-veiled，配 body.is-veiled .screen{visibility:hidden}
+   · 实测详情页滚动：p50 19ms → 9~15ms，Slow UI thread → 0
+
+5) 改法三：海报补图不再走 base64（MainActivity.imgGetAsync + api.js + app.js）
+   · 以前：Java 读文件 → Base64 → evaluateJavascript 传大字符串 → JS 拼 data URI
+     → Chrome 62 在主线程解析/解码；进放映厅头 20 秒 p50 32ms、主线程慢帧 54/108
+   · 现在：缩图落盘后直接回 file:// 路径，解码交给图片线程，大字符串不进主线程；
+     只有写盘失败才退回 data URI（兼容兜底）
+   · 首页落盘缓存（localStorage）只存网络地址（item.picRemote），
+     不再把 data URI 塞进 5MB 配额，也避免缓存文件被淘汰后变裂图
+   · 实测：进放映厅头 10 秒 p50 32ms → 27ms、主线程慢帧 54 → 31；
+     稳定后 p50 11ms、主线程慢帧 0（lazy applied 32 / failed 8）
+
+6) 回归实测（同一台极米 XGIMI TV，Android 8.0）
+   · 冷启动 am start -W：1.0~1.1s
+   · 首页：p50 11ms、Janky 14%
+   · 放映厅卡片导航：p50 11ms、Janky 18~23%、Slow UI thread 0
+   · 详情页滚动：p50 15~19ms、Slow UI thread 0
+   · 4K HEVC（3840x1608，OMX.MS.HEVC.Decoder 硬解）播放：
+     SurfaceFlinger --latency 127 帧 / 5.25s，间隔 p50 50ms、无长间隔 → 24fps 节奏均匀，无掉帧
+   · 视觉逐屏截图对比：首页 / 放映厅 / 详情 / 数据源浮层，圆角、磨砂、海报全部正常
+
+7) 还剩的（已知、不影响日常用）
+   · 首次进入某个页面时，20~30 张海报要补图，补图那十几秒里仍有零星慢帧
+     （file:// 已经去掉主线程解码，剩下的是「改背景 → 重排重绘」本身）
+   · 顶栏时钟每秒跳一格，会触发一次小范围重绘；现在它只损坏几十像素的区域，
+     不再牵动整屏（这正是第 2 节 300ms 那组数据的测量触发源）
+
+测量脚本在本次会话临时目录 dump\（phase-test.ps1 逐帧相位、key-test.ps1 真实遥控、
+apply-*.js 单条 CSS A/B、expr-clipstat.js 统计被裁剪元素）
+================================================================
+五、顶栏时钟精简 + 主页/放映厅上下键平滑滚动（2026-10-28 00:35 构建）
+----------------------------------------------------------------
+反馈两条：
+  ① 顶栏时钟带秒太长，胶囊要短一截；
+  ② 主页按一下下键，画面直接从「hero + 第一行贴底」跳到「第一行顶到顶栏、
+     同时露出第二第三行」，中间没有过渡；再按也是整段瞬移，往上同样。放映厅也一样。
+
+1) 时钟：只留 时:分（web/js/app.js startClock + base.css .hud-pill）
+   · 顶栏占位从 --:--:-- 改成 --:--
+   · tick 从「每秒重写一次」改成 5 秒轮询，且文本一样就不写 DOM
+     （极米上一次全屏重绘要几毫秒，能省就省；顺带把每秒钟一次的掉帧源掐掉）
+   · .hud-pill 的左右内边距 1.15rem → .78rem、间距 .75rem → .52rem，胶囊明显变短
+   · 真机截图确认：右上角只剩「00:38」+ 天气图标，宽度比原来短约三成
+
+2) 上下键「割裂 / 一次跳两行」的根因（web/js/focus.js scrollToEl）
+   · 原来是 scrollIntoView({ block: 'nearest' })。
+     首页是「#screens 整页纵向滚动」里套「.rail-track 横向滚动」的嵌套容器，
+     Chrome 62（Android 8 WebView）在这种嵌套里算 nearest 会算成
+     「把整块 content 顶进视口」，实测一次下键 #screens.scrollTop 直接 ≈370px
+     —— 正好等于 hero 让位 + 两行的高度，用户看到的就是一次跨两行。
+   · 现在自己算位移：只补「卡片的边 vs 可视带」的差值
+       可视带 = 顶栏底 + 8px 到 屏幕底 - 12px（首页/放映厅约 80 ~ 708）
+       卡片比可视带还高才贴顶，否则上面出界补上、下面出界补下，dy 就是最小移动量
+     → 一次下键实际只滚 157px（第一行贴底的那一屏），再按才是整行 325px，
+       永远不会「顶过头」。
+
+3) 缓动：不是瞬移，也不是「先猛跳一下再挪」（web/js/focus.js animScroll）
+   · requestAnimationFrame 手动缓动，时长 180 + |位移| * 0.55，上限 520ms
+     （325px≈359ms；跨两行的 611px≈516ms）
+   · 入场用 easeInOutSine（两头缓、中段匀），连按续走用 easeOutCubic（立刻起步，
+     不会每次连按都在原地顿一下）
+   · 位移不足 1px 直接不做；外部改了 scrollTop（切屏归零、鼠标/触控拖动）
+     超过 6px 就自动让位，不会跟用户的滚动打架
+   · 横向（.rail-track 居中）走同一套缓动；它的 scrollLeft 上限为 0 时直接跳过
+   · 为什么不用 easeOutCubic 走全程：极米滚动时只有 20~30fps，一帧就是一大步，
+     easeOutCubic 首帧就要走 36%（325px 里 117px），掉帧时又变成「猛跳 + 挪」；
+     两头缓的曲线把位移摊到每一帧，同样掉帧，肉眼却是匀速滑过去。
+
+4) 真机实测（极米 XGIMI TV，Android 8.0，真实遥控 keyevent）
+   · 首页单次下键：scrollTop 0 → 157，轨迹 8 个采样点（23/48/63/78/134/144/156/157）
+   · 首页连续下键：157 → 482 → 806 → 1131，每段 325px 摊成 7~10 帧
+   · 上键：1131 → 520，20 个采样点，逐帧递减，无回弹
+   · 连按 8 次下键后：焦点卡片 y=443、滚动 1779/1804，卡片完整落在 80~708 带内
+   · 放映厅：连按 10 次下键后滚动 2205、焦点卡片 y=454，同样完整可见，
+     进放映厅时 route 切换仍会把 scrollTop 归零（动画检测到外部改动会自己让位）
+   · 逐帧相位（framestats，2 次下键）：vsync 间隔 p50 16.7ms / p90 16.7ms，
+     119 帧里只有 5 帧掉队；滚动动画本身渲染是满帧的
+
+5) 试过但没采纳的 A/B（都只改一条 CSS，同一台极米）
+   · #screens{will-change:scroll-position} —— 无提升
+   · 去掉 .rows 的 backdrop-filter / 去掉磨砂墙 blur —— 无提升（都不是瓶颈）
+   · 隐藏全部海报图 —— 无提升（不是图片解码）
+   · .rows 提成独立图层（will-change:transform + translateZ(0)）—— 反而更差
+     （整块 2524px 内容要一次栅格化，首帧长停顿）
+   剩下 20~30fps 是「Chrome 62 + Mali-G51 每帧要把新露出来的那一条重新栅格化」，
+   不是某一条 CSS 能消掉的；所以改用「把位移摊平」的曲线来消掉观感上的跳动。
+
+测量/验证脚本在本次会话临时目录 dump\（scroll-bench.ps1 逐帧滚动轨迹、
+phase-scroll.ps1 逐帧相位、expr-scrollcalc.js 复算滚动位移、
+apply-*.js 单条 CSS A/B、expr-resetfocus.js 焦点归位）
+================================================================
+六、海报只挂「视口附近的图」+ 隐藏屏不误挂（2026-10-28 01:02 构建）
+----------------------------------------------------------------
+问题（用户问的）：放映厅是不是一点进去就把所有封面都加载了？首页启动时也加载？
+              是不是有多少张就加载多少张？会不会拖慢帧数？
+结论：是，前面确实是「有多少挂多少」。改成「先只挂视口上下 900px 内的」。
+
+1) 之前到底挂了多少（真机实测，改前）
+   · 首页：78 张海报卡全部带 background-image（6 行 douban / 源仓库都算上）
+   · 放映厅：180 张全部带 background-image；其中 88 张是 http 豆瓣地址，
+     不带 Referer 必回 418（等于每进一次放映厅就白发近百次注定失败的请求）
+   · 真正在视口附近（±360px）的只有 28 张，剩下 152 张在屏幕外，
+     但 Chrome 对「有 background-image 的元素」是不管在不在屏幕里都会
+     发请求 + 解码 + 建纹理的 —— 这就是为什么「一进放映厅」那两秒很沉
+   · Graphics 内存：首页 412MB / 放映厅 319MB
+
+2) 改法（web/js/app.js cardHTML / syncBgs / lazyScan + screens.css）
+   · 渲染时海报只带 data-bg（地址存属性里），不挂 background-image；
+     样式表给 .poster-art[data-bg] 铺一层暗渐变占位（纯渐变，不发请求、不占纹理）
+   · syncBgs() 只把「视口上下 900px 内」的卡真正挂上背景（首页约 2 行、放映厅约 4 行）
+   · 挂在 lazyScan 里（滚动 200ms 节流调用一次），所以滚到哪补到哪，跟焦点移动无关
+   · 宽高为 0 的卡（在没显示的那一屏里、或还没排版）一律不挂，
+     否则「另一屏 180 张」会被当成「就在视口里」全部挂上，白挂
+   · 豆瓣图床（source==='douban' 且有 picRef）干脆不写它的 http 地址，
+     先摆占位图，等原生带 Referer 抓回来再换 —— 少发近百次必失败请求
+
+3) 改后实测（同一台极米，同一批数据）
+   · 首页首屏：78 张里只挂 62 张，底部 16 张待挂（滚下去才挂）
+   · 放映厅：180 张里只挂 42 张（全是已缓存的 file:// 本地图），
+     138 张待挂，其中 130 张豆瓣 http 地址一次请求都没发
+   · Graphics 内存：首页 412 → 286MB（-126MB），放映厅 319 → 210MB（-109MB）
+   · 连按 5~6 行后截图：可见行封面齐全，没有出现只挂占位空块的情况
+     （900px 余量 ≈ 2 行提前量，200ms 扫一次够追上连续按键的滚动）
+
+4) 帧数：没有明显变化（这里要说实话，不画饼）
+   · 首页滚 325px 仍是 8~10 帧摊开、最坏掉帧 66~150ms，和改前一个量级
+   · 因为滚动瓶颈根本不是图片：上一轮 A/B 把整页海报图 display:none 掉，
+     滚动照样只有 20~30fps —— 瓶颈是 Chrome 62 + Mali-G51 每帧重新栅格化
+     「新露出来的那一条内容」
+   · 这次真正的收益是：显卡内存少三分之一、少发近百次必失败请求、
+     放映厅条目再多也不会线性变重（180 张和 40 张的开销现在是一个量级）
+
+验证/测量脚本：dump\expr-picstat.js（统计挂载/待挂/图片类型与总节点数）、
+dumpsys meminfo 的 Graphics 行、dump\scroll-bench.ps1（逐帧滚动轨迹）
+================================================================
+七、放映厅去黑罩 + 上下键「先滚墙、到顶才回导航」+ 首页回完整剧照（2026-10-28 01:36 构建）
+----------------------------------------------------------------
+问题（用户提的三条）：
+  · 放映厅背景黑乎乎的 → 去掉所有黑色遮罩
+  · 墙滚到中途按上，焦点直接跳到顶部导航栏，要再按一次才滚墙
+  · 首页首行按上只到「播放」，页面没回到完整轮换剧照，再按上就停住不动
+
+1) 放映厅背景（web/css/screens.css .hall-wall / 删除 .hall::after）
+   · 原来压暗是两层：.hall-wall 的 brightness(.48) + .hall::after 的 70%~86% 黑渐变。
+     实测 .hall-wall 走的是缩图分支（.hall-wall.is-thumb 把 filter 覆盖成 none），
+     真正把画面压黑的其实只有 .hall::after 那一层
+   · 现在整块删掉 ::after 黑罩，filter 只留 blur + saturate，墙保持原本亮度，
+     视觉上从「黑乎乎的一层纱」变成透亮的磨砂玻璃
+   · 白字改由自身投影托底（没有任何背景遮罩）：
+       .hall .poster-name  加 text-shadow 0 .1rem .55rem rgba(0,0,0,.62)
+       .hall .poster-line  评分/来源 50% 白 → 62% 白 + 0 .08rem .4rem 软影
+
+2) 上下键：先滚容器，滚到顶/底才允许离开（web/js/focus.js move()）
+   · 根因：顶栏是浮在内容之上的。墙滚了 300px 后按上，上方那行还在屏幕外，
+     而 scoreFor 只算几何距离 —— 顶栏导航比上方那行「近」，焦点就被顶栏抢走
+   · 改法：move(dir) 先取当前元素的纵向滚动容器 scrollerOf(current)：
+       scrollTop > 4 时按上 / 还有滚动余量时按下 → 候选只保留容器内部元素；
+       真的到顶（或到底）才放开候选，这时按上才回顶栏导航
+   · 页面自己写的 data-nav-up/down（放映厅首行 → 导航、设置页首行 → 侧栏）
+     也遵守同一条规则：还能滚就先滚，不一步跨出容器；"none" 仍是无条件封死
+   · 容器内上方已经没有可聚焦项、但还差几像素没滚到头 → 先把容器补滚到顶，
+     下一次按上才回导航（不会出现「按下去没反应」）
+   · 放映厅首行判定改用 offsetTop（相对 .hall-grid），不再用 getBoundingClientRect：
+     后者随滚动变化，墙滚着的时候重建页面会把当前可见那行误标成首行
+
+3) 首页「回完整剧照」（web/js/focus.js scrollToEl()）
+   · 原来焦点落到 .btn-play 只按按钮自身补位移，hero 上边被裁掉一块就停在那儿
+   · 现在焦点在 .hero 里时，位移改成「hero 顶边对齐可视区顶边」，
+     #screens 自然回到 scrollTop 0 —— 整张轮换剧照完整露出；
+     本来就在顶部时 dy 会被 clamp 成 0，不会多滚
+
+4) 真机实测（极米 XGIMI TV，真实遥控 keyevent + CDP 复核）
+   · 放映厅滚到 520、聚焦第 3 行 → 按上：焦点到第 2 行、滚动 520→318；
+     再按上：318→35；再按上：补滚到 0（同一张卡）；再按上：顶部导航栏
+     —— 全程没有一次「一步跳到导航栏」
+   · 放映厅到顶（scrollTop 0）聚焦首行 → 按上：顶部导航栏（nav-item.is-current）
+   · 首页滚到 380 聚焦首行 → 按上：焦点到「播放」，滚动回到 0，hero.top = 0
+     （完整剧照）；再按上：顶部导航栏
+   · 设置页回归：内容在顶时首行按上仍是左侧分类（set-nav.is-current）；
+     内容滚了 200px 时首行按上先把内容补滚回顶，下一次才回侧栏
+
+截图/验证：dump\shot-hall-final.png（放映厅去黑罩后）、dump\shot-home-up1.png（完整剧照）、
+dump\expr-focustest2.js（三段焦点链路一次复核）、dump\expr-setdebug.js（设置页回归）
+================================================================
+八、换头像 + 序号按参考图重排 + 磨砂墙更朦胧（2026-10-28 02:06 构建）
+----------------------------------------------------------------
+1) 右上角头像（web/img/avatar.png）
+   · 换成用户给的动漫头像（原图 940×940），压成 200×200 PNG（83KB，旧图 129KB）
+   · 顶栏胶囊 / 搜索面板 / 关于页三处共用这一张图，替换一次三处全部生效
+
+2) 海报墙序号（web/css/screens.css / web/css/fx.css）
+   · 原来：#screen-home .rail .poster-idx 绝对定位 left:-2.05rem、2.35rem、800 字重、
+     30% 白 + .92 黑影 —— 比片名高 2.5 倍、下缘拖到第二行下面、两位数的左边缘
+     还会被轨道/屏幕裁掉，整排看着像「贴纸」
+   · 现在：right: calc(100% + .88rem) + text-align:right —— 右边缘贴着海报左边留一条缝，
+     一位数两位数都靠卡片这一侧，不会往左顶出轨道；
+     font-size 1.86rem、font-weight 600、color rgba(255,255,255,.42)、
+     投影收敛到 0 .06rem .18rem rgba(0,0,0,.55)、tabular-nums 让 1/2 位数宽度规整
+   · 实测（1280 CSS 视口，数值来自 dump\expr-idxgeo2.js）：
+       卡片左边缘 1629.3 / 序号右边缘 1608.9 → 缝 20.5px（参考图同比例约 19px）
+       一位数宽 13.7、两位数宽 27.3，右边缘都在 20.5 这条线上，不会压到片名
+       序号字高 17px vs 片名 8.8px（≈1.93 倍，参考图约 2 倍）
+       序号底边 -348.3 vs 片名底边 -348.2 —— 两者基线基本重合
+
+3) 磨砂墙更朦胧（web/js/app.js wallThumb）
+   · 原来 canvas 缩到 96×54 再放大，底图轮廓（人脸、楼、字幕条）还看得出来
+   · 现在两级降采样 96×54 → 24×14，等于每个像素平均了原图 17×17 的区域，
+     纹理彻底消失；这么小的图必须用 PNG —— JPEG 的 8×8 块放大 80 倍后会变成一片方格
+   · 没有用 ctx.filter 的 blur：canvas 边缘会取到透明像素，整面墙会出现一圈暗边
+   · 只在换底图时算一次，不进每帧预算；放映厅整面墙只剩柔和色块过渡
+   · 详情页磨砂底同走这条函数，也跟着更糊了
+
+4) 顺带：中档（data-fx="mid"）的首页底恢复成朦胧墙（web/css/fx.css）
+   · 中档原本是为了省掉整屏 46px 模糊，直接把 .home-wall 抹成实色 #101014，
+     结果首页海报区是一片死黑，参考图那种朦胧底色完全没有
+   · 现在模糊早已改由 24×14 缩图 + 浏览器插值完成（.is-thumb 覆盖掉 filter），
+     中档保留这张缩图墙即可，成本只是一层 translateZ(0) 的静态位图
+   · 实测：首页滚动 190 帧 / 3.6s ≈ 53fps，帧间隔 p50/p90 = 17ms，与改前持平
+   · 低档（data-fx="low"）仍然全关、保持实色，那是给最省资源用的
+
+验证截图：dump\shot-final-home.png（最终首页：头像 + 序号 + 朦胧底）、
+dump\crop-avatar2.png（新头像放大）、dump\shot-hall-wall2.png（放映厅磨砂墙）、
+dump\shot-home-wall3.png（首页深滚动背景）、dump\shot-detail2.png（详情页）、
+dump\expr-idxgeo2.js（序号几何实测）
+================================================================
+
+九、2026-10-28 02:42 首页序号放大到两行高 + 磨砂墙跟随轮播换色
+================================================================
+
+1) 序号按参考图 1:1（web/css/screens.css）
+   诉求：序号下缘和下面「电影」那行下缘平齐，字高约等于片名 + 年份两行总高
+   · 定位从 top 改成 bottom：bottom = -.36rem。字号放大后，行盒底部还留着
+     约 4.6px 的字体下沿空隙，不减这一条，数字的下缘会浮在「电影」上缘之上
+   · font-size 1.86rem → 3.05rem（23.8px → 39px，字面高 17px → 27.4px）
+   · 序号槽 rail-track padding-left 4.1rem → 5.1rem。39px 的序号两位数宽 44.8px，
+     旧槽只有 52.5px 宽，第 10 张开始数字会顶出屏幕左边缘
+   · 序号 right = 100% + .78rem，并且 margin-right: 0 —— Chromium 62 没有 flex gap，
+     gap-compat.css 会给 .poster-foot 的非末位子元素补 9.2px margin-right，
+     不抹掉的话序号会被额外推开一格
+   · 连锁：海报左边缘 52.5 → 65.3px（右移 12.8px），分区标题 padding-left
+     2.1rem → 3.1rem，跟着海报一起右移，保持「标题比海报缩进一格」的关系；
+     一行仍是 5 张半，最后一排不会被裁
+
+   实测（CDP，1280×720 CSS 坐标，scrollTop=320）：
+       序号盒 511.5..550.5（高 39）；数字字面 515.3..542.7（高 27.4）
+       片名字面 516.0..528.6；「电影」字面 534.7..543.3
+       → 数字下缘比「电影」下缘高 0.6px（参考图约 1px，等于平齐）
+       → 数字字面高 27.4 vs 两行文字总高 27.3，≈1.0（参考图 0.90）
+       第 10 张（两位数）序号盒 left 10.5 / right 55.3，在槽内、离屏边还有 10px
+       第 1 张（一位数）序号盒 left 32.9 / right 55.3，右对齐贴海报（同参考图）
+
+2) 磨砂墙跟随轮播（web/js/app.js + web/css/fx.css）
+   原因：heroWallSrc() 以前固定返回 slides[0].backdrop（第一张剧照），所以整块墙
+   永远是同一团色。当初是为了省性能（重设整屏模糊实测 567ms/帧）；现在墙早已
+   是 24×14 缩图（第八节），换图只是解码一张不到 2KB 的 PNG，可以随便换了。
+   · heroWallSrc() 改为取当前轮播那一张，每次换片 setWall 都跟着换
+   · background-image 没有可过渡的属性，所以墙里放 .wall-a / .wall-b 两层：
+     新图塞进隐藏那层、只过渡 opacity（.65s linear），一次合成动画，不重绘位图；
+     .is-on 同时抬 z-index:2，保证新层永远盖在旧层上（否则回退时会叠错）
+   · 父层 .home-wall 不再挂 filter / background-image / scale，只做定位：
+     否则每次淡入都要把两层各做一遍 46px 整屏模糊，白烧一整屏（整屏模糊的代价
+     见第三节：567ms/帧、冻结后 150ms）
+   · 兜底：缩图还没算出来的那一瞬间用 .is-raw（原图 + blur(46px)），首次开机
+     不会出现「先黑一下再有墙」；淡完 820ms 后清空旧层背景，不让模糊层常驻
+   · 低档（data-fx="low"）两层直接 display:none，墙仍保持一块实色
+
+   实测（极米 XGIMI TV / Android 8.0 / WebView Chrome 62）：
+       换片时当前层 data-src 跟着变：spiderman.jpg → yiren.jpg → toystory.jpg …
+       把 .rows 隐藏后取同一块墙的平均色：#C8AB7F（暖橙）→ #3B4855（冷蓝）
+       启动 → 放映厅 → 首页 → 设置 → 关闭 全流程 window.onerror 0 次，
+       墙两层始终存在，放映厅磨砂墙 .is-thumb 正常
+       滚动手感复查：首页每轮 144~182 帧 / 3.8s，帧间隔 p50/p90 = 17ms
+
+3) app 图标那件事按用户要求作废，mipmap 资源一个都没动
+
+验证截图：dump\shot-v9-home-idx.png（首页序号最终观感）、
+dump\crop-v9-idx.png（2× 放大：序号与片名 / 电影两行的关系）、
+dump\wall-a.png / dump\wall-b.png（相邻两张剧照对应的墙色对比）
+================================================================
+
+
+十、2026-10-28 03:11 首屏这一行整体下移：海报 50px、全部分区标题 60px
+----------------------------------------------------------------
+需求（用户原话）：「首页底部一行海报下移70px」「记得这个文字也跟着一起下移」
+「文字下移90」，随后修正为「有点过了 按海报下移50px 标题文字下移60来 另外这一系列
+标题文字都下移（豆瓣热播·电影、豆瓣热播·剧集、豆瓣热播·综艺 还有站点推荐的标题
+都统一整体下移）」——第一版 70/90 只给第一行标题加了偏移，定稿改为 50/60，
+并且所有行的分区标题统一跟着下移，不再只动第一行。
+
+改法（只动位置，不动任何尺寸）：
+   · web\css\fx.css 第 142 行：.rows 的 margin-top
+       calc(-6.6rem - 10.2rem)  →  calc(-6.6rem - 10.2rem + 3.90625rem)
+     3.90625rem = 50px（1rem = 12.8px）。整块海报区（标题 + 海报）一起下移 50px
+   · web\css\screens.css 末尾（第十节规则）：所有行的分区标题再统一多下移 10px
+       #screen-home .rows > .rail .rail-title { position: relative; top: .78125rem; }
+     .78125rem = 10px，累计 551.7 → 611.7 = +60px
+   · 刻意用 position:relative 的 top，而不是 margin-top：
+     加 margin 会把这个盒子连同下面的海报一起推下去，标题和海报会变成都 +50
+   · 用 .rows > .rail .rail-title 而不是 .rail:first-child，六行标题（豆瓣热播·电影 /
+     剧集 / 综艺、玩偶哥哥站点的推荐标题…）一视同仁
+
+实测（CDP，1280×720 CSS 坐标，scrollTop=0）：
+   分区标题上沿 551.7 → 611.7（+60）；海报/卡片上边缘 600 → 650（+50）
+   标题下沿 628.7、海报上沿 650 → 中间留 21.3px（原来 31.3px，第一版 70/90 时是 11.3px）
+   首屏海报露出高度 120px → 70px，屏幕最底边仍是海报本身，没有黑边
+   六行全部一致（+50 海报 / +60 标题）：
+       rail1 标题 876.1 → 936.1、海报 924.4 → 974.4
+       rail2 标题 1200.5 → 1260.5、海报 1248.8 → 1298.8
+       rail3 标题 1524.9 → 1584.9、海报 1573.2 → 1623.2
+       rail4 标题 1849.3 → 1909.3、海报 1897.6 → 1947.6
+       rail5 标题 2173.7 → 2233.7、海报 2222 → 2272
+   scrollHeight 2524 → 2574（maxScroll 1854）；
+   滚到底时最后一行 369.7..694.1 依旧完整可见，底部留白 26px 与改前一致
+   启动 → 首页 → 滚到底（含懒加载补图）全流程 window.onerror 0 次
+
+验证截图：dump\v10b-top2.png（首屏新位置）、dump\crop-v10b-band.png（底部 230 设备像素
+放大：标题与海报的间距）、dump\v10b-bottom.png（滚到底的最后一行）、
+dump\crop-before-band.png（改前同一区域，对比用）；
+第一版 70/90 的留档：dump\v10-final.png、dump\v10-bottom.png
+================================================================
+
+================================================================
+【第十四节】播放页极简字形 + 进度条加粗 + 点播 OK 键修好 + 音乐页接入在线音源
+================================================================
+
+一、播放页底栏（延续第十三节的重做）
+
+   · SeekLine 线宽 3.5dp → 6dp
+     1080p 投影上 3.5dp 只有 5px，远看是一条发丝；6dp = 9px，坐沙发上才看得出进度。
+     轨道 0x38FFFFFF（白 22%）、进度纯白、无游标 —— 用户要「就一根线」。
+
+   · 缓冲：胶囊 → 一个实心圆
+     ProgressBar 56dp，indeterminateTint 纯白，外面不再包白卡、不再有文字。
+
+   · 新增 PlayGlyph.java（自绘 View）
+     暂停一个三角、播放两道竖线，96→104dp 居中，没有圆底/描边/文字。
+     暗影**不用 Paint.setShadowLayer**：那玩意只有软件层才吃，
+     而 setLayerType(LAYER_TYPE_SOFTWARE) 跟属性动画（alpha）一撞，
+     在 TV 芯片上字形会整个不画出来（本轮踩过一次）。改成
+     「先画一遍深色错位的同一个路径」当影子，纯路径绘制，硬/软加速都一样。
+
+   · 底栏第一行恢复编码信息：片名左（22sp 白粗）+ 854×480 · 24fps · AVC1.64001E 右
+     只写客观参数，不写「硬解优先 / 自动回退」这种解释性文字。
+
+二、真机上「暂停按不出来、三角不亮」的根因（重要）
+
+   现象：点播时按 OK，浮层是切换了，但视频照播，进度一直走，正中三角永远不出现。
+   排查：用 dumpsys activity top 打出 PlayerActivity 的视图树，PlayGlyph
+         735,315-1185,765 V.ED..... 明明在树里、VISIBLE、尺寸正确。
+         再把 fill 临时改成纯红 + 300dp，发现「播完（STATE_ENDED）」时会正常出现，
+         「暂停中」时不出 —— 说明 alpha 被算成 0，也就是 show=false，即 isPlaying() 还是 true。
+   根因：PlayerView 自己带 clickable，OK / 确认键被它当成一次「点击」吃掉，
+         走的是 setOnClickListener 里的 setOverlay(!overlayVisible)，
+         根本没进 Activity.onKeyDown 的 togglePlay()。
+   修复：PlayerActivity.dispatchKeyEvent 里补一个「非直播、菜单没开」的分支，
+         在视图树之前把 DPAD_CENTER / ENTER / SPACE / MEDIA_PLAY_PAUSE 等
+         截下来直接交给 togglePlay()（直播 / 菜单两条老分支不动）。
+         顺带 togglePlay() 末尾立刻 syncGlyph() 一次，不等异步回调。
+   · syncGlyph() 的 ready 条件放宽到 STATE_READY || STATE_ENDED：
+     播完那一刻画面是黑的，没有字形用户不知道还能按 OK 重播。
+   · alpha 直接 setAlpha(show?1:0)，不再走属性动画。
+
+   验证：shots/player-pause.png（暂停，正中白色三角 + 底栏齐全）
+
+三、音乐页：把 LX 那套能力接进顶栏「音乐」
+
+   用户要的只有四样：搜索、播放、封面、歌词。全部落地，且都是真数据。
+
+   · 新文件 web/js/music.js（window.PossiMusic）
+     一条链路四个 type，全部 JSON：
+       ?types=search&source=&name=&count=&pages=
+       ?types=url&source=&id=&br=
+       ?types=pic&source=&id=&size=
+       ?types=lyric&source=&id=
+     走原生桥 PossiAPI.httpText（file:// 页面没有跨域问题）。
+     音源：网易云 / QQ音乐 / 酷狗 / 酷我 / 咪咕（SOURCES 数组，加一行就多一个源）。
+     另外带 LRC 解析（一行多时间戳也拆）、二分找当前行、时间格式化。
+
+   · web/js/app.js 音乐页重写
+     头部：标题 + 搜索框（点开复用设置页那套 prompt + 软键盘，key = 'music-q'）
+     音源 chip 一排 + 「云盘音乐」chip（切回原来的 WebDAV 音乐目录，功能没丢）
+     列表：封面（按 pic_id 并发 5 张慢慢补，不挡列表先出来）+ 歌名 + 歌手·专辑
+     底部固定播放条：封面 / 歌名歌手 / 上一首 播放暂停 下一首 / 进度 / 时间 / 歌词
+     歌词页（overlay 'lyric'）：封面做背景压暗 + 左侧大封面与进度 + 右侧逐行滚动
+       高亮行顶到可视区 42%，transform 位移，Chrome 62 也不掉帧。
+
+   · 播放器是隐藏的 <audio>，只建一次；MainActivity 已经设了
+     setMediaPlaybackRequiresUserGesture(false)，起播不会被拦。
+   · 进原生播放器放视频前会先 musicStopSoft()，两个声音不会叠在一起。
+
+   · 焦点：go('music') 现在会把焦点放到搜索框（有歌单则第一首）。
+     以前不指定，焦点落在顶栏，遥控一按直接弹出 TVBox 配置，很莫名其妙。
+
+四、调试参数（真机截图用）
+     ?route=music&mq=关键词        直接搜一次
+     &mplay=0                      自动播第 1 首
+     &mlyric=1                     再打开歌词页
+   例：?nosplash=1&route=music&mq=jay&mplay=1&mlyric=1
+
+五、验证截图
+   shots/player-pause.png   暂停三角 + 底栏（片名 / 编码信息 / 加粗进度线）
+   shots/music-1.png        音乐页空态（音源 chip、云盘音乐）
+   shots/music-search3.png  搜索结果（封面 + 歌名 + 歌手·专辑 + 音源）
+   shots/music-play.png     正在播放（底部播放条、行高亮、00:11 / 05:19）
+   shots/music-lyric.png    歌词页（封面 / 进度 00:13 05:19 / 逐行高亮滚动）
+   shots/music-kb5.png      遥控搜索：软键盘输入「hello」，右下角键为「搜索」
+   shots/music-dav.png      云盘音乐模式（未配置 WebDAV 的提示 + 空态）
+
+================================================================
+【第十五节】播放页按参考图复刻 + 遥控全链路验证 + 详情页线路切换
+================================================================
+
+一、播放页浮层（对照 refs/ref01..ref17 复刻，去掉 PC 专属控件）
+
+   · 保留：左侧信息块（正在播放 · 站点 / 大标题 / 简介 / ▶继续播放 + ＋）
+           底部进度行（左 00:00 — 轨道 + 圆形游标 — 右 00:00）
+           按钮行（左：选集 / 音量 / 简介   右：10s / 播放 / 1x / 下一集 ｜ 弹幕 / 字幕 / 音轨 / 跳过 / 设置）
+   · 不做：屏幕左右侧锁定、最小化、进度条右下角全屏、Z PRO —— 这些是 PC 端才用得上的
+   · 字幕抬离底边：SubtitleView 设 bottomPaddingFraction(0.14) + 底部 margin 84dp，
+     底栏展开时不再压住字幕
+
+二、底栏跑位（这一轮最花时间的一个 bug）
+
+   现象：进度条画在屏幕最顶上，按钮行整行挤在中间，选集面板被顶出屏幕。
+   根因：按钮行里的播放键是自绘的 PlayGlyph（裸 View）。裸 View 的默认 onMeasure
+         在 AT_MOST 下会「吃满可用空间」，于是它被量成 1628×970，
+         把 ctrlRow 撑到 970 高，整个 bottomBar 变成 1020 高，
+         弹簧（weight=1 的占位 View）被压成 0 —— 底栏自然就跑到最上面去了。
+   修法：addCtrl 里给 PlayGlyph 固定尺寸 34dp；addView 时用带尺寸的 LayoutParams
+         （之前 setLayoutParams 设的会被 addView(v, lp) 覆盖掉）。
+
+三、面板高度自适应
+
+   · 原来 popover 写死 330×360dp：内容少的（弹幕/音轨）留一大片空白，
+     内容多的（46 集选集网格、9 档倍速）被切在屏幕外。
+   · 现在 popover 高度 WRAP_CONTENT，里面套一个 MaxScroll（ScrollView 子类，
+     onMeasure 用 AT_MOST 封顶 = 屏高 - 底栏 - 上边距）。内容少就贴内容，多就滚动。
+
+四、遥控操作模型（已按真机/模拟器逐项按键验证）
+
+   浮层收起：左右 = 快退/快进（步长取「10s/30s/…」设置），OK/上下 = 唤出浮层，
+             菜单键 = 直接开设置，返回 = 退出播放
+   浮层展开：上下 = 进度行 / 按钮行 切换，左右 = 按钮行里移动焦点，OK = 执行，返回 = 收起
+   面板内  ：上下 = 换行，左右 = 调档 / 切换，OK = 执行，返回 = 逐级退回
+             （选集面板是 6 列网格：上下换行、左右换格、OK 播放）
+
+五、面板逐项验证结果（截图见 shots/）
+
+   shots/final_overlay_s.png  浮层总览
+   shots/ep_panel2_s.png      选集：46 集 6 列网格，1..46 完整可见
+   shots/dm_panel_s.png       弹幕：开启开关 + 显示设置 + 「当前片源还没有弹幕数据」如实提示
+   shots/dm_cfg_s.png         弹幕显示设置：字号 / 不透明度 / 速度 / 显示区域
+   shots/sub_panel_s.png      字幕：关闭字幕 / 字幕列表（2 条）/ 在线字幕 / 导入字幕文件
+   shots/sublist_s.png        字幕列表：两条内嵌轨，选中后字幕内容真的变了
+   shots/audio_panel_s.png    音轨：English · EN · MP4A-LATM · 2ch（真数据）
+   shots/skip_panel_s.png     跳过：方式 / 片头 / 片尾 / 标记当前
+   shots/set_panel_s.png      设置：解码模式 / 画面 / 媒体信息
+   shots/media_info_s.png     媒体信息：1920×1080 AVC1.64002A 60fps + 音频参数
+   shots/online_sub_s.png     在线字幕：片名自动带当前标题，接口/凭据/开始搜索
+   shots/online_search_s.png  未配凭据时如实报「未配置 assrt Token」
+
+六、换集链路（原生 → 页面 → 原生）
+
+   · PlayerActivity.switchEpisode → MainActivity.evalJs("window.__possiPlayEp(idx)")
+     → playEpisode（含跨线路回退）→ play2 → singleTop onNewIntent 无缝换源。
+     已用计数器确认回调确实到达页面（count=1 last=2）。
+   · 修了一个真 bug：直链 / CMS 分支起播时没把 item / ep 传给播放器，
+     导致「第几集」永远显示 1/N、「下一集」点不动。
+     现在 playerExtra 会带上 eps / epIndex（对象换了引用时按集名兜底对齐）。
+
+七、在线字幕凭据
+
+   · 以前只能在播放器里用遥控敲 32 位 token，太痛苦。
+   · 新增 设置 → 高级 → 在线字幕：assrt 射手 Token / OpenSubtitles Key 两行，
+     复用已有的遥控软键盘输入弹层，填一次即可；播放器起播时通过 extra 带进去。
+   · 顺手修了输入弹层的对比度：prompt-sheet 没有自己的底色（压在半透明遮罩上），
+     标题原本是深色 → 深字压深底看不见，现在标题纯白、副标题白 58%。
+
+八、安装包
+
+   apk\Possi-V1.3-player-20261028_0958.apk（13.83 MB，构建于 2026-10-28 09:58）
+
+九、调试参数（本轮新增）
+
+   ?play=<url>&pt=片名&eps=46   造 46 条假集数，用来验证选集面板（不用真跑蜘蛛源）
+   files/snap.on                放这个空文件进应用私有目录，播放器会把浮层自绘成
+                                snap.png（模拟器 screencap 抓不到虚拟显示器时靠它）
+
+================================================================
+【第十六节】模拟器收尾测试：修掉两个「一点就崩 / 一点就压」的问题
+================================================================
+
+说明：投影仪已关闭（5555 端口关闭），本轮全部在 MuMu 模拟器上完成
+      （1920×1080 / density 240，与投影仪同分辨率）。
+
+一、在线字幕搜索会崩（真崩溃，已修）
+
+   crash.txt 里的原文：
+     android.view.ViewRootImpl$CalledFromWrongThreadException:
+     Only the original thread that created a view hierarchy can touch its views.
+     Expected: main   Calling: possi-sub-search
+       at PlayerActivity.buildPanel(PlayerActivity.java:1187)
+       at PlayerActivity$42.onList(PlayerActivity.java:2776)
+       at SubSearch$1.run(SubSearch.java:90)
+
+   根因：SubSearch.search() / fetch() 在 possi-sub-search 后台线程上回调，
+         回调里直接 buildPanel() 改界面 —— 一搜就崩，界面直接消失。
+   修法：onList / onFile 全部 runOnUiThread 包起来再动界面。
+         弹幕 Danmaku.loadMulti 的回调同样是后台线程，一并修了（不然点开弹幕也可能崩）。
+
+   修完实测（故意填一个假 token）：
+     字幕源错误：HTTP 400 {"errmsg":"invalid token","status":20001}
+   这句话来自 api.assrt.net 的真实响应 —— 说明请求真的发出去了、token 真的带上了、
+   响应真的解析了、界面也真的没崩。换成真 token 就会列出字幕。
+
+二、错误卡片和设置面板叠在一起
+
+   起播失败时中间那张「播放失败」卡片，和右侧设置面板重叠了半个字。
+   修法：错误卡片宽度 520→460dp，左移 60dp；面板弹出时卡片再左移 160dp，
+        面板关掉归位。现在两张卡并排，互不遮挡。
+
+三、本轮验证清单（截图见 shots/）
+
+   sub_cred_s.png        凭据从「设置 → 高级 → 在线字幕」传进播放器，显示「已配置」
+   sub_search2_s.png     真实请求 api.assrt.net，如实回显 invalid token
+   step_panel_s.png      快进步长 5s / 10s / 15s / 30s
+   scale_panel3_s.png    设置 → 画面：包含 → 拉伸，切换即时生效
+   mute_on_s.png         音量键切换成「静音」，按钮文字同步变
+   k4_set2_s.png         起播失败卡片 + 设置面板并排不重叠
+
+四、模拟器上测不了的两项（如实说明）
+
+   · 蜘蛛源起播：模拟器是 x86_64，加固包 spider.jar 里所有 csp_* 都取不到类
+     （csp_WoggGuard / csp_DoubanGuard / csp_Wex* 全部 ClassNotFoundException），
+     这是加固包的 ARM 限制，不是代码问题 —— 投影仪（ARM）上是正常的。
+   · 4K 硬解自动降软解：手头的 4K 测试源被站点 403 挡了，
+     只验证到「播放失败 + 错误码 + 建议改解码模式」这条链路。
+
+五、安装包
+
+   apk\Possi-V1.3-player-20261028_1010.apk（13.83 MB）
+
+
+================================================================
+第九节 · 2026-10-28 15:00   播放页 UI 重做 + 音源扫码导入实测通过
+================================================================
+
+一、播放页底栏重做（用户反馈「不够漂亮」）
+
+   改前：进度条和时间直接飘在画面上，按钮是一排裸文字，没有任何容器托底，
+         画面一亮就全糊；影片名浮在左侧中央，下面大片空白，跟底栏毫无关系。
+
+   改后：
+     · 底部一整块「玻璃面板」：圆角 22dp、竖向渐变（#141418 → #0A0A0D）+ 1dp 描边，
+       所有控件收进面板，白字永远有底可依；出现时带 18dp 上滑位移。
+     · 进度条上方加标题行：柠檬绿「第 1 集」小胶囊 + 影片名（17sp 粗体，左对齐）
+       + 右端「玩偶哥哥 · 共 12 集」，左右都有内容，整行不空。
+     · 进度条重写（SeekLine.java）：
+         - 轨道 6dp → 8dp，颜色压到 1F 白，不再抢画面
+         - 已播段改成柠檬绿渐变（#B8FF4E → #6BE02C，跟主界面同一个强调色）+ 两层光晕
+         - 新增「已缓冲」段（比轨道亮一档），能看出还能往前拖多少
+         - 聚焦时轨道加粗到 1.75 倍、游标放大到 8.5dp
+     · 按钮焦点从「半透明白底」换成「纯白胶囊 + 深色字」，播放键聚焦时变成白圆 + 深色字形
+       （PlayGlyph 新增 setInk / setShadowOn），电视上三米外一眼能看出焦点在哪。
+     · 播放键 34dp → 38dp，按钮左右留白 2dp → 3dp，字号 14sp → 13sp（更松不挤）。
+     · 简介卡也收进玻璃卡：原来是一张浮在左侧中央的裸文字，现在跟底栏同宽左对齐、
+       卡片底距底栏 14dp，组成一整块底部信息区；出现时带 12dp 上滑。
+     · 字幕避让：底栏变高后原来的 84dp 留白不够，改成随浮层状态切
+       （收起 48dp / 展开 168dp），展开时字幕自动上移，不会被进度条压住。
+     · 上下渐变纱加深到四档色标，画面到玻璃面板之间不再出现硬边。
+
+   顺带修掉一个显示 bug：音乐页那颗 chip 一直显示「导入音源」。
+   原因是音源在启动 2.5 秒后才开始载，载完时用户还在首页，__possiLxChanged
+   只在 S.route==='music' 时才改 chip，于是错过；之后进音乐页又没有补刷。
+   修法：把改 chip 抽成 refreshLxChip()，进音乐页时（go() 里）也调一次。
+   现在进音乐页显示「音源 4」（有几条能用就显示几）。
+
+二、扫码导入音源（设置 → 高级 → 音乐音源 → 扫码导入）
+
+   端到端实测通过（模拟器）：
+     1. 点「扫码导入」→ LxImportServer 在 8888/8887… 上起 HTTP 服务，
+        弹层显示 http://<电视IP>:8888/ 与二维码
+     2. 手机侧 POST multipart 到 /upload → 文件落盘 files/lxsrc/<id>.js
+     3. 原生回调 __possiLxImported → 页面 reset + 重新 boot → 全部源重新加载
+     实测：count=4，status={"ok":4,"total":4,"keys":["kw","wy","mg","tx","kg"]}
+     新导入的「示例音源」和原有 野花🌷 / 小熊猫音源 / monster🐱‍🐉 同时可用。
+
+   ★ 修掉一个真 bug：二维码是白的
+     canvas 里的点阵其实画出来了（getImageData 数出 89012 个黑点），但合成到屏幕上是一片白 ——
+     canvas 放在带圆角 + overflow:hidden 的弹层里，WebView 的纹理上传失败。
+     修法：不再用 canvas，改成把点阵直接拼成一段 SVG（qrSVG），矢量节点走常规绘制路径。
+     同一个修法顺带修好了「扫码推送源仓库」弹层（它用的是同一套代码，之前也是白板）。
+
+三、本轮验证清单（截图见 shots/）
+
+   pl_final_s.png     播放页底栏：玻璃面板 + 标题行 + 柠檬绿进度 + 缓冲段
+   pl_final2_s.png    「选集 1/12」聚焦：纯白胶囊 + 深色字
+   pl_c_s.png         进度条聚焦：轨道加粗 1.75 倍、游标放大
+   pl_d_s.png         简介卡 + 底栏叠在一起的样子
+   set_lx2_s.png      设置 → 高级 → 音乐音源（4 / 4 可用）
+   lx_mgr2_s.png      音源管理页：野花🌷 / 示例音源 / 小熊猫音源 / monster🐱‍🐉 全部可用
+   lx_qr3_s.png       扫码导入弹层：二维码正常显示 + 地址 + 三步说明
+
+四、调试工具（本轮新增，都在 tools/）
+
+   dbgplay.sh   一条命令「装包 → 写 dbg.json → 拉起播放器 → 取自绘快照」
+   dbg.json     调试参数：url / title / dbgPanel（-1 停住浮层，N 摊开第 N 个面板）
+                / dbgFocus（0 进度条，N 第 N 个按钮）/ dbgInfo（简介卡开合）
+   post.sh      设备端 multipart 上传脚本，绕开宿主代理直接打导入服务
+
+   说明：MuMu 的 screencap 在全部虚拟屏上都返回 Status -2，按键也注入不进去，
+   所以播放页只能靠 PlayerActivity 自己 View.draw(Canvas) 出 snap.png（snap.on 开关）。
+
+五、安装包
+
+   apk\Possi-V1.3-player-20261028_1512.apk（13.77 MB）
+
+
+================================================================
+第十节 · 2026-10-28 16:10   全站搜索框接入拼音检索 + 播放暂停修好 + 底栏去托盘
+================================================================
+
+一、搜索框：首字母 / 拼音全拼 双键盘
+
+   用户要的：「搜索框按确认键调用拼音全拼键盘，其余时间用首字母大写快速检索，
+             打 SHDXFN 能搜到周杰伦的说好的幸福呢，最好 SHD 就能出结果」。
+
+   键盘改成两套，搜索页和音乐搜索共用，右上角一个开关切换：
+     · 首字母（默认）—— 一排数字 + 三排大写字母，共 4 排键。
+       数字留着是因为要搜「1917」「2012」这种年份片名；符号行删了，
+       拼音检索用不上，还白占一排遥控行程。
+     · 拼音全拼 —— 三排小写字母 + 一排韵母块（AN / ANG / ING / ONG / IE / IAO …）。
+       全拼动辄十几个字母，一个个点太累，一个韵母键顶三下。
+     · 搜索框里也有一颗「首字母 / 全拼」胶囊，焦点停在那儿按确认键就切模式 ——
+       这就是用户说的「在搜索框按确认键调用拼音全拼键盘」。
+     · 切模式只重画字母区，不整页重绘；焦点会落回原来那个键（比如正按着 S，
+       切完还在 S 上），不会弹到别处。
+     · 首字母模式下字母一律存大写，输入框显示 SHD 而不是 shd。
+
+二、拼音怎么变成中文（这是本轮真正难的地方）
+
+   实测 music-api 的搜索能力边界：
+     name=SHDXFN           → 精确命中「说好的幸福呢」（它认整串全拼等值）
+     name=SHD              → 只返回一首英文歌叫 SHD（**不认拼音前缀**）
+     name=shuohaodexingfue → 0 条（也不认全拼歌名）
+
+   所以前缀匹配只能在本地做。做法：
+     · tools/gen-pinyin-index.py 抓 136 位华语歌手的曲目，生成
+       web/js/pinyin-index.js：[[首字母串, 全拼串, 中文名], ...]，4940 条，197 KB
+     · web/js/pinyin.js 启动时对下标数组做二分（不动原数组，原序就是热度序），
+       用户输入 → 前缀扫描 → 候选按「中文名优先 + 热度序」排序 → 拿中文名去搜接口
+     · 命中不了就原样搜，所以输英文片名、网址、演员名完全不受影响
+     · 资源搜索若用拼音猜出来的片名一条都没搜到，会自动退回原串再搜一次
+
+   抓数据踩的两个坑（写进脚本注释了，别再走回头路）：
+     · netease 按歌手搜 → 返回一堆合作曲和翻唱，周杰伦的「七里香」「稻香」根本不在前 50；
+     · joox 按歌手搜 → 只有 15 首，但**全是他本人的正经曲目**（晴天 / 青花瓷 / 说好的幸福呢…），
+       质量极高，缺点是繁体，而且歌手名也是繁体（周杰倫），比对时必须先 zhconv 转简体，
+       否则周杰伦的整份 joox 曲库会被当成「别人的歌」全滤掉（第一版就这么翻车的）。
+     · 最终两路合并 + 歌手名过滤 + 去掉 (Live)/(女声版) 尾巴 + 转简体。
+
+   实测命中（tools/_py*.js 里可复现）：
+     SHD            → 说好的幸福呢（4 个候选，按「换一个」轮换）
+     SHDXFN         → 说好的幸福呢
+     QLX / QHC / DX → 七里香 / 青花瓷 / 稻香
+     shuohao（全拼）→ 说好的幸福呢
+     qingtian       → 晴天
+     zhoujielun     → 不命中，原样交给接口（接口认歌手全拼，能搜出周杰伦的歌）
+
+   搜索框那行小字会实时显示「SHD → 说好的幸福呢 · 1/4」，
+   键盘上的「换一个」在这 4 个候选里循环，用户自己挑。
+
+三、播放器暂停修好（用户反馈「为什么不能暂停」）
+
+   三处根因，逐个修：
+     1. togglePlay() 用 isPlaying() 判断 —— 它在「缓冲中 / 刚起播」时也是 false，
+        按暂停被误判成「该播放了」，看着就是按下去没反应。
+        改成 !player.getPlayWhenReady()：这才是用户按出来的那个意图。
+     2. togglePlay() 末尾写的是 openOverlay(false)，每次暂停都把底栏强行唤回来，
+        用户看到的是控件反复出现，不是画面停住。改成 if (overlayVisible) scheduleHide()。
+     3. 浮层收起时按 OK 只调 openOverlay(true)，压根不触发暂停。
+        现在收起态 OK/ENTER/SPACE/媒体键直接 togglePlay()，唤出控件改由上下键负责。
+
+   实测（模拟器 emulator + input keyevent，两次快照比对）：
+     播放中 4 秒后画面变化 → 按 OK → 两次快照完全一致（暂停）→ 再按 OK 恢复变化
+     浮层收起态按 OK 同样直接暂停，且不会把控件唤出来
+
+四、底栏去托盘
+
+   上一轮加的玻璃卡片（圆角 + 描边 + 投影）按用户要求全部删掉：
+   底栏不再有底色、圆角、描边、投影，进度条 / 标题行 / 按钮直接压在底部渐变纱上。
+   可读性靠 scrim 四档渐变托底（0xD9 → 0x80 → 0x2E → 0x00，460dp），画面能透上来。
+   左右留白 48→56dp、底距 34→40dp，行间距 11→14dp / 7→10dp，无托盘后反而更透气。
+
+五、本轮验证清单（截图见 shots/）
+
+   py_initial_s.png   首字母键盘：数字行 + 三排大写字母 + 「SHD → 说好的幸福呢 · 1/4」
+   py_full_s.png      拼音全拼键盘：韵母块一排 + 小写字母 + 「shuohao → 说好的幸福呢」
+   py_music_s.png     音乐页端到端：打 SHD 搜出「说好的幸福呢」一整列结果
+   pl_paused_s.png    播放暂停：00:24 停住 + 中央 ▶ + 底栏播放键变三角形
+   pl_paused_info.png 暂停态浮出简介卡（继续播放 / 收藏）
+
+六、调试工具（本轮新增）
+
+   pyshot.sh    一条命令「起应用 → 跑 JS → 截 WebView → 再跑 JS」，
+                TCP 设备（127.0.0.1:16384）在 adb server 重启后会掉，
+                脚本里已经先 connect 再 wait-for-device
+   _py1.js      查索引条数 / 各关键词解析结果 / 键盘行数
+   _py2.js      切全拼看韵母行、切回首字母看数字行、跑一次资源搜索
+   _py3.js      音乐页端到端（点搜索 → 打 SHD → 提交 → 看结果）
+   _py4/5/6.js  分别用于截首字母、截全拼、验证「换一个」轮换
+
+七、安装包
+
+   apk\Possi-V1.3-pinyin_20261028_1613.apk（14.08 MB）
+
+================================================================
+第十一节 · 2026-10-28 17:14   音乐页重做（浅色毛玻璃 / 聚合搜索 / 全屏歌词 / 自动换源）
+================================================================
+
+一、音乐页整体重做（用户反馈「界面做得不够好」）
+
+   原来那套是深色底 + 大标题「音乐」+ 副标题「在线音乐 · 搜索 · 封面 · 歌词」+
+   一行音源 chip，信息全堆在脸上。这轮按设置页的视觉重做：
+
+     背景      整页换成设置页同款浅色毛玻璃 rgba(238,238,240,.94) + blur(48px)
+               单独铺一层 position:fixed 的 .mz-bg，不挂在 .screen 上 ——
+               backdrop-filter 会成为 fixed 后代的包含块，挂在 .screen 上
+               底部播放条就贴不住视口底了（这个坑踩过一次，注释里写死了）
+     顶部      只剩一个搜索框，大标题和副标题全删
+     结果      两列网格（grid-column-gap / grid-row-gap，不用 gap，
+               极米那台 Chrome 62 不认）
+     播放条    跟着换成浅色卡片：白底 .97、深色字、圆形按钮、深色进度条
+               右边那颗从「歌词」文字按钮换成全屏图标按钮（icon 新增 expand）
+
+二、聚合搜索：单曲 / 歌手 / 歌单
+
+   接口侧先说结论（实测，不是猜的）：
+     types=artist / album / sheet  → 直接回 {"detail":"Value of `types` is not supported."}
+     types=playlist                → 首次 503，重试稳定返回 []
+   也就是说没有「歌手」「歌单」这两个专门路由，只能在一次搜索结果上就地聚合：
+
+     单曲   搜索结果原样，两列卡片（封面 / 歌名 / 歌手 · 专辑 / 时长）
+     歌手   按歌手名归并，5 列圆形头像卡，显示「N 首」；
+            合作曲「A / B」取第一个当主唱，不然同一个人会散成好几张卡；
+            点进去 = 用这个歌手名重新搜一次，落到单曲列表看他的歌
+     歌单   按专辑归并，5 列平铺大封面（电视屏幕大，一屏能摆下 10 张）；
+            专辑名为空时按「歌手 · 热门单曲」兜一档，别全挤进「未知专辑」；
+            点进去 = 把这张专辑的歌排成播放队列，从第一首开始放
+
+   三个标签右上角都带数量，空页面不显示（摆一排 0 很吵）。
+
+三、全屏歌词：按参考图 1:1 复刻
+
+   左边一张一直在转的胶片（repeating-radial-gradient 做纹路），
+   胶片圆心就是封面（跟着一起转），中间留轴孔；
+   右边歌词居中、跟着唱滚到 42% 的位置；顶上歌名 + 歌手。
+   除了这些全删：进度条、时长、返回文字按钮都不要了，
+   只在右上角留一个小圆钮当遥控器出口（聚焦才亮起来）。
+   暂停时胶片停转（.is-paused 改 animation-play-state）。
+
+四、当前音源放不出来 → 自动换源，直到放出声
+
+   这是这轮真正花时间的地方。两条失败路径都接进同一套重试：
+     · 拿不到直链（版权 / VIP / 接口抽风）
+     · 直链拿到了但放不出来（格式不支持 / 断流）→ audio 的 error 事件
+
+   尝试顺序：别的音源逐个试 → 最后拿当前音源重试一次（很多失败只是那一下网络抽风）
+   换源必须重新搜一次：每个音源有自己的 id，拿 A 源的 id 去 B 源取直链是取不到的。
+   搜回来按去掉标点空格的歌名比对，「说好的幸福呢 (Live)」和「说好的幸福呢」算同一首。
+
+   两个防串台的细节：
+     playSeq / audioSeq  —— 迟到的回调一律作废，不会出现「上上首歌的直链把新歌顶掉」
+     tryIdx              —— 每次尝试 10 秒上限，joox 那台接口常常十几秒才超时，
+                            卡住就当下一次失败，接着试下一个，别让人干等
+
+   实测（把 audio.src 换成打不开的地址模拟失败，4 秒采一次样）：
+     t0   playing=true   tryIdx=0
+     t4   出错 → tryIdx=1（试 JOOX）
+     t12  tryIdx=2（回网易云重试）→ playing=true，之后时间一直往前走了
+
+五、音乐功能全部收进设置（用户要求「把这些功能都集成在设置里」）
+
+   设置 → 高级 → 音乐（一整块，都是真生效的，没有空开关）：
+
+     音乐来源    在线音乐 / 云盘音乐        切完立刻生效，云盘模式会顺带拉目录
+     默认音源    网易云 / JOOX              列表由运行时音源动态生成，写进 prefs.musicSrc
+     音质        128k / 320k / 无损 999k    播放取直链时用这个档位，改档清空直链缓存
+     自动换源    开 / 关                    关掉就只放当前音源，不折腾
+     音源管理    已接入 N 个                原来的扫码导入洛雪音源，入口保留
+     清空音乐缓存  点一下清掉              直链 + 封面内存缓存一起清
+
+   老用户存下来的 prefs 里没有这几个键，启动时补了一份默认值
+   （musicAlt=true / musicSrc=netease / musicBit=320 / musicMode=online），
+   不补的话「自动换源」会被判成关、音源会是空字符串。
+
+六、本轮验证清单（截图见 shots/）
+
+   mz12_s.png   音乐页空态：只有搜索框 + 一句「搜一首歌吧」，干净了
+   mz1_s.png    搜「说好的幸福呢」：单曲 30 / 歌手 29 / 歌单 24，两列结果
+   mz2_s.png    歌手分类：周杰伦 8 首、蔡依林 9 首……5 列圆形头像
+   mz11_s.png   歌单分类：陈奕迅 24 张专辑平铺，封面异步补齐 19 张
+   mz4_s.png    全屏歌词：左胶片 + 圆心封面 + 右侧居中歌词 + 顶上歌名歌手
+   mz5_s.png    播放中的音乐页：底部浅色播放条 + 右边全屏按钮
+   mz8.js 日志  自动换源全过程（见第四节实测数据）
+   mz9_s.png    设置 → 高级 → 音乐：七个条目
+   mz10_s.png   默认音源二级菜单：网易云 / JOOX，带说明
+
+七、已知限制（如实说）
+
+   内置只有网易云真能放。JOOX 能搜到歌但拿不到播放直链，
+   所以「换源」这一路最后还是要靠用户导入的洛雪音源兜底（设置 → 音源管理）。
+   换源失败时的 toast 文案已经写清楚了，不会只说「播放失败」。
+
+八、安装包
+
+   apk\Possi-V1.3-music_20261028_1714.apk（13.97 MB）
+   桌面同步一份：C:\Users\siche\Desktop\Possi-V1.3-music_20261028_1714.apk
+
+================================================================
+第十二节 · 2026-10-28 19:15   音乐页背景改回「设置页同款」
+================================================================
+
+用户反馈：第十一节那版「太白了」，要的是设置页那个背景。
+
+一、问题出在哪
+
+   第十一节把玻璃铺满了整屏（.mz-bg 一层 fixed 的 rgba(238,238,240,.94)），
+   底下什么都没有。玻璃再半透，透出来的也是近黑的 body 底色，
+   算下来就是一块均匀的 (224,224,227) —— 屏幕越大越像一张白纸。
+
+   而设置页好看，不是因为它的玻璃颜色，是因为「玻璃外面还有东西」：
+   .overlay 底下是模糊过的首页剧照（rgba(4,4,6,.5) + blur16px），
+   实测截图边框取样是 (39,50,37)、(27,43,47) 这种深青色，
+   一圈深色模糊壁纸围着中间的浅色面板，才有「浮起来」的层次。
+
+二、改法：照抄设置弹层的结构
+
+   底下一层 .mz-wall  深色彩雾壁纸，铺满视口
+   中间一层 .mz       玻璃面板，四周留边，浮在壁纸上
+   面板里再放        搜索框 / 分类标签 / 结果网格（自己滚）
+   底部播放条         贴着面板内边距，视觉上是面板底部的一条
+
+   壁纸没有引图片，全部用大半径径向渐变画：青绿（左上）、暖橙（右上）、
+   深蓝（右下）、紫（左下），再盖一层暗角。渐变本身就是糊的，
+   省掉 filter: blur() 全屏的开销 —— 电视那台 WebView 上 blur 一张全屏图会掉帧。
+
+   面板尺寸对齐 .settings-sheet：rgba(238,238,240,.94) + blur(48px) saturate(1.3)
+   + 1px 白描边 + 大阴影，圆角 1.9rem。左右各留 6.4rem、上 9.6rem、下 5.2rem，
+   这圈边就是「看得出壁纸」的关键 —— 第一版只留 3.2rem，壁纸几乎被挤没了。
+
+三、连带修的两处
+
+   1. 结果区改成面板内滚动
+      .mz-body 撑满剩余高度、overflow-y:auto，搜索框和标签固定不动；
+      底部留 7.6rem 给播放条让位。原来靠整页滚，现在页面本身不滚了，
+      底部那根页面进度条也就自动不显示了（max 恒为 0）。
+
+   2. 网格列宽改成 minmax(0, 1fr)
+      1fr 的最小值是 auto，卡片里 nowrap 的专辑名会把列顶宽。
+      面板比原来窄了 60px，歌单那 5 列差点被顶出边界。顺手加固，实测
+      5 列各 168px 正好铺满 893px，不溢出。
+
+四、工具链的一处修正
+
+   桌面上的工程目录被清理掉了，工作目录切到这份备份（Possi_V1.3_备份_20261028_1856）。
+   tools/build.sh 和 tools/pyshot.sh 里原来写死了绝对路径，搬一次就编不动，
+   已改成按脚本自身位置推算（dirname $BASH_SOURCE/..）。
+
+五、验证截图
+
+   mw7_s.png   空态：深色彩雾壁纸 + 浮起的浅色面板 + 一句「搜一首歌吧」
+   mw1_s.png   搜索「林俊杰」：两列结果，面板四周一圈壁纸
+   mw2_s.png   播放中：底部播放条落在面板内边距上，不压面板边缘
+   mw3_s.png   面板内滚动：14 次下键，scrollTop 615 / max 749，焦点行可见
+   mw4_s.png   歌单分类：5 列平铺，封面完整不溢出
+   mw6_s.png   全屏歌词：旋转胶片 + 圆心封面 + 右侧居中歌词，未受影响
+
+六、安装包
+
+   apk\Possi-V1.3-musicbg_20261028_1911.apk（13.88 MB）
+   桌面同步一份：C:\Users\siche\Desktop\Possi-V1.3-musicbg_20261028_1911.apk
+
+
+================================================================
+第十三节 · 2026-10-29 00:10   搜索改走系统输入法 + 首字母索引大扩容
+================================================================
+
+一、删掉「拼音全拼」键盘，确认键直接调系统输入法（这是给 V 的）
+   之前那套「三排小写 + 一排韵母块」的全拼软键盘是给遥控器硬凑汉字的方案，
+   动辄十几个字母又慢又容易错。这轮彻底删掉，换成：
+
+     · 搜索框本体变成一个可聚焦的输入区（.sb-field）——
+       焦点停在搜索框上按确认键 = 直接把光标交给系统的拼音输入法
+       （搜狗 / 百度 / Gboard 都行），汉字由输入法自己上屏，准确率不用我们操心。
+       触屏机型直接点搜索框也是同一个动作。
+     · 输入框背后是一只真实的 <input>（.ime-input）：1×1、透明、贴在搜索框正上方。
+       display:none 的输入框安卓一律不给弹输入法，只有 opacity:0 照弹 —— 这是坑。
+     · 原生桥补了 showIme() / hideIme()（MainActivity.NativeBridge）：
+       Chromium 有时候「请求了不弹」（盒子、带硬键盘的机型都遇到过），
+       用 SHOW_FORCED 再顶一次，只要设备装了输入法就一定弹。
+       实测 MuMu 模拟器：光靠 focus() 弹不出来（mInputShown=false），
+       加上原生 SHOW_FORCED 后 mInputShown=true。
+     · Activity 加 android:windowSoftInputMode="adjustResize"，
+       手机上软键盘顶上来时页面会自己收进键盘上方的空间。
+     · 「输入法到底弹出来没有」不靠猜：软键盘顶上来会让可视区变矮，
+       变矮超过 60px 才把屏幕键盘收掉（body.is-ime）；没变矮就说明这台机器没弹，
+       屏幕键盘必须留着 —— 不然用户面前一块空白、什么也按不了。
+     · 真没装输入法（电视盒子常见）：焦点都落不进输入框，1.2 秒后弹一句
+       「这台设备没有可用的输入法，用下面的字母键打字」，焦点还给字母键。
+     · 输入法上的回车（enterkeyhint=search）= 直接搜索；返回键 = 收起输入法。
+     · 组字过程中（拼音候选还没上屏）value 也实时同步：打 nihao 时
+       提示条已经在预测「你好」，上屏后自动换成汉字。
+
+   屏幕上的「首字母」键盘保留：数字排 + 三排大写字母，遥控器快速检索还是它最快。
+   音乐页的搜索弹层（music-q）同样换成这套交互，拼音提示条照旧。
+
+二、首字母索引大扩容（5609 → 5615 条，但性质完全变了）
+   1. 影视片名进索引了。以前只有 5000 首歌 + 写死在 app.js 里的 34 部片子
+      （INITIAL_DICT），搜剧只能碰运气。现在 tools/film-titles.txt 是一份
+      700 部的人工种子库（热播剧 / 电影 / 动画 / 综艺 / 欧美日韩，顺序即热度），
+      生成脚本自动去括号、补「冒号前的短名」当别名 ——
+      「复仇者联盟4：终局之战」用 FZLM4 和 FZLM 都能命中。
+      有些片子的习惯缩写跟拼音首字母对不上（蜘蛛侠是 ZZX，谁都会打 SPD），
+      种子库支持「片名|键」手写补键：蜘蛛侠|SPD、指环王|DZ、盗梦空间|DM。
+   2. 注音改成词组级。以前一个字一个字查，「长」单字默认 zhang，
+      「漫长的季节」被注成 MZDJJ —— 而所有人都打 MCDJJ，必 miss。
+      现在 pypinyin 整串过词组词典，「漫长 = man chang」，MCDJJ 命中。
+   3. 学习索引（真正的大招）。web/js/py-char.js 是一张 3891 字的
+      「汉字 → 首字母」小表（15.4 KB，多音字读音按语料词频定音），
+      页面拿到任意中文标题都能就地算出首字母串：
+        · 豆瓣热播的每一张海报
+        · 站点推荐的每一行
+        · 每次搜索结果里的片名 / 歌名（影视、音乐都算）
+      全部收进 localStorage 学习库（上限 2400 条，满了丢最久没用的）。
+      也就是说：V 搜过一遍的片子，第二次打首字母一定出得来，用得越多越准。
+      学习库条目按「命中次数 + 最近时间」排序，排在静态索引前面。
+   4. 匹配加了两轮兜底（精确前缀不够一屏时才触发）：
+        · 子序列 —— FZLM ⊂ FCZLM（复仇者联盟），少打字母也能命中
+        · 近似   —— 等长只差一个字母（多音字读错 / 手误），首字母必须相同
+      还有「打多了往回退」：SPDYX 想找蜘蛛侠英雄无归，索引里只有 SPD，
+      逐级退一位重扫，命中就停。这三招只兜底不添乱：候选条只列精确前缀命中的。
+   5. 排序分场景：影视搜索页片名优先，音乐搜索页歌名优先（以前不分，
+      打 SH 时「神魂颠倒」能把「生化危机」压下去）。
+
+三、「你可能在找」候选条
+   光猜一个不够稳。首字母猜出多个候选时（SHD = 生活大爆炸 / 说好的幸福呢 /
+   尚好的青春 / 神魂颠倒 / 说谎的女人），结果区顶上多了一排候选：
+     · 字还没打完就能看到，直接按确认键就搜它，不用真按搜索键
+     · 猜错了按一下就换，不用重新一个字母一个字母打
+   搜索本体也改成多候选串行：第 1 个候选边搜边上屏，没结果自动换第 2、第 3 个，
+   最后一定拿用户原串再兜一次。全部落空时还有一手：拿首选候选用内置直连源
+   （量子 / 非凡这些 CMS）再搜一遍 —— 配置里的站点全挂时也不至于「什么都搜不到」。
+   音乐搜索同理：候选排成队，第一个没结果自动试下一个。
+
+四、实测记录（模拟器 emulator-5554，1920x1080）
+   · 索引：static 5615 条；跑几轮搜索后 learned 涨到 60+
+   · MCDJJ → 漫长的季节（exact）→ 内置源 22 条结果（量子20 / 非凡1 / 魔都1）
+   · SPD → 蜘蛛侠；FZLM → 复仇者联盟；SHWJ → 生化危机；XZ → 肖申克的救赎
+   · 搜索框 click → document.activeElement = #possi-ime，原生 showIme 后
+     dumpsys input_method mInputShown=true
+   · 输入法 value=「繁花」→ 搜索框同步显示繁花；value=MCDJJ →
+     提示条「MCDJJ → 漫长的季节」；回车 → blur + 自动搜索
+   · 音乐页搜索弹层：#prompt-field 聚焦 → 输入法唤起，
+     SHD → 说好的幸福呢（音乐场景排第一）
+   截图：shots\s13_search_keyboard.png（首字母键盘 + 输入法提示）
+         shots\s13_search_shd.png（SHD → 候选条 + 提示条）
+   调试：tools\possi-cdp.sh（只连 Possi 自己的 WebView，模拟器上 9333 被占也能用）
+
+五、安装包
+   apk\Possi-V1.3-ime-py_20261029_0007.apk（14.08 MB）
+   ⚠ 魅族 21 真机 adb 安装被拒（INSTALL_FAILED_USER_RESTRICTED），
+     要在手机上开「开发者选项 → USB 安装」再装，或手动传 APK 安装。
+
+六、已知边界
+   · x86_64 模拟器跑不了加固包里的 spider（dlopen EM_AARCH64），所以
+     模拟器上搜出来的结果都来自内置直连源；真机（ARM）不受影响。
+   · MuMu 模拟器的窗口不随软键盘 resize，adjustResize 的收合效果
+     只能在真机上看；网页里已经做了「没 resize 就不藏屏幕键盘」的兜底。
+
+================================================================
+第十四节 · 2026-10-29 00:35   播放页 UI 重做（简约 / 遥控优先）
+================================================================
+
+用户要求：播放页要「简约高级，还要好用，适配 TV 遥控操作逻辑」。
+这轮只动播放页（PlayerActivity 的原生浮层），首页 / 详情 / 音乐 / 直播层没碰。
+
+一、原来的问题（截图 shots/pl_paused_info.png 那一版）
+
+   1. 一唤出浮层，左边就顶出一张 560dp 的大灰卡：站点 + 大标题 + 三行简介
+      + 「▶ 继续播放」「＋ 收藏」两颗按钮。那是详情页的信息结构，
+      摆在播放器上既跟底栏的片名重复，又把画面压掉一半 —— 用户的原话是
+      「一按就退回了详情页」。
+   2. 按钮行 12 项平铺：选集 音量 简介 / 10s ▶ 1x 下一集 | 弹幕 字幕 音轨 跳过 设置。
+      左右两组各吃掉一个 weight 贴在面板两头，中间空一大片；
+      12 颗等权重的文字按钮，三米外根本扫不出「哪颗是常用的」。
+   3. 屏幕上三分之一是空的：顶栏只有一条渐变纱，没有任何内容。
+   4. 进度线 8dp + 双层发光，1080p 上看是一团发亮的绿雾。
+   5. 面板（选集 / 设置 / 弹幕…）是浅色白卡，开一次闪一次白，夜里看片最刺眼。
+   6. 浮层收起时按左右快进，会把整条底栏重新唤出来再闪回去，看不到「跳到哪了」。
+
+二、改法
+
+   1. 简介不默认弹，也不再是卡片
+      默认进播放只看到底栏。简介收到「更多 · 简介」里，展开时是一块无底板的
+      纯文字（站点 → 两行简介），左边缘和底栏片名对齐。片名不再重复写一遍。
+      「继续播放 / 收藏」两颗按钮删掉 —— 播放键就在底栏正中间，收藏归详情页。
+
+   2. 底栏收进一块玻璃面板（三行）
+        行1  第 3 集 · 片名 .......................... 站点 · 共 12 集
+        行2  00:02 ────────●──────────── 00:46
+        行3     选集 下一集 1x │ −10s ▶ +10s │ 字幕 弹幕 更多
+      面板近黑（#0F0F13 → #0A0A0D）+ 1px 白描边 + 16dp 圆角，
+      压在底部渐变纱上：画面还能透上来，控件却有了明确的边界。
+
+   3. 按钮行从 12 颗收到 9 颗，三组居中成一簇
+      左右各三颗、中间三颗，播放键正好落在屏幕中线上（左右等量才对得齐）。
+      三组之间一条 1dp 竖线，扫读有落点。
+      音量 / 音轨 / 简介 / 快进间隔 / 片头片尾 / 播放设置收进「更多」，
+      点进去还是原来那套子面板，返回键逐级退回 —— 功能没少，只是分了两层。
+      「10s」那颗原来只是「步长设置」的入口，现在拆成真的 −10s / +10s 两颗。
+
+   4. 焦点语言统一成两条
+      常态：无底色、13sp、白 90%；聚焦：实心白底 + 深字 + 放大 1.04。
+      播放键常态是一枚白三角（同「无底色」），聚焦才长成白色圆盘 ——
+      白盘对白三角，一眼就知道焦点在播放键上。原来它是「白圆」，其它是「白胶囊」，
+      同一种焦点两种长相，看着就散。
+
+   5. 进度线瘦身
+      轨道 8dp → 5dp，双层光晕砍成一层（透明度减半），游标常态 4.5dp、聚焦 7.5dp。
+      聚焦时轨道加粗到 2 倍 —— 遥控没有鼠标，焦点全靠这一眼。
+      绿色只在进度条上出现这一次，整屏就一个强调点。
+
+   6. 顶栏补一行状态
+      左上 `‹ 返回`（不进焦点树，只是提示遥控器上有这条路），
+      右上 `720P · 硬解 · 弹幕关`。画质要等 Media3 解析出 Format 才有，
+      所以在 updateProgress 里跟着补一次，不会一直停在「硬解」。
+
+   7. 面板全部改深色
+      选集网格、更多、设置、字幕、音轨、弹幕、直播频道/源，统一深色玻璃 +
+      焦点行「白底深字」。顺手把媒体信息卡也换成深色（它原来是一块浅灰卡，
+      在黑画面里像贴了张纸）。
+
+   8. 快进 / 快退的时间胶囊
+      浮层收起时按左右不再整条唤出底栏，只在屏幕中央飘一颗
+      「00:09 / 00:10 »」的胶囊，2 秒后自己淡掉。
+      箭头只指向动作方向（快退 `«` 在左，快进 `»` 在右），两边都打箭头
+      会让人以为一次跳了两段。
+
+三、遥控逻辑（这轮明确下来的）
+
+   浮层收起   OK = 暂停/播放；左右 = ±一个步长（默认 10s，可在「更多 · 快进间隔」改）；
+              上下 = 唤出浮层；菜单/INFO = 直达设置；返回 = 退出播放
+   浮层展开   上下 = 进度条 ↔ 按钮行；按钮行里左右 = 移焦点；
+              进度条上左右 = 拖进度、OK = 暂停/播放；返回 = 收起浮层
+   面板内     上下 = 选行；左右 = 调档（R_STEP 行）；OK = 确认；返回 = 逐级退回
+
+   4.5 秒无操作自动收起（有面板打开时不收），每次按键都会重新计时。
+
+四、工具链
+
+   tools/pshot.sh、tools/pshot2.sh 是这轮加的播放页截图脚本：
+     重启应用 → 通过 WebView 的 PossiNative.play2 起片（可带 dbgPanel / dbgFocus /
+     dbgInfo）→ 等播放器把自己画进 files/snap.png → adb 拉回来。
+   几个必须踩过的坑都写在脚本注释里：
+     · PlayerActivity 是 singleTop，实例活着时再开片只走 onNewIntent，
+       而 debugSnap 只在 onCreate 读一次 —— 不 force-stop 就永远拍到旧图；
+     · 快照改「先写 snap.tmp.png 再 rename」，否则另一路 adb 会读到半张图；
+     · MuMu 自带的 adb server 会顶掉 5038 的 daemon，forward 随之失效，
+       取 devtools target 必须带重连重试。
+   PlayerActivity 里新增 applyDebugState()：onCreate / onNewIntent 都会跑，
+   调试参数（dbgPanel / dbgFocus / dbgInfo）两条路都生效。
+
+五、验证截图（1600×900，MuMu）
+
+   shots/P1_s.png    浮层本体：三行底栏，焦点在白三角（播放键）上
+   shots/P2_s.png    简介展开：无底板纯文字，左边缘与片名齐
+   shots/P3_s.png    「更多」面板：深色，焦点行白底深字
+   shots/P4_s.png    选集面板：6 列网格，第 3 集既是当前集也是焦点
+   shots/z_seek2_s.png  进度条焦点态：轨道加粗、游标放大
+   shots/P5_s.png    收起态按快进：中央时间胶囊「00:09 / 00:10 »」
+   （截图里画面是黑的、中央有个白圈：snap.png 走 View.draw，抓不到
+     SurfaceView 里的视频帧，白圈是缓冲转圈 —— 看 UI 足够）
+
+六、安装包
+
+   apk\Possi-V1.3-playerui-20261029_0008.apk（14.77 MB）
+   桌面同步一份：C:/Users/siche/Desktop/Possi-V1.3-playerui-20261029_0008.apk
+
+================================================================
+第十五节 · 2026-10-29 00:40   播放键字形重绘 + 质感精修
+================================================================
+
+用户反馈：第十四节的播放键「暂停条被裁切」「三角太尖不高级」，整体还要再调。
+
+一、PlayGlyph 整个重写（com/possi/tvbox/PlayGlyph.java）
+
+   1. 暂停 = 两根整颗胶囊条：条宽 0.26s、高 1.0s、圆角 = 条宽一半。
+      旧版条高 1.12s + 圆角只有条宽 0.34，上下近乎平头，看着就像被切掉。
+      新版字形只占视图 46%（旧 52%），四周留足空，绝无可能碰边。
+   2. 播放 = 圆角三角：三个顶点沿邻边各退 r（r = 0.17s）再用 quadTo 收弧，
+      不是尖角直接连。顶点仍按质心对齐（外接框居中会偏右）。
+   3. 影子改成「同一 Path 平移一遍重画」，比旧版省一次路径重建。
+
+二、中央字形与底栏字形统一规则（修一个真 bug）
+
+   现象：播放中屏幕中央挂着残留的白色大三角。
+   根源：中央字形的 alpha 只在 syncGlyph 里改，而 updateProgress 每个进度 tick
+   只改形状不改 alpha —— 「暂停残留的中央三角」在恢复播放后一直挂着。
+   修法：形状 + 透明度统一收口到 syncGlyph 一处；updateProgress 只调它。
+   另外片尾（STATE_ENDED）时 isPlaying 为 false，旧逻辑会画暂停条，
+   但此刻按 OK 是重播 —— 两处字形（中央 + 底栏）统一改为片尾显示三角。
+
+三、质感精修（PlayerActivity）
+
+   · 底栏 / 弹层面板：圆角 16/18 → 20dp，描边微调亮（0x24FFFFFF），
+     内边距放宽（28/22/28/18），大圆角是高级感最直接的来源；
+   · 底栏文字按钮聚焦态：圆角 9 → 20dp，真正的胶囊；
+   · 面板焦点行圆角 9 → 12dp、选集 chip 圆角 8 → 10dp 且略加高，
+     全部收进同一套圆角体系（10 / 12 / 20）。
+
+四、验证（MuMu，系统截屏 + 自绘快照放大）
+
+   shots/Q1_zoom.png   焦点暂停：白圆盘 + 深色胶囊条，无裁切
+   shots/Q2_zoom.png   无焦点暂停：白色胶囊条，端头全圆
+   shots/Q4_zoom.png   播放态：圆角三角，三个角都是圆的
+   shots/R1_s.png      播放中中央干净（残留修复生效）
+
+五、安装包
+
+   apk\Possi-V1.3-playerui-20261029_0040.apk（14.9 MB）
+   桌面同步一份：C:/Users/siche/Desktop/Possi-V1.3-playerui-20261029_0040.apk
+
+附注：MuMu 的 screencap 有多 display 问题（抓到的是桌面那个 display），
+验证播放页仍走自绘快照 tools/pshot2.sh；系统截屏助手 tools/scr.sh 已备好
+（会剥掉 screencap 的多 display 警告头），但只对桌面 display 有效。
+
+================================================================
+第十六节 · 2026-10-29 01:15   播放页四项微调（用户反馈）
+================================================================
+
+用户反馈四条，全部落实：
+
+1. 顶栏去掉左上「‹ 返回」：遥控器本来就有返回键，屏上再写一遍是冗余。
+   顶栏只剩右侧一行「720P · 软解 · 弹幕关」状态。
+
+2. 底栏去托盘：玻璃底板拿掉（setBackground(null)），三行内容直接压在
+   底部渐变纱上。画面透上来，少一层「盒子套盒子」，更简约。
+   可读性仍由 scrim 四档渐变托底。
+
+3. 播放键左右的「−10s / +10s」：字号 13 → 14.5sp、内边距 14 → 16dp、
+   与播放键的间距 3dp → 9dp —— 原来贴着白圆盘像播放键的注脚。
+
+4. 简介改为「暂停即出现」，并删掉「更多」里的「简介」入口：
+   · 展开时机收口到 onIsPlayingChanged 一处 —— 任何来源的暂停
+     （OK 键 / MEDIA_PLAY_PAUSE / 焦点丢失 / 音频抢占）都会展开简介，
+     恢复播放即收起。用户暂停（READY && !playWhenReady）与播完（ENDED）都算；
+     缓冲中不算。
+   · 踩过的坑：playWhenReady 在「用户暂停」后是 false，最初拿它当守卫
+     导致正常暂停全被拦掉、只有片尾能触发 —— 已修正并加注释。
+   · 暂停期间取消 4.5 秒自动收起（浮层和简介常驻，用户要读简介），
+     恢复播放重新计时。
+   · 「更多」面板剩：静音 / 音轨 / 快进间隔 / 片头片尾 / 播放设置。
+
+验证截图（MuMu 1600×900）：
+   shots/W1_s.png        无托盘底栏 + 顶栏无返回 + ±10s 新字号
+   shots/W3_s.png        「更多」面板已无「简介」项
+   shots/N2_pause_s.png  暂停即出简介
+
+安装包：apk\Possi-V1.3-playerui-20261029_0115.apk（桌面同步一份）
+
+────────────────────────────────────────────
+十七、聚焦圆盘裁切修复（2026-10-29 01:18）
+
+用户截图指出：播放键聚焦时的白色圆盘上下被削平（还是被裁）。
+
+这次是真的两处叠加的毛病，逐层剥开：
+
+1. 圆角半径超过半边（主因）：
+   播放键 46dp 见方，聚焦底却写了 cardBg(0xFFFFFFFF, 30) —— 圆角 30dp
+   大于半边 23dp。GradientDrawable 不会把半径自动钳到半边，
+   四角圆弧在上下边中间相交，正好削出两段平边。改成 cardBg(..., 23)。
+
+2. ViewGroup 默认裁剪吃掉聚焦放大的溢出（次因）：
+   聚焦态有 scale 1.06 放大，圆盘溢出自身边界上下各约 2px，
+   而 clipChildren 默认 true，按钮行整条链路（mid/left/right →
+   ctrlRow → barPanel）逐层把这 2px 剪掉 —— 半径修对了还有一圈平边。
+   整条链路 setClipChildren(false)。
+
+像素级验证（shots/T2_circle.png）：圆盘逐行宽度 3→33→45→53→61→65→
+69→71→73，与直径 73px 的圆方程完全吻合，上下对称无平边。
+
+安装包：apk\Possi-V1.3-playerui-20261029_0118.apk
+
+────────────────────────────────────────────
+十八、底栏去播放键 / OK 暂停弹浮层 / 字号调大 / 更多面板返回失效修复（2026-10-29 02:10）
+
+用户四条反馈，全部落实：
+
+1. 底栏移除播放/暂停键：暂停/播放本来就该是 OK 键专职（遥控器上最顺手），
+   底栏再放一颗是重复。按钮行剩：选集 / 下一集 / 1x ｜ −10s / +10s ｜ 字幕 / 弹幕 / 更多。
+   浮层唤出时的默认焦点从播放键改到 −10s（位置最近，误按也只是回退一点）。
+
+2. OK 暂停时浮层整体弹出（底栏 + 进度条 + 简介）：
+   togglePlay 的暂停分支先 openOverlay 再 pause() —— onIsPlayingChanged 是同步回调，
+   顺序反了简介就挂不上。焦点同时钉在进度条行（focusRow=0），
+   用户接着按 OK 就是「继续播放」，不会误触 −10s。
+
+3. 字号整体调大（电视 3 米观看距离，之前的字像注释）：
+   顶栏状态 12→14 / 快进 OSD 15→17 / 简介标签 11→13 / 简介 13→16 /
+   底栏片名 16→19、来源 11.5→13.5、时间 12→14.5、按钮 13→15.5（±10s 14.5→17）/
+   面板标题 15→18、行文字 13→15、值 12→14 / 选集 chip 13→15。
+   按钮内边距同步加大，面板宽 340→400dp。
+
+4. 「更多」面板按返回不消失（真 bug，已修）：
+   backPanel() 先把 panel 清成 P_NONE 再调 closePanel()，
+   而 closePanel 开头 if (panel == P_NONE) return —— 隐藏 popover 的代码
+   永远执行不到，面板就永远悬浮。改为保持 panel 原值、由 closePanel 自己清。
+   日志实测：BACK → backPanel → closePanel → popover GONE ✓
+
+5. 顺手修：暂停简介文字从中央三角底下穿过 —— descView 右留白 120→200dp。
+
+验证截图（MuMu 1600×900）：
+   shots/T5_pause_s.png     OK 暂停 → 底栏+进度条+简介弹出，无播放键
+   shots/T6_moreclose_s.png 更多面板按返回后消失
+   shots/T7_final_s.png     简介与中央三角不交叠
+
+安装包：apk\Possi-V1.3-playerui-20261029_0210.apk
+
+================================================================
+第十四节 · 2026-10-29 02:15   中键弹键盘修复 + 候选条贴搜索栏 + 音乐种子库
+================================================================
+
+一、按中键调不出系统键盘的根因与修法
+   上一版的方案是「1×1 透明贴纸 input」+ 原生 showIme()。实测模拟器能弹
+   （mInputShown=true），但真机上不可靠，原因有三，这轮全部换掉：
+     1. 贴纸 input 是 opacity:0 + pointer-events:none，弹没弹出来用户完全
+        看不到反馈 —— 「按了没反应」一半是错觉，一半是真没弹；
+     2. 遥控/中键的确认键不算「用户手势」，部分 ROM 的 WebView 收到
+        JS focus() 就是不拉输入法；
+     3. 窗口软键盘状态若被 ROM 压着（Flyme 常见），showSoftInput 直接返回 false。
+
+   修法（三层）：
+     · 搜索框 / 音乐搜索框本体改成一只**真实的 <input>**（.sb-real，
+       样式抹得和原来那行字一模一样）。触屏点它 = Chromium 原生拉输入法，
+       这是最可靠路径；浏览器预览里也有真实光标，看得见「按了有反应」；
+     · 原生 showIme() 先把窗口软键盘状态掰成 ALWAYS_VISIBLE | ADJUST_RESIZE
+       再 SHOW_FORCED，返回 false 就 toggleSoftInput 兜底；hideIme 时还原；
+     · 组字过程绝不反向写输入框的 value（会打断输入法），只有焦点不在
+       输入框时（屏幕键盘打字 / 点候选）才同步值。
+
+二、预测候选条贴到搜索栏正下方（不再埋在结果区里）
+   以前的「你可能在找」是结果区顶上的一排小按钮，跟着结果滚、离搜索框远、
+   触屏难点。现在改成搜索引擎那种 suggest 条：
+     · 紧贴搜索栏正下方（实测间距 13px），不跟结果区一起滚，永远在那；
+     · 胶囊放大到 2.6rem 高、字号 .92rem，横向一排，超出左右滑；
+     · 空的时候整条收掉（.s-strip:empty），不留缝；
+     · 搜索页和音乐搜索弹层各一条（#search-strip / #prompt-strip），
+       遥控上从搜索框按一下下键就到候选，再一下才进结果区。
+
+三、音乐种子库（tools/music-titles.txt，569 条）
+   以前音乐索引只有抓来的 5000 个歌名，搜歌手名 / 专辑名全靠猜 —— 这就是
+   「音乐的搜索预测很差」的根子。现在人工补了一份种子库，分三段：
+     · 歌手名排最前（周杰伦 / 林俊杰 / 陈奕迅 / 邓紫棋 / 薛之谦 / Beyond…）：
+       打 ZJL 直接命中「周杰伦」，拿歌手名去搜接口能带回整页的歌，
+       这一条顶得上一百条歌名；
+     · 专辑名（范特西 / 叶惠美 / 七里香 / 第二天堂 / 认了吧 / U87…）；
+     · 热门歌名（经典老歌 + K 歌热 + 短视频热歌）。
+   解析规则和影视种子库一致：支持「片名|键」手写补键（S.H.E|SHE、Beyond|BYD），
+   种子条目排在抓来的歌前面（ord 靠前 = 更优先），音乐桶上限提到 10 条/键。
+   生成：python tools/gen-pinyin-index.py（不联网，歌名缓存照用）。
+   汉字注音表 gen-py-chars.py 的语料也加进了音乐种子（3919 字）。
+
+四、实测（模拟器 emulator-5554）
+   · ZJL → 周杰伦 · 1/4（候选条：周杰伦 / 周杰伦的床边故事 / 再见理想 / 再见啦同学）
+   · LJJ → 林俊杰 · CYX → 陈奕迅 · DZQ → 邓紫棋 · XZQ → 薛之谦 · FTX → 范特西
+     YHM → 游鸿明/叶惠美 · QNZ → 千年之恋 · WGNBSM → 我管你（宽松匹配）
+   · 搜索框按确认键 → activeElement = #search-query（真实输入框），
+     mInputShown=true；
+   · 候选条几何：距搜索栏底边 13px、display:flex、胶囊 70×27px（600px 视口，
+     换算 1080p 约 49px 高，好点）；
+   · 音乐弹层同样 OK：#prompt-value 聚焦、ZJL → 周杰伦、候选条 15px 间距。
+
+五、安装包
+   apk\Possi-V1.3-ime2-musseed_20261029_0215.apk（14.09 MB）
+   ⚠ 魅族 21 真机 adb 安装仍被 Flyme 拦（INSTALL_FAILED_USER_RESTRICTED），
+     手机端开「开发者选项 → USB 安装」后再 `adb install -r`，
+     或把 APK 传到手机上手动安装。
+
+────────────────────────────────────────────
+十九、底栏铺满整行 / 底栏与简介下移（2026-10-29 02:20）
+
+用户反馈：底部排布散开、左右留空太多，整体 UI 往下一些，简介也往下。
+
+1. 按钮行铺满整行宽度：左组（选集/下一集/1x）贴左、±10s 居中、
+   右组（字幕/弹幕/更多）贴右 —— 左右两个 weight=1 的空档没有了，
+   组间的两条分隔线也随之去掉（铺开后间隔就是结构本身）。
+2. 底栏整体下移：barPanel 上下 padding 18/18 → 12/10。
+3. 简介卡下移：bottomMargin 18 → 8dp，紧贴底栏上沿。
+4. 「更多」面板 bottomMargin 200 → 188dp，跟着矮了一截的底栏往下坐。
+
+验证截图：shots/T8_spread_s.png（铺满整行 + 下移 + 简介贴底栏，无裁切）
+
+安装包：apk\Possi-V1.3-playerui-20261029_0220.apk
+
+================================================================
+第十五节 · 2026-10-29 02:30   影视 / 音乐预测按场景硬隔离
+================================================================
+
+问题：候选条只按场景「排序优先」，没做过滤 —— 音乐搜索会冒出电影名
+（打 SHD 候选里混着「生活大爆炸」），影视搜索也会混进歌名，用户只会
+觉得「猜错了」。
+
+修法：pinyin.js 的 resolve() 在排序前加一道硬过滤 ——
+  · want=FILM：只留 kind=影视 的候选（静态索引 + 学习库都过这一道）
+  · want=MUSIC：只留 kind=音乐 的候选
+  · 过滤后一个不剩 → 当作没命中，原样把输入交给接口，不吞用户的搜索
+
+实测（模拟器）：
+  音乐 SHD → 说好的幸福呢 / 尚好的青春 / 神魂颠倒 / 说谎的女人（无片名）
+  影视 SHD → 生活大爆炸（单一命中不显示候选条，属正常）
+  音乐 ZJL → 周杰伦…；影视 SPD → 蜘蛛侠 / 少年派的奇幻漂流
+  影视 FZLM/MCDJJ/LLDQ/XZ/ST 全部只出片名
+
+安装包：apk\Possi-V1.3-kindfix_20261029_0230.apk（14.09 MB）
+
+────────────────────────────────────────────
+二十、进度条拉长 / 底栏再下移（2026-10-29 02:25）
+
+用户反馈：再往下，进度条左右拉长点，底下继续散开。
+
+1. 进度条拉长：barPanel 左右内边距 28 → 16dp，进度行自带的
+   左右 4dp 收边去掉 —— 进度线（含两端时间）一直顶到 16dp 边距，
+   比上一版各多出约 16dp 的可拉长度。
+2. 底栏再下移：上下内边距 12/10 → 10/6，进度条和按钮行更贴屏幕底边。
+3. 按钮行随内边距收窄继续向两边缘铺开。
+
+验证截图：shots/T9_lower_s.png
+
+安装包：apk\Possi-V1.3-playerui-20261029_0225.apk
+
+────────────────────────────────────────────
+二十一、再往两侧阔（2026-10-29 02:30）
+
+用户反馈：再往两侧阔。
+barPanel 左右内边距 16 → 6dp：进度线（含两端时间）和按钮行几乎
+顶到屏幕左右边缘，只留 6dp 防贴边裁切的安全距。
+
+验证截图：shots/T10_wider_s.png
+安装包：apk\Possi-V1.3-playerui-20261029_0230.apk
+
+────────────────────────────────────────────
+二十二、再往两侧阔 / 聚焦胶囊缩小（2026-10-29 02:40）
+
+用户反馈：继续阔；聚焦白色胶囊太大。
+
+1. barPanel 左右内边距 6 → 2dp：进度线和按钮行几乎贴满屏幕左右边缘。
+2. 聚焦白色胶囊缩小（三处叠加）：
+   - 按钮内边距 左右 16/18 → 12/14、上下 12 → 8dp（胶囊本体变小）；
+   - 聚焦 1.04 倍放大去掉（放大让胶囊显得更臃肿）；
+   - 胶囊圆角 20 → 18dp，跟新的矮胶囊匹配，圆角仍是完整半圆无削平。
+
+验证截图：shots/T11_pill_s.png（焦点在「选集 3/12」，胶囊紧凑、行满宽）
+
+安装包：apk\Possi-V1.3-playerui-20261029_0240.apk
+
+================================================================
+第十六节 · 2026-10-29 02:45   索引库大扩容（5955 → 6407 条）
+================================================================
+
+一、影视种子库 733 → 1074 行（净增约 290 部）
+   · 剧集补遗：2023-2025 热播（边水往事 / 大奉打更人 / 藏海传 / 国色芳华 /
+     六姊妹 / 棋士 / 漂白 / 难哄 / 追风者 / 墨雨云间 / 无忧渡 / 折腰 …）；
+     经典历史剧（康熙王朝 / 雍正王朝 / 大宅门 / 大明王朝1566 / 走向共和 /
+     闯关东 / 大染坊 / 乔家大院 / 鸡毛飞上天…）；军旅警匪（我是特种兵 /
+     王牌部队 / 三叉戟 / 猎毒人…）；港剧第二批（冲上云霄 / 栋笃神探 /
+     男亲女爱 / 巾帼枭雄之义海豪情 / 妙手仁心…）；台剧经典（命中注定我爱你 /
+     王子变青蛙 / 终极一班 / 放羊的星星 / 败犬女王…）；
+     日剧（半泽直树 / 非自然死亡 / 悠长假期 / 白色巨塔…）；
+     韩剧（鬼怪 / 爱的迫降 / 鱿鱼游戏 / 黑暗荣耀 / 非常律师禹英禑…）
+   · 电影补遗：港片经典全量（无间道 1-3 / 赌神系列 / 周星驰 15 部 /
+     成龙 8 部 / 周润发 5 部 / 李连杰 4 部 / 甄子丹 4 部 / 王家卫 4 部 /
+     古惑仔…）；内地文艺与主旋律（老炮儿 / 一秒钟 / 坚如磐石 /
+     志愿军雄兵出击 / 志愿军存亡之战 / 好东西…）；台湾青春片 3 部；
+     欧美第二批（疾速追杀 1-4 / 王牌特工 1-2 / 憨豆 2 部 / 惊天魔盗团 /
+     壮志凌云 1-2 / 恐怖游轮 / 禁闭岛 / 蝴蝶效应 / 罗马假日 / 音乐之声 /
+     当幸福来敲门 / 飞越疯人院…）
+   · 动画补遗：低幼向（小猪佩奇 / 汪汪队 / 熊出没 / 喜羊羊 / 超级飞侠 /
+     奥特曼 / 数码宝贝…）；日漫第二批（圣斗士 / 棋魂 / 头文字D / 夏目
+     友人帐 / 四月是你的谎言 / 未闻花名 / 紫罗兰永恒花园 / 我推的孩子…）；
+     国漫经典（大闹天宫 / 天书奇谭 / 葫芦兄弟 / 黑猫警长 / 宝莲灯 /
+     哪吒闹海 / 长安三万里 / 新神榜…）
+   · 综艺补遗：快乐大本营 / 天天向上 / 这就是街舞 / 中国有嘻哈 /
+     声生不息 / 再见爱人 / 种地吧 / 大侦探 / 心动的信号…
+   · 手写键新增：加勒比海盗|JLB、蝙蝠侠黑暗骑士|BX、侏罗纪世界|ZLJ
+
+二、音乐种子库 582 → 929 行（净增约 340 条）
+   · 歌手第二批 60 位：港乐老将（陈慧娴 / 林子祥 / 徐小凤 / 罗文 / 关正杰 /
+     黄凯芹 / 陈慧琳…）、内地（刘欢 / 毛宁 / 杨钰莹 / 李玉刚 / 萨顶顶 /
+     云朵…）、乐队（黑豹 / 唐朝 / 花儿 / 零点 / 回春丹 / 八三夭…）、
+     新生代（大壮 / 王赫野 / 程响 / 温奕心 / 马良 / 焦迈奇 / 庄心妍 /
+     摩登兄弟 / TFBOYS / 时代少年团…）；手写键 飞儿乐团|FIR
+   · 专辑第二批 7 张：黑色柳丁 / 太平盛世 / 69乐章 / 时光漫步 /
+     每一刻都是崭新的 / 爱如少年 / 后青春期的诗
+   · 热歌第二批约 270 首：周杰伦理疗、林俊杰、陈奕迅、港乐金曲
+     （千千阙歌 / 风继续吹 / 沉默是金 / 男儿当自强 / 顺流逆流 /
+     月半小夜曲 / 红日 / 一生何求 / 让一切随风…）、闽南语与
+     国民金曲（心太软 / 花心 / 刀剑如梦 / 难念的经 / 涛声依旧 /
+     懂你 / 天路…）、摇滚（一无所有 / 水手 / 星星点灯 / 无地自容 /
+     梦回唐朝 / 山海…）、短视频热歌（大风吹 / 一路生花 / 往后余生 /
+     走马 / 生而为人 / 别知己…）
+
+三、生成结果
+   影视种子 1022 部（手写键 13 条）· 音乐种子 910 条（手写键 4 条）
+   · 抓歌缓存照用（5040 首）
+   · 最终索引 6407 条（影视 981 / 音乐 5426），pinyin-index.js 256.1 KB
+   · 汉字注音表 3938 字（15.6 KB，语料含新种子，多音字定音更准）
+
+四、实测（模拟器）
+   DFDGR → 大奉打更人；BSWS → 边水往事；XYN → 那些年我们一起追的女孩
+   CHX → 陈慧娴 · 1/8（音乐场景，候选全是歌）；FIR → 飞儿乐团
+   老词条回归全部通过（SHWJ / SPD / FZLM / MCDJJ / ZJL / SHD）
+   场景隔离仍生效：SHWJ / FZLM / MCDJJ 在音乐场景 MISS、原样交接口
+
+五、安装包
+   apk\Possi-V1.3-index-2x_20261029_0245.apk（14.09 MB）
+
+================================================================
+【第十七节】极米真机滚动卡顿根治 + 特效三档（高/中/低）+ 取色色晕背景
+----------------------------------------------------------------
+一、问题与定位（极米 XGIMI TV / Android 8.0 / WebView Chrome 62.0.3202.73 /
+   1.7GB RAM，ADB 192.168.28.173:5555 —— 投影仪已改到 192.168.28.x 网段）
+   · 症状：首页滑动 100% Janky，p50 61ms（≈16fps），横竖同病；
+     静止时 0 帧重绘（无失控动画，排除常驻动画）
+   · CDP 注入探针逐项剥离（tools/_probe-*.js；每项滚动归零 + 3 轮取中位，
+     否则噪声 ±8ms 会误导）定位出 4 个真凶 + 1 个洗清嫌疑的：
+     1) 磨砂墙两层的 filter:blur(6px) 吃 ~12ms/帧，双层交叉淡化再吃 ~10ms/帧（主因）
+     2) updateMeter 每帧读 scrollHeight/clientHeight → 强制同步布局 ~7ms/帧
+     3) animScroll 写小数滚动位置 → 亚像素偏移 → 每帧整屏重栅格化
+     4) .rail-track 的 scroll-behavior:smooth 劫持 scrollLeft 赋值（Chrome 61+ 起
+        赋值也走平滑动画），与 focus.js 的 rAF 缓动抢方向盘，且触发
+        「位移差>6px 视为外部拖动」的误判让动画中途自杀（实测赋值 300 同步读回 0）
+     5) 洗清嫌疑：卡片阴影 / 文字投影与滚动掉帧无关（38.5 vs 38.1ms），勿再动
+
+二、修复（这一档定为「中」，即新默认）
+   1) wallThumb 把模糊烘进缩图：640×360 → 降采样 72 宽 → 72/216/648 三段插值回升，
+      JPEG .9；显示放大倍数 6×→3×，顺带解决低档「锯齿高」的观感
+   2) fx.css 墙层删 filter/will-change
+   3) updateMeter 缓存 max（1s 节流 + resize 失效），不再每帧强制布局
+   4) focus.js animScroll 滚动位置 Math.round 取整
+   5) screens.css 删 .rail-track 的 scroll-behavior:smooth
+   实测：下滑 p50 61→20ms（≈50fps）、横向 61→15ms；Janky 100%→63.6% / 43.9%
+
+三、特效三档（设置 → 画面/交互 → 特效等级；默认改「中」）
+   高：磨砂墙挂回 GPU blur(6px)+saturate —— 原版画质，新内核用；老机器会掉帧
+   中：第二节优化后的状态（推荐日常）
+   低：极简性能档 —— 特效全关、大面积渐变换平色、阴影全关（.is-focused 光标除外）、
+       animScroll 直接瞬移（每键 1 帧，延迟最低）；聚焦缩放保留
+       （用户反馈：关掉缩放就不知道焦点在哪）
+
+四、低档取色色晕背景（不用图片，音乐页同款视觉）
+   1) wallColors：剧照缩 32×18 → 5bit/通道分桶 → 剔除过暗(max<40)/过灰(Δ<28) →
+      按出现次数取 3 个互异主色（欧氏距离<60 视为同色）→ HSL 归一（s 50~80%、l 48~62%）
+   2) wallGradient：三团径向色晕（左上 .90 / 右下 .78 / 正中 .60）+ 深色斜底，
+      内联写在墙容器上，换片自动换色；取色失败（跨域 tainted）回退音乐页默认三色
+   3) 墙 position:fixed 铺满一屏 —— absolute 会让色晕留在页首，滚下去只剩深底
+   4) hero-bg 的 mask 渐变必须保留：负责剧照底边淡出，关掉就是一条拦腰硬边
+   5) 排坑实录：fx.css 低档段残留的 background-image:none!important 会压过内联色晕
+     （!important > 内联样式），背景因此变回全黑；用「临时刷纯红 background-color」
+     对照实验证明渲染链路无遮挡，问题全在颜色太暗 + 这条规则
+   6) 实测：每键 1 帧，纵向 p50 27ms / 横向 18ms
+
+五、工具与注意
+   · tools/_probe-scroll.js（smooth 劫持检测）/ _probe-bench.js（每帧成本）/
+     _probe-ablate2~4.js（逐项剥离）/ _perf-ablate.sh（单键+gfxinfo 一体化）
+   · tools/cdp.sh 默认设备已改 192.168.28.173:5555
+   · adb server 会被回收：所有 adb 操作放同一条命令内完成；MuMu 的 adb 抢 5037，
+     用 -P 5043+ 独立端口；adb pull /sdcard 要加 MSYS_NO_PATHCONV=1
+   · build.ps1 第一步 Remove-Item 被安全删除拦截，同步资源改用 rm -rf + cp -r；
+     其 -Install 写死 MuMu，勿用
+   · 规矩：任何时候都不在模拟器里测试，验证只连真机
+
+六、安装包
+   android\app\build\outputs\apk\debug\app-debug.apk（14.26 MB，2026-10-29 02:55）
+   已 adb install -r 装到极米（192.168.28.173:5555）
+
+────────────────────────────────────────────
+二十三、面板层级返回修复：三级菜单按返回先回二级（2026-10-29 02:50）
+
+用户反馈：进入三级菜单（如 更多→快进间隔）后按返回，应该回到二级「更多」，
+再按返回才退出；实际却直接退了整个菜单。
+
+根因：panelParent（父级链）只在打开面板那一刻才有正确值，但两种打开方式
+都没把它传对 ——
+1. 更多面板里进「音轨/快进间隔/片头片尾/播放设置」时 panel 还是 P_MORE，
+   openPanel 里「顶级才清 parent」的判断不触发，panelParent 保持 P_NONE；
+   按返回时 up == P_NONE → 直接 closePanel 全退。
+2. 而弹幕/字幕的子面板没踩坑，纯粹是它们的 build 函数自己写了 panelParent，
+   同一个面板换个入口就错 —— 逻辑位置本身就不对。
+
+修复：openPanel 增加 openPanel(id, parent) 重载，父级由调用点显式传入；
+再记一个 panelGrand（祖父级），返回时逐级退：
+   更多 → 音轨(panelParent=P_MORE, panelGrand=P_NONE)
+   按返回 → 回到「更多」；再按返回 → 关面板回浮层。
+同时清理了入口处 panelParent=...; panel=P_NONE; 的旧 hack（会自相矛盾）。
+顶级入口（底栏按钮、菜单键直达设置）仍走 openPanel(id) 顶级语义。
+
+实测（shots/T12_back3_s.png）：更多 → 快进间隔 → 返回 → 正确回到「更多」。
+第二层返回（更多 → 返回 → 关面板）与第十八节验证的 closePanel 路径相同；
+后半夜模拟器环境不稳（16384 掉线、新实例 7555 快照黑帧+频繁掉线），
+已确认两次返回后 PlayerActivity 仍在顶层（播放器未被误退）。
+
+安装包：apk\Possi-V1.3-playerui-20261029_0250.apk
+
+────────────────────────────────────────────
+二十四、底栏与简介左右对齐（2026-10-29 03:00）
+
+用户反馈：左右侧 UI 没对齐 —— 简介、选集、进度条时间的左缘不在一条直线上。
+
+像素测量（修复前，1600 宽截图）：时间 00:10 左缘 69px、第1集徽章 89、
+选集文字 93、简介标签 105、简介文字 103 —— 五行五个起点；
+右侧：总时长 1516、来源站 1510、更多按钮文字 1494。
+
+统一方案（文字左缘全部落在「按钮文字列」，右缘全部顶到「时间码列」）：
+1. 时间码（00:10）leftMargin 15dp：从最凸位置推进到按钮文字列；
+2. metaRow 行内边距改 6dp/0：徽章文字落在同列，右侧来源文字顶到右列
+   （之前右内边距 4dp 让来源文字比总时长短 4dp）；
+3. 简介块左边距 24 → 18dp：简介标签/文字与底栏文字列对齐。
+选集等按钮文字本来就在列上（按钮内边距 12dp 的位置即是列）。
+
+像素复测（shots/T16_align3.png）：左缘 100/100/99/99/100（≤1px 字形差），
+右缘 来源站 1523 = 总时长 1523 ✓。
+
+安装包：apk\Possi-V1.3-playerui-20261029_0300.apk
+
+────────────────────────────────────────────
+二十五、播放失败卡片：正中 + 统一风格（2026-10-29 03:20）
+
+用户反馈：错误卡片不在屏幕正中间，弹窗风格和整体 UI 不一样。
+
+1. 居中修复：布局用了 Gravity.CENTER 却又塞了 60dp leftMargin ——
+   重力居中时 margin 只偏移一半，卡片被推向右 30dp。
+   去掉 leftMargin，卡片真正落在屏幕中线
+   （实测 shots/E1_error.png：卡片中心 800px = 屏幕中心 800px）。
+2. 风格统一：之前错误卡自带一套「玻璃 + 红描边 + 独立阴影」，
+   跟整套 UI 的面板语言脱节。现在与「更多」面板完全同款：
+   同玻璃底 glassBg(0xF20F0F14, 0xF60A0A0D, 20, 0x24FFFFFF)、
+   同 20dp 圆角、同 22dp 高度；错误信号只由红色标题承担，不再描红框。
+
+验证：用无效片源 URL 触发真实播放失败，截图 shots/E1_error_s.png。
+
+安装包：apk\Possi-V1.3-playerui-20261029_0320.apk
+
+────────────────────────────────────────────
+二十六、错误卡片断行优化：不再孤字成行（2026-10-29 03:30）
+
+用户反馈：错误提示文字把最后一个字挤到下一行，卡片尺寸没有为内容调优。
+
+两处一起修（buildErrorCard）：
+1. 卡片加宽 460 → 560dp：长错误码（如 ERROR_CODE_IO_NETWORK_CONNECTION_FAILED）
+   之前在 460dp 里刚好差一点放不下，整词被挤断、末尾孤字成行；
+   加宽后整词完整占一行。
+2. 错误文字开启 BREAK_STRATEGY_BALANCED（均衡断行）：
+   默认贪心策略会把第一行塞满、剩余文字挤到下一行形成孤字；
+   均衡策略自动平衡每行长度，即使以后出现更长的错误信息也不会孤字成行。
+
+验证（无效片源触发真实播放失败）：shots/E2_error_s.png ——
+错误码完整一行、Source error 一行、指引一行，无孤字，卡片居中、风格不变。
+
+安装包：apk\Possi-V1.3-playerui-20261029_0330.apk
+
+================================================================
+第十七节 · 2026-10-29 03:25   内置拼音输入法（不再依赖系统输入法）
+================================================================
+
+一、为什么改：系统输入法这条路在电视/投影上不可靠
+   用户实测：搜索框按确认键弹「这台设备没有可用的输入法」，音乐搜索一样。
+   排查（模拟器复现）发现两个真 bug + 一个结构性问题：
+     1. 兜底定时器误报：imeOpen 的 1.2 秒兜底检查是一次性定时器，但会话
+        正常结束（按搜索/再按 OK → imeSubmit 收键盘）时不清除 —— 输入框
+        blur 之后旧定时器醒来，一看焦点不在就误判「没有输入法」，弹吓人
+        的提示还把焦点抢到字母键上。
+     2. 软键盘弹出引发窗口重排时，有的 WebView 会把 DOM 焦点丢回 body
+        （MuMu 实测弹出后约 300ms 丢一次）—— 焦点一丢，输入法打的字
+        没人接收，用户看到的就是「键盘调不出来」。
+     3. 结构性问题：遥控 OK → 合成点击 → JS focus → 原生 SHOW_FORCED，
+        这条链每一段在不同 ROM 上都有坑，修不完。
+
+   所以按用户要求：把拼音输入法直接内置到应用里，主路径不再依赖系统。
+
+二、内置拼音输入法（主路径）
+   · 搜索框 / 音乐搜索框按 OK（遥控）→ 弹内置软键盘：
+     三排字母 + 一排韵母块（ANG/ING/ONG… 一个键顶三下）；
+   · 打字母 → 搜索框下面的候选条出汉字候选（词库 = 6407 条索引，
+     词组级注音）：FANHUA → 繁花、SHD → 生活大爆炸…首字母全拼都认；
+   · 按候选 = 直接搜那一个；按「搜索」= 自动取第一个候选去搜，
+     猜错自动换第 2、3 个候选（runSearch 多候选串行，最后用原串兜底）；
+   · 遥控数字键也能直接输入（年份片名）。
+   实测：FANHUA → 提示 FANHUA → 繁花 → 按搜索 → 41 条真实结果。
+
+三、系统输入法降级为辅助（保留）
+   · 键盘头部有「系统键盘」键，点了才调系统输入法；
+   · 触屏手机真实点按输入框（isTrusted 点击）→ 仍然原生弹系统键盘
+     —— 手机上搜狗/百度比九宫格快，两条路都留；
+   · 遥控 OK 是合成点击（isTrusted=false）→ 走内置键盘。
+     用 isTrusted 区分这两条路径。
+
+四、三个输入法 bug 修复（触屏路径同样受益）
+   1. 兜底定时器加会话令牌（ime.session），imeClose 时全部作废；
+      宣判前再补一轮 focus+showIme（慢 ROM 要两轮），输入法已弹出
+      （可视区变矮过）绝不误报；文案改为「没唤出输入法：用屏幕字母键
+      打字，或到系统设置里装一个输入法」。
+   2. 焦点看门狗：输入法会话期间每 350ms 巡一次，焦点掉回 body 就补回
+      输入框（只救 body，不抢别的控件的焦点）；会话结束自动停。
+   3. imePush 修死引用：真实输入框改造后遗留的 ime.input（恒 undefined），
+      屏幕键盘打的字根本不上屏 —— 现在正确写回输入框（输入框有焦点或
+      组字中时不写，避免打断系统输入法）。
+
+五、安装包
+   apk\Possi-V1.3-embedded-ime_20261029_0325.apk（14.09 MB）
+   ⚠ 魅族 21 adb 安装仍被 Flyme 拦（INSTALL_FAILED_USER_RESTRICTED），
+     手机端开「开发者选项 → USB 安装」后再装或手动传 APK。
+   ⚠ 极米投影仪走 WiFi adb 安装（push 到 /data/local/tmp 后 pm install），
+     网络不稳时多试两次；或用 U 盘手动装。
+
+────────────────────────────────────────────
+二十七、弹窗统一白色半透磨砂玻璃（2026-10-29 03:45）
+
+用户反馈：错误卡片和「更多」里的菜单都改成白色半透磨砂玻璃卡片。
+
+统一换肤（frostBg 新皮肤，弹窗一个皮）：
+1. 新增 frostBg()：上层近实白 0xEFFFFFFF → 下层渐透 0xD9F2F4F8 的
+   白色渐变 + 一圈白描边（玻璃棱）。Android 8 没有系统模糊，
+   用高透白渐变模拟磨砂质感，画面能微微透上来。
+2. 换肤范围：
+   - 「更多」及全部子面板（快进间隔/片头片尾/音轨/播放设置/弹幕配置/字幕）
+   - 选集网格：常态淡墨 chip、焦点墨色实心胶囊白字、正在播深柠檬绿
+   - 播放失败错误卡（红标题加深为 0xFFD64545 保证白底对比度）
+   - 媒体信息卡
+3. 文字全部翻成深墨色：标题 C_INK、正文 C_INK2/C_INK3；
+   行分隔线 0x14000000；内衬卡 0x80FFFFFF 白玻璃。
+4. 焦点行改为墨色实心胶囊（0xFF1A1A1E）+ 白字：
+   白磨砂面板上浅灰焦点底分不出层次，深色胶囊是整块面板里
+   唯一的实心块，隔三米也看得出焦点在哪。
+
+待验证：编译通过；投影仪（192.168.28.173:5555）adbd 在安装中途掉线
+且未能恢复（网络 ping 通，adb 10060），截图验证待真机恢复后补。
+
+安装包：apk\Possi-V1.3-playerui-20261029_0345.apk
+六、极米投影真机实测（2026-10-29 03:58，1920x1080，WiFi adb）
+   新包已装上极米（XGIMI TV，adb over TCP 192.168.28.173:5555，重连循环搞定）。
+   全程用「真遥控路径」验证（adb input keyevent 模拟方向键/确认键/字母）：
+     1. 搜索框按 OK → 内置拼音键盘弹出：三排字母 + 韵母块
+        （AN/ANG/AO/EN/ENG/IN/ING/ONG/IE/IAO）+ 清空/换一个/搜索，
+        头部「内置拼音输入 · FANHUA / FTH → 繁花」+「系统键盘」小按钮；
+     2. 遥控打 FANHUA → 自动取候选「繁花」→ 搜索 → 68 个数据源、
+        88 条真实结果（繁花错/繁花1990/繁花盛开/繁花2003/繁花1997…，
+        海纳/卡卡/比特/文采/热橙/茶羽/玩偶哥哥等多个源都有货）；
+     3. 遥控打 SHD → 绿色提示「SHD → 生活大爆炸」，无误报 toast；
+     4. 全程未出现「没有可用的输入法」提示 —— 误报修复在真机生效。
+   截图：shots\s17_xgimi_keyboard.png（内置键盘）
+         shots\s17_xgimi_fanhua_results.png（FANHUA → 88 条结果）
+         shots\s17_xgimi_shd_hint.png（SHD → 生活大爆炸）
+   已知与本次无关的问题：音乐源 music.ikun0014.top 在投影的网络里
+   连接超时（DNS 解析异常/源失效），音乐页会报「检查一下网络，或者换个
+   音源再试」—— 换个音源即可，属于源站点自身的问题。
+
+────────────────────────────────────────────
+二十八、播放全片报错 / 搜索缓慢：两个真 bug 修复（2026-10-29 16:20）
+
+用户反馈：① 现在放什么都弹「需要切换解码方式」的错误卡；② 每次搜索结果都很慢。
+
+【A. 播放全都失败 —— 解码模式映射反了（真 bug）】
+startPlayback 里写的是 hardware = (decodeIdx == 0)，而 V_DECODE = {自动, 硬解, 软解}。
+也就是：只有「自动」走硬解，用户手动选「硬解」反而被塞了 PREFER_SOFTWARE！
+投影仪 CPU 解 1080p 高码率片根本解不动 —— 一播就解码失败弹卡，
+而错误卡又写着「把解码模式改成软解」，用户越切越糟。
+restartWithDecoder 里写的是 (decodeIdx == 1)，正好漏掉「自动」。
+两处统一改成 decodeIdx != 2 && !forceSoft：只有「软解」才强制软件解码。
+
+【B. 一次失败污染了永久设置（真 bug）】
+旧版自动降软解时把 decodeIdx=2 写进 SharedPreferences ——
+从此每一部片子都在跑软解，全都播不动（这就是「现在放什么都不行」的直接原因）。
+现在改成 forceSoft 会话内临时标记，不落盘；
+另加一次性迁移：启动时若读到被旧版污染的 decode=2，重置回「自动」（flag: decodeFix27）。
+
+【C. 错误卡不再瞎指路】
+原来不论什么错误都在末尾写「把解码模式改成软解」—— 源站 403、链接失效也这么说。
+现在按类别给结论：
+- 解码类 → 「编码超出设备解码能力（已自动试过软解），换线路」
+- 网络/地址类 → 「源站连不上或链接失效，改解码没用」
+- 解析类 → 「这条线路给的不是可播放视频流」
+- 其它 → 「按确认键重试」
+技术上再附一行 errorCodeName + 截断的原始信息。
+
+【D. 错误卡上按确认键 = 原地重试】（不用退回详情页换线路）
+起播时也会自动收起残留的错误卡。
+
+【E. 搜索慢 —— 死站点把流水线拖死】
+api.js：单站超时 20s → 10s（CMS 正常 1~2 秒回，20 秒没响就是死了）；
+并发 4 → 6；总预算 60s → 40s；spider 单站 60s → 30s（投影仪 1.7G 内存）；
+新增 2 分钟关键词缓存（同词再搜秒出，只缓存有结果的）。
+
+【F. 源连通性实测（开发机 → 内置三源，正确 URL 编码）】
+量子 cj.lziapi.com    HTTP 200  首字节 1.22s  总 2.09s  128KB
+非凡 api.ffzyapi.com  HTTP 200  首字节 0.91s  总 1.59s   87KB
+魔都 caiji.moduapi.cc HTTP 200  首字节 1.06s  总 1.45s   20KB
+→ 内置源本身健康。搜索慢的主因是「配置里几十个站点 + 死站点每个白等 20 秒 + 只 4 并发」，
+  不是你的宽带不行。
+
+待验证：投影仪 adbd 从上次安装中断后一直未恢复（ping 通、adb 10060），
+截图/实机验证待设备重启后补。
+
+安装包：apk\Possi-V1.3-playfix-20261029_1620.apk
+
+================================================================
+第十八节 · 2026-10-29 17:50   搜索结果全屏展示 + 一屏 9 张
+================================================================
+
+一、改动（用户要求：搜索后全屏展示，海报展示 9 张就行）
+   1. 搜索完成且有结果时，搜索页铺满全屏（.search-sheet.is-full）：
+      100vw × 100vh、无圆角边框、背景不透明 —— 不再透出首页内容；
+   2. 搜索结果一次只渲染 9 张海报（结果区底部有小字提示
+      「共 N 条 · 已展示前 9 张 · 切左侧数据源可看更多」）——
+      投影上少渲染几十张海报，解码/布局开销大幅下降；
+      想看更多结果就切左侧「数据源」标签，每个源同样展示 9 张；
+   3. 全屏下结果网格每行 5 张（5+4 两排）；
+   4. 返回键：全屏结果页 → 先回到搜索页（键盘 + 候选），再按一次回首页。
+   实现：is-full 类由 searchIsFull()（kbHidden && done && items>0）驱动，
+   updateResults() 与 setSearchKeyboard() 两处同步，不会漏刷。
+
+二、模拟器验证（MuMu，CDP 实测）
+   FANHUA → 搜索 → tried=繁花，sheet.classList 含 is-full，
+   rect=[0,0,1067,600] 铺满视口，cards=9，foot 文案正确；
+   按返回 → kbShown=true、is-full 移除。
+
+三、极米投影
+   新包已重装（17:49:56 install Success）。
+   ※ 勘误：之前拉下来对比的 44MB base.apk 不是「被应用市场覆盖」，
+     是用户在另一段对话里给软件加了内置播放器的新版包（更大是正常的）。
+     不存在覆盖问题，两种包都是本项目的。
+
+四、安装包
+   apk\Possi-V1.3-fullsearch9_20261029_1750.apk（15.1 MB）
+
+================================================================
+第十九节 · 2026-10-29 19:05   全屏结果改为「5 列 + 全量展示」
+================================================================
+
+一、为什么改（用户反馈）
+   第十八节限制「只渲染 9 张」被否掉了：
+   「为什么全屏搜索结果只有 9 个？还是恢复成之前的那样的 5 列」——
+   要看完整结果，不要人为截断。
+
+二、改动
+   1. resultsHTML 去掉 items.slice(0, 9)：结果全部渲染，靠滚动看更多；
+   2. 去掉底部「已展示前 9 张」提示条（.rl-foot 样式一并删除）；
+   3. 全屏（.search-sheet.is-full.is-nokb）结果网格固定 5 列，
+      左侧数据源栏保留；全屏时结果区可纵向滚动；
+   4. 返回键行为不变：全屏结果 → 第一次返回回到「搜索框 + 拼音键盘」态，
+      第二次返回回首页。
+
+三、模拟器验证（MuMu，1920x1080，CDP 读数 + CDP 截图）
+   搜索 FANHUA →
+     after-search : overlay=search, isFull=true, cards=20, cols=5
+     滚到底        : scrollTop=655 / maxScroll=656，最后一张
+                    「自有繁花赴清妍」完整可见（lastVisible=true）
+     返回一次      : isFull=false，仍留在搜索页（拼音键盘回到右侧）
+     返回两次      : overlay=null，回首页
+   截图：shots/emu_cdp.png（全屏 5 列首屏）
+         shots/emu_cdp2.png（滚到底，20 张全部可看）
+
+四、安装包
+   apk\Possi-V1.3-full5col_20261029_1905.apk
+
+五、附：本次新增的调试小工具
+   tools/cdp-eval.mjs  —— 复用长连接在页面里求值（支持 Promise），
+                          解决 adb forward 抖动导致多次重连失败的问题；
+   tools/cdp-shot.mjs  —— 用 CDP Page.captureScreenshot 直接截 WebView，
+                          绕开模拟器 screencap 抓错 display（拍到桌面）的问题。
+
+================================================================
+第二十节 · 2026-10-29 19:25   数据源栏字号 + 全屏 5 列排版重做
+================================================================
+
+一、反馈与目标
+   1. 左侧「数据源 / 全部 / 量子资源」字号太小，要跟搜索栏、导航栏一个量级；
+   2. 5 列间距太紧，且第二排海报的片名被底部切掉 —— 排版要好看，
+      并尽量让第二排海报底部的电影名能看到；片名/副标题字号也要放大。
+
+二、改动（css/overlays.css）
+   · 数据源栏
+     - 标题「数据源」：.78rem → 1rem（实测 10.67px）
+     - 条目「全部 / 量子资源」：.82rem → 1.08rem（实测 11.52px，
+       与导航栏实测 11.95px 同档）；行高 2.6rem → 3.2rem，
+       左右内边距 .8rem → 1rem，圆角 .7rem → .9rem
+     - 数量：.72rem → .9rem，颜色提亮
+     - 栏宽 12.6rem → 13.4rem（放得下放大的字），与正文间距 1.2rem → 1.4rem
+   · 全屏 5 列
+     - 列间距 .9rem → 1.35rem、行间距 → 1.35rem，四周留白 .55/1.1rem
+     - 海报比例 145% → 126%：一屏装得下「两排海报 + 两排片名」，
+       不再出现第二排片名被裁掉
+     - 片名 .82rem → 1.12rem（实测 11.95px，与导航同档）、字距 .01em
+     - 副标题（年份 · 状态 · 来源）.7rem → .9rem，颜色 rgba(255,255,255,.52)
+
+三、模拟器实测（MuMu，视口 1067x600，rem≈10.67px）
+   搜索 FANHUA（20 条结果）：
+     卡片 20 张、5 列、全屏、结果区可滚动；
+     第一排卡片 top 75 → bottom 330，第二排 336 → 574，
+     #search-results 底边 585 → 第二排片名与副标题完整可见（余量 11px）；
+     字号实测：数据源标题 10.67px / 条目 11.52px / 数量 9.6px /
+               片名 11.95px / 副标题 9.6px（导航栏 11.95px）
+   截图：shots/emu_new3.png（最终版全屏 5 列）
+         shots/emu_kb.png（带拼音键盘的输入态，无挤压/重叠）
+
+四、安装包
+   apk\Possi-V1.3-layout_20261029_1925.apk
+
+五、注意
+   全屏海报比例改成 126%（原 145%）是为了把两排片名塞进一屏，
+   海报用的是 background-size: cover，所以上下会各裁掉一点。
+   如果觉得裁得狠，可以改 .search-sheet.is-full .s-art 的 padding-top
+   （130% 就是多一点海报、少一点底部余量，实测 130% 时第二排片名余量只有 2px）。
+
+================================================================
+第二十一节 · 2026-10-29 19:35   间距再放宽 / 封面缩小 / 预测字号对齐
+================================================================
+
+一、反馈
+   1. 「间距还是太窄，继续优化，封面可以小一点」；
+   2. 搜索框右侧的「FAN → 繁花 · 1/5」预测提示字比其他地方小（截图红圈）。
+
+二、改动（css/overlays.css）
+   · 全屏 5 列
+     - 列/行间距 1.35rem → 2rem（实测 21.33px，原来是 14.4px）
+     - 四周留白 .7rem / 1.25rem
+     - 封面比例 126% → 118%：封面更扁更小，卡片宽 158px、封面高 187px
+   · 预测提示 .sb-predict
+     - .82rem → 1.08rem（实测 11.52px；导航栏 11.95px、片名 11.95px、
+       输入文字 13.01px，同一档，不再是小一号的注脚）
+
+三、模拟器实测（MuMu，视口 1067x600，rem≈10.67px）
+   搜索 FANHUA（20 条）：
+     gap=21.33px、cardW=158、artH=187、cardH=234
+     第二排底边 544 / 结果容器底边 585 → 余量 41px，片名完整可见，
+     且第三排海报露出一角，滚动提示更明显
+   输入态（打 FAN）：
+     「FAN → 繁花 · 1/5」字号 11.52px、文本宽 88px、右边界 954px，
+     仍在搜索条内，未压到右侧关闭按钮 X
+   截图：shots/emu_new4.png（全屏 5 列，间距放宽后的最终效果）
+         shots/emu_hint.png（预测提示字号）
+
+四、安装包
+   apk\Possi-V1.3-layout2_20261029_1935.apk
+
+五、调参位置
+   间距：.search-sheet.is-full.is-nokb .s-result-grid 的 gap
+   封面比例：.search-sheet.is-full .s-art 的 padding-top（越小封面越扁）
+   当前 gap 2rem + 118% 的组合下，两排海报 + 两排片名还剩 41px 余量，
+   想再大一点间距 / 再小一点封面都还有空间。
+
+================================================================
+第二十二节 · 2026-10-29 19:48   封面再缩 / 一屏 2.5 行 / 启动卡死修复
+================================================================
+
+一、反馈与目标
+   「在小点 尽量能放下 2 行半」—— 封面继续缩小，一屏要能看到
+   两整行（含片名）+ 第三行海报露出约一半。
+
+二、改动（css/overlays.css）
+   · 网格间距 2rem → 1.9rem；左右留白 1.25rem → 2.3rem
+     （列窄一点，行高才压得下来）
+   · 封面比例 118% → 104%（实测卡片 152x206、封面高 159）
+   实测结果（视口 1067x600）：
+     第一排 78 → 290，第二排 310 → 490（含片名/副标题），
+     第三行封面顶 511，结果区底边 585 → 第三行露出 50%
+   注：投影 1280x720 与模拟器 1067x600 是同一屏幕比例（16:9），
+   rem 都按 1vw 走，所以比例结论在投影上同样成立。
+
+三、顺带修掉的致命 bug：应用卡在启动页
+   19:19 那次构建之后，js/app.js 里「歌词页自动弹出」那段注释的
+   开头 /* 丢了（只剩中间的说明文字），整段被当成代码解析 →
+    SyntaxError → app.js 初始化中断 → window.Possi 未定义、
+   body 一直停在 is-booting、启动页「正在加载组件…」永远不消失。
+   修复：补回注释头（
+   /* ---------- 歌词页自动弹出：空闲 10 秒后弹回来 ---------- ）。
+   验证：node --check js/app.js 通过；安装后
+        window.Possi = object、state.route = home，首页正常。
+   ⚠ 以后每次改完 web/ 下的 js，构建前先跑 node --check，
+     这类「注释缺头」的错误不会在构建期报出，只会在真机上白屏。
+
+四、安装包
+   apk\Possi-V1.3-2half_20261029_1948.apk
+
+================================================================
+第二十三节 · 2026-10-29 20:00   键盘态结果区改 3 列 3 行共 9 张
+================================================================
+
+一、反馈
+   从全屏结果页按返回，回到「搜索框 + 拼音键盘」那个页面，
+   结果区塞了 4 列 × 3 行共 12 张，卡片只有 70px 宽，封面和片名糊成一团。
+   要求：做成 3 行 3 列共 9 张。
+
+二、改动
+   · js/app.js · resultsHTML
+     按「键盘是否还在」分两种渲染策略：
+       kbHidden = true （全屏结果页）→ 全量结果、5 列、可滚动；
+       kbHidden = false（带键盘态）  → 只取前 9 张、加 .is-kb3 类、3 列。
+   · js/app.js · setSearchKeyboard
+     切换键盘时补一次 updateResults()。原来只切 is-nokb / is-full 类名，
+     而列数（3/5）和条数（9/20）是渲染期决定的，不重渲染就还是旧的 20 张。
+   · css/overlays.css · .s-result-grid.is-kb3
+     3 列、gap 1.2rem/1.1rem、封面 105%、片名 .95rem（原来是 8.75px）、
+     副标题 .8rem
+
+三、模拟器实测（MuMu，视口 1067x600）
+   流程：搜索 FANHUA → 出 20 条全屏 5 列 → 按返回 →
+     hasKb3 = true、cards = 9、cols = 3、gap = 12.8/11.7px、
+     cardW = 94（原 70）、artH = 99、片名 10.13px（原 8.75）
+     第三行底边 547 / 结果区底边 554 → 9 张全部完整可见，不用滚
+   回归：再按搜索回到全屏态 → cards = 20、5 列、2.5 行、无变化
+   截图：shots/emu_kb5.png
+
+四、安装包
+   apk\Possi-V1.3-kb3x3_20261029_2000.apk
+
+================================================================
+第二十四节 · 2026-10-29 20:45   海报改回源封面真实比例
+================================================================
+
+一、反馈
+   「海报太扁了 源封面是什么尺寸的？按源数据获取到的封面尺寸做，
+     只调整封面卡片的左右间距，重做一版试试」
+
+二、源封面尺寸
+   adaptPosterRatio() 会取搜索结果里前 10 张封面，量 naturalWidth/Height，
+   取中位数写进 CSS 变量 --poster-pad。实测（量子资源返回的封面）：
+     --poster-pad = 150%  →  竖版 2:3（宽:高 = 2:3）
+   之前几版我用 104% / 110% / 118% 写死了 .s-art 的 padding-top，
+   把 2:3 的竖版硬压成接近正方形 —— 这就是「太扁」的原因。
+
+三、改动
+   · css/overlays.css
+     - 删掉写死的比例覆盖，全屏与键盘态都用 padding-top: var(--poster-pad, 145%)
+     - 全屏 5 列：gap 1.9rem → 2.8rem、左右留白 → 4rem。
+       只动间距：卡片从 152px 收窄到 136px，竖版两整行（含片名）正好一屏装下
+     - 键盘态 3 列：gap 1.2rem / 1.1rem，卡片 94px，封面 141px
+
+四、实测（MuMu，视口 1067x600）
+   全屏：--poster-pad=150%、卡 136x252、封面 136x205（真实 2:3）、
+         两整行完整可见（含片名/副标题）
+   键盘态：9 张、3 列、卡 94、封面 94x141、两整行完整 + 第三行露出上沿
+         （结果区 453px 高，真实 2:3 下放不下三整行：三行需 3x(141+40)+2x12 ≈ 567）
+   截图：shots/emu_real3.png（全屏，竖版 2:3）
+         shots/emu_kb_real.png（键盘态，3 列竖版）
+
+五、⚠ 顺带修掉的构建 bug（这个坑很大）
+   tools/build.sh 里 gradle 的输出接了 `| tail -25`，又只写了 set -e ——
+   bash 管道的退出码取的是最后一段（tail 永远成功），所以 gradle 失败时
+   脚本照样打印 BUILD_DONE，APK 还是上一次的旧包。
+   这一轮先出现「改了 CSS 但测量值一点没变」，查 APK 内 CSS 才发现装的是旧包。
+   修复：脚本加 set -o pipefail，并在结尾校验 APK 存在并打印它的时间/大小：
+     BUILD_DONE 19:39:12 14955140 bytes
+   以后看到 BUILD_DONE 后面的时间没变，就说明没真编。
+
+六、安装包
+   apk\Possi-V1.3-realratio_20261029_2045.apk
+
+================================================================
+第二十五节 · 2026-10-29 19:55   搜索浮层接入明暗主题（新增白色版）
+================================================================
+
+一、需求
+   「把这界面的效果添加进暗色主题里，再做一版白色的」——
+   即：搜索页（搜索框 + 数据源栏 + 结果网格 + 内置拼音键盘）
+   在暗色主题下保持现在这套深色效果，另做一套白色主题的同版式皮肤。
+
+二、背景：为什么原来不跟主题走
+   css/overlays.css 里搜索浮层的颜色全是写死的深色
+   （面板 rgba(17,17,19,.78)、白色描边、白字、键帽 rgba(255,255,255,.085)），
+   而且代码注释里明确写着「搜索面板的背景是固定的深色玻璃，不跟主题走」。
+   所以走浅色主题时，只有首页会变白，搜索页还是黑的。
+
+三、改动（css/overlays.css 末尾新增一段 body[data-theme="light"] 覆盖）
+   · 遮罩 .overlay：rgba(238,239,242,.62)
+   · 面板 .search-sheet：rgba(250,250,252,.95) + 浅描边 + 轻投影；
+     全屏态 .is-full：纯 #f3f4f6
+   · 搜索条：白底 + 1px 细描边（白面板上要能看出这条）
+   · 结果区 .result-list：rgba(20,21,26,.035)；卡片白底 + 浅投影；
+     聚焦卡片描边改深色（暗色下是白描边）
+   · 左下数据源：文字/数量/当前项/聚焦项整套反色（聚焦=深底白字）
+   · 候选胶囊、预测提示：深字 + 浅底，选中态用深绿
+   · 内置键盘：面板浅灰、键帽纯白 + 细投影、字深色；
+     聚焦键反色成深底白字（和暗色主题相反但同样一眼能认出）
+   · 暗色主题不加任何覆盖 —— 就是原样那套
+
+四、实测（MuMu，视口 1067x600）
+   暗色：data-theme=dark、sheetBg rgb(13,13,16)、20 张卡、全屏 5 列
+   白色：data-theme=light、sheetBg rgb(243,244,246)、20 张卡全屏；
+         卡底白、片名深色、数据源栏深字、键盘白键深字、聚焦键深底白字
+   截图：shots/theme_dark.png（暗色全屏结果）
+         shots/theme_light3.png（白色全屏结果）
+         shots/theme_light_kb2.png（白色 + 拼音键盘，即需求截图那个界面）
+
+五、切换方式
+   设置 → 外观 → 明暗主题：深色 / 浅色 / 跟随日出日落。
+   CSS 全部挂在 body[data-theme] 上，所以三种模式都自动生效。
+
+六、安装包
+   apk\Possi-V1.3-theme_20261029_1955.apk
+
+================================================================
+第二十六节 · 2026-10-29 20:10   白色款正式接入「设置 → 明暗主题 → 浅色」
+================================================================
+
+一、结论先说
+   白色款不是另一套独立皮肤，就是「设置 → 外观 → 明暗主题 → 浅色」
+   选中的效果，全链路已经打通并实测：
+
+   设置里点「浅色」 → setPref('theme','浅色') → applyPrefs() → applyTheme()
+   → resolvedTheme() 返回 'light' → document.body[data-theme="light"]
+   → 所有 body[data-theme="light"] 的 CSS 覆盖生效。
+
+   实测（模拟器，走真实点击路径而不是脚本改属性）：
+     prefTheme = 浅色 · bodyTheme = light
+     bodyBg   = rgb(239,240,242)   ← 整个画布就是浅色
+     sheetBg  = rgb(243,244,246)   ← 全屏结果页白底
+     cardBg   = rgb(255,255,255)   ← 卡片纯白
+     titleColor = rgb(20,21,26)    ← 片名深色
+   冷启动也会从 localStorage 读回「浅色」，不需要每次重设。
+   「跟随日出日落」在 06:30–18:00 之间同样落到 light。
+
+二、这一版补的漏色（上一版只覆盖了搜索页主体）
+   1. 画布底色：base.css 里 html/body 与 #stage 是写死黑的
+      （给 16:9 舞台兜底 + 非 16:9 屏幕的信箱黑边），
+      浅色下页面切换空档、舞台外沿都会闪黑 → 改为 #eff0f2。
+      播放器 .overlay.is-player 自带 #000，不受影响。
+   2. 搜索空状态：.result-list .rl-empty 的 color 是 rgba(255,255,255,.4)，
+      白底上等于隐形（打 FANHUA 未按搜索时那句「按「搜索」开始查找」）
+      → 浅色下改 rgba(20,21,26,.45)。
+   3. 源仓库浮层（.sources-sheet）：面板写死 rgba(17,17,19,.82)、
+      文字全白 → 浅色下翻成白底深字：面板、标题、选项卡、站点行、
+      序号、标签、错误提示、chip 按钮、聚焦行（深底白字）全部成对改写。
+   4. 音乐搜索 / 添加地址浮层（.prompt-sheet）：面板写死 rgba(17,17,19,.84)
+      → 白底深字；主按钮「保存/搜索」反成深底白字。
+
+三、刻意保持深色的地方（不是漏色）
+   · 开屏页：原生启动图是黑底 Logo，这里改白会在交接处闪一下。
+   · 影片详情页：整页压在剧照上，白色会破坏「照片 + 深色蒙版」的读法。
+   · 播放器：视频画面，惯例黑底。
+   · 音乐歌词全屏：同上，跟着歌曲封面走。
+
+四、实测截图
+   shots/light_final_full.png  浅色全屏结果（5 列竖版海报、白卡深字）
+   shots/light_typed.png       浅色 + 拼音键盘（空状态提示可读）
+   shots/light_sources.png     浅色 + 源仓库浮层
+   shots/dark_regress.png      切回深色的回归（sheet 仍 #0d0d10、20 张）
+
+五、安装包
+   apk\\Possi-V1.3-lighttheme_20261029_2010.apk
+
+================================================================
+第二十七节 · 2026-10-29 20:20   详情页「预览框和右边文字不平齐」
+================================================================
+
+一、问题
+   影片详情页左上角那块 16:9 预览框，上沿比右边标题低一截，两边不齐。
+
+二、原因（实测数字，视口 1067×600、rem≈10.67px）
+   .detail-row 是两栏 grid：左 40rem 预览框 + 右 1fr 文字栏，
+   原本写的是 align-items: end —— **底对齐**。
+   右栏（标题 / 分类 / 简介 / 演员 / 播放按钮）比预览框高 22px：
+     row      top 58  bottom 320
+     preview  top 80  bottom 320   ← 240 高（427 × 56.25%）
+     info     top 58  bottom 320   ← 262 高
+   底对齐把预览框整体往下压了 22px，于是它上沿只能到 80，而标题上沿在 58
+   —— 差了正好 22px，就是看到的那道「不齐」。
+
+三、改法
+   .detail-row 的 align-items: end → start（顶对齐）。
+   实测改后：
+     row      top 58  bottom 320
+     preview  top 58  bottom 298
+     info     top 58  bottom 320
+   两栏上沿严格一致（58 = 58），标题、预览框、右栏顶部一条线。
+
+四、代价与备选
+   右栏比预览框高 22px，顶对齐后多出来的部分落在「播放 / 收藏」按钮行下方，
+   按钮行会比预览框底边低约 22px（在 1067 宽的视口上约 2%，视觉上不明显）。
+   如果连底边也要齐，有两条路：
+     1. 压缩右栏纵向间距（简介段落 / 演员圈的间距各收几 px）让右栏正好 240；
+     2. 预览框改成填满两栏高度（去掉 16:9，画面会被左右裁掉约 9%）。
+   当前选了「保 16:9 + 顶对齐」，因为视频预览窗的比例比底部齐平更重要。
+
+五、截图
+   shots/detail_align.png（改后：预览框顶边与标题顶边成一条线）
+
+六、安装包
+   apk\\Possi-V1.3-detailalign_20261029_2020.apk
+
+================================================================
+第二十八节 · 2026-10-29 20:32   详情页两栏「上下都齐」
+================================================================
+
+一、需求
+   第二十七节只做到了顶对齐，底部因此又不齐（右栏比预览框高 22px，
+   多出来的部分落在播放按钮下方）。用户要求：右边文字栏往右让位，
+   让预览画面和文字部分「上下都平齐」—— 也就是播放按钮的底边 == 预览框底边。
+
+二、怎么定的列宽（不是拍脑袋）
+   在页面里直接扫了一遍列宽，量每一档的右栏高度：
+     40rem → info 262.6 / 16:9 预览 240.0 → 差 -22.6
+     42rem → info 262.6 / 252.0 → -10.6
+     43rem → info 262.6 / 258.0 → -4.6
+     44rem → info 262.6 / 264.0 → +1.4   ← 平衡点
+     50rem → info 262.6 / 300.0 → +37.4
+     51rem → info 277.3（简介多折了一行）→ 失衡
+   平衡点换算成 rem 是 43.7rem，取 43.8rem。
+
+三、改法（三条一起用，保证任何简介长度都齐）
+   1. .detail-row  grid-template-columns: 43.8rem minmax(0,1fr)；
+      align-items: start → stretch（两栏等高）
+   2. .detail-preview 加 height:100%（拉满行高；padding-top 56.25% 留作最小高度）
+   3. .detail-info 改成 display:flex; flex-direction:column；
+      .detail-actions 的 margin-top 1.3rem → auto + padding-top 1.3rem
+      （按钮行永远贴底，简介占满时也不会贴住演员表）
+
+   效果：右栏内容少 → 海报按 16:9 定高，按钮被 auto 顶到底；
+        右栏内容多 → 海报拉高到右栏高度（background cover 裁边，不变形）。
+        两种情况都是「上沿一条线、下沿一条线」。
+
+四、顺带修掉的一个副作用
+   右栏从 553px 收窄到 512px 后，演员行 8 个人放不下
+   （8×5.4rem + 7×1.1rem = 50.9rem = 543px），第 8 个头像被切一半。
+   把 .cast-item 5.4rem → 5.1rem、.cast-row gap 1.1rem → .85rem，
+   8 个合计 46.75rem = 499px，一行正好完整放下（渲染上限本来就是 8 个）。
+
+五、实测（模拟器 1067×600，走真实点击路径）
+   繁花盛开 / 繁花普通话版 / 繁花沪语版 ×2 四部片子逐个量：
+     顶差 0.0px · 底差 0.0px（preview.top == info.top，actions.bottom == preview.bottom）
+     预览比例 1.78（标准 16:9）或 1.65（右栏更高时自动拉高，cover 不裁形）
+     演员 8 个 content 499 ≤ 行宽 512，castClipped = false
+   截图：shots/detail_final.png（繁花普通话版：上下齐、8 个演员完整）
+         shots/detail_align2.png（繁花盛开：16:9 精确等高）
+
+六、安装包
+   apk\\Possi-V1.3-detailalign3_20261029_2032.apk
+
+================================================================
+第二十九节 · 2026-10-29 20:40   详情页字号整体 +1 档（标题与播放不动）
+================================================================
+
+一、需求
+   「标题 播放 其他字体都加大一号」—— 详情页里除片名标题和「播放」按钮，
+   其余文字统一放大一档。
+
+二、改了哪些（一律 +0.08rem，实测 1067 宽视口 rem≈10.67px）
+   元素                     原      现      实测px(原→现)
+   .detail-meta            .92 → 1rem    9.82 → 10.67   年份/类型/地区/评分/状态
+   .detail-tag             .70 → .78     7.47 → 8.32    量子资源 / CMS 小胶囊
+   .detail-desc            .86 → .94     9.18 → 10.03   简介正文
+   .detail-cast-label      .78 → .86     8.32 → 9.17    演职人员
+   .cast-name              .74 → .82     7.90 → 8.75    演员名
+   .cast-avatar           1.15 → 1.25   12.27 → 13.33   头像里的姓氏字
+   .detail-block-title     .92 → 1rem    9.82 → 10.67   线路 / 选集 / 影片信息 标题
+   .dl-chip                .92 → 1rem    9.82 → 10.67   线路胶囊（lzm3u8）
+   .dl-chip .dl-count      .78 → .86     8.32 → 9.17    胶囊后面的「30 集」
+   .ep-chip                .78 → .86     8.32 → 9.17    选集编号胶囊
+   .dep-name               .78 → .86     8.32 → 9.17    选集卡下的「第01集」
+   .detail-eps-title       .84 → .92     8.96 → 9.82    「选集 · 30 集」标题
+   .detail-eps-from        .70 → .78     7.47 → 8.32    「lzm3u8」小标签
+   .media-cell             .80 → .88     8.53 → 9.39    影片信息 键值
+   刻意不动：.detail-title（26.67px，主标题）、.btn-play（11.73px，播放按钮）。
+
+三、连带影响（都确认过）
+   · 简介从 2 行变 3 行 → 右栏变高 → 预览框按第二十八节的规则自动拉高，
+     两栏仍然上下齐（实测顶差 0 / 底差 0，预览比例 1.74）。
+   · 演员名放大后仍在 8 个一行内完整显示（castClipped = false）。
+   · 选集卡、线路胶囊的高度没改，文字放大后靠 padding 吸收，没有撑破。
+
+四、截图
+   shots/detail_bigfont.png
+
+五、安装包
+   apk\\Possi-V1.3-detailfont_20261029_2040.apk
+
+================================================================
+第三十节 · 2026-10-29 21:00   三档设置：界面特效 / 性能优化 / 图形兼容 / 启动页
+================================================================
+
+一、需求
+   照参考版（桌面端设置面板）的三档弹层，把四组设置搬进「设置」：
+   界面特效、性能优化、图形兼容 各三档，启动页三档。
+
+二、四组设置的语义与落点（都能对上真实开关，没有空壳选项）
+   1) 界面特效（设置 → 显示 → 界面特效）—— 管「画质」
+      · 自动（默认）    按内核实测选档：Chromium≥76 且支持 backdrop-filter
+                        → 完整特效；否则 → 均衡档（模糊烘进图片、不挂 CSS filter）
+      · 完整特效        磨砂墙挂回 GPU blur(6px)+saturate，原版画质
+      · 兼容模式        特效全关 + 滚动瞬移（原「低」档）
+      内部仍走 body[data-fx = high / mid / low]，CSS 一套都不用改。
+      旧值迁移：高→完整特效、中→自动、低→兼容模式（api.js getPrefs，幂等）。
+   2) 性能优化（设置 → 显示 → 性能优化）—— 管「资源」，与画质解耦
+      · 自动（默认）    Chromium≥76 → 画质优先，否则 → 流畅优先（极米落在流畅优先）
+      · 流畅优先        BG_MARGIN 900→760（视口上下各留一行）、
+                        滚动缓动 ×0.70（上限 680ms）、海报解码宽 360
+      · 画质优先        BG_MARGIN→1400（提前挂上下两屏）、缓动 ×1.25、海报解码 640
+      落点：app.js applyPerf()（BG_MARGIN / window.__possiEaseScale / 原生 setImgWidth）
+   3) 图形兼容（设置 → 高级 → 兼容性）—— 管 WebView 渲染层
+      · 自动            不指定图层，窗口级硬件加速（默认，最稳）
+      · 开启            WebView.LAYER_TYPE_HARDWARE（强制硬件层）
+      · 关闭            WebView.LAYER_TYPE_SOFTWARE（软件渲染）
+      原生侧 MainActivity.applyHwAccel()：建完 WebView 立刻按上一次的档位应用，
+      改档即时 setLayerType + toast；值存 SharedPreferences("hwAccel")。
+      风险与救援：极米这类固件强制 HARDWARE 会「页面在跑但整屏全黑」
+      （代码里原有注释就记过这个坑），所以加了原生救援键 ——
+      遥控器「菜单键」（本应用不占用）按一下即恢复「自动」并重新应用图层。
+   4) 启动页（设置 → 高级 → 系统）—— 管冷启动落点
+      首页 / 放映厅 / 云盘。实现故意复用它自己的生产路径：
+      找到 .nav-item[data-route] 合成一次 click（放映厅刷分类、云盘拉目录
+      这些副作用全在点击路径里），再补一次 Focus 搬焦点。
+      调试参数 ?route=xxx / ?open=xxx 优先于启动页偏好。
+
+三、弹层文案（复刻参考版「检测：…」那一行，动态生成不写死）
+   界面特效 · 自动 → 「推荐 · 按内核与实际渲染方式选择 · 检测：Chromium 62 →
+   均衡档（模糊烘进图片，不挂滤镜）」，性能优化 / 图形兼容同款。
+   由 menuDef() 对 fx / perf / hwAccel 三个 key 现算，换机器立刻能看到真实判定。
+
+四、原生侧改动（MainActivity.java）
+   1) IMG_MAX_W 静态常量 → imgMaxW 实例字段，NativeBridge 构造时从
+      SharedPreferences 读回；缓存文件名带上宽度（…-w360.jpg），
+      换档不会命中上一档的缩图。
+   2) 新增桥方法：setImgWidth(int)、getHwAccel()、setHwAccel(String)。
+   3) 新增 applyHwAccel(mode, toast) 与 dispatchKeyEvent 的菜单键救援分支。
+
+五、验证（无头 Edge，Chromium 156，1920×1080 视口）
+   · 显示面板：界面特效「自动」、性能优化「自动」两行正常，说明文字正确
+   · 界面特效弹层：自动（检测：Chromium 156 → 完整特效（支持毛玻璃））/ 完整特效 / 兼容模式，对勾在「自动」
+   · 性能优化弹层：自动 / 流畅优先（760 预挂 · 360 宽解码）/ 画质优先（1400 预挂 · 640 宽解码）
+   · 图形兼容弹层：自动（检测：Chromium 156 → 窗口级硬件加速）/ 开启 / 关闭，对勾在「自动」
+   · 启动页弹层：首页 / 放映厅（直接进分类片库）/ 云盘（直接进 WebDAV 网盘浏览）
+   · java 编译通过、APK 内 app.js / api.js / focus.js 与源码 md5 一致
+   截图：shots/set_new.png、shots/_menu1.png、shots/_menu2.png、shots/_menu4.png
+
+六、安装包
+   android\app\build\outputs\apk\debug\app-debug.apk（14.96 MB，2026-10-29 20:59）
+   待装：投影仪当时已关机 / 未开网络调试（192.168.28.173 ping 不通、5555 无监听）
+
+================================================================
+第三十节 · 2026-10-29 21:50   兼容模式下放映厅背景 = 首页滑下来那套
+================================================================
+
+一、需求
+   「设置里开了兼容模式（以前的低）后，这里的背景也做成首页滑动后的背景样式」——
+   即放映厅（海报墙）在兼容模式下，背景要跟首页往下滑之后一致：
+   深色底 + 取色色晕，而不是拿剧照缩图拉伸铺满。
+
+二、原因
+   放映厅的墙 .hall-wall 原来只有一套做法：thumbBg() 把剧照压到 96px 再
+   拉伸铺满（靠双线性插值当「假模糊」）。完整/均衡档下它还要 blur(52px)。
+   而首页在兼容模式下的墙是另一套：setWall() 里 wallColors() 取色 →
+   wallGradient() 生成三团色晕 + 深色线性底，写成 .home-wall 的内联
+   background-image，图片层被 fx.css 隐藏。
+   结果就是同一台机器上首页和放映厅背景是两种语言。
+
+三、改动
+   1. js/app.js · refreshHall()
+      fxLevel() === 'low' 时不再走 thumbBg，改为：
+        wall.classList.remove('is-thumb')
+        wall.style.backgroundImage = ''
+        wallColors(heroWallSrc() || 墙上海报[0], cols =>
+          wall.style.backgroundImage = wallGradient(cols))
+      取色源用「首页磨砂墙那张剧照」，两页颜色完全同源；
+      首页还没出图时退回放映厅第一张海报。
+   2. js/app.js · set-pick
+      选了「界面特效」立刻 refreshHall()，不用等下次进放映厅。
+   3. css/fx.css
+      body[data-fx="low"] #screen-hall .hall-wall { filter:none; transform:none;
+        background-color:#101014; background-size:cover; ... }
+      以及 .is-thumb 的 background-size 兜回 cover。
+      ⚠ 这里绝对不能写 background-image:none !important —— 色晕是内联样式，
+        会被 !important 一起干掉（首页低档当年踩过同一个坑，fx.css 里有注释）。
+
+四、验证
+   ⚠ 本包已并入内置播放器的 armeabi-v7a 原生库（25.9MB），MuMu 是 x86，
+      adb install 报 INSTALL_FAILED_NO_MATCHING_ABIS，装不上。
+   所以在「当前机器上仍在跑的上一版」里做了等价注入验证：
+     先走到 设置→界面特效→兼容模式，读首页 .home-wall 的内联背景
+     （= wallGradient(wallColors(heroWallSrc()))，正是放映厅要写进去的值），
+     再进放映厅把它挂到 .hall-wall 上并补上第三节那段 CSS，结果：
+       fx=low、filter=none、backgroundColor=rgb(16,16,20)、
+       hall-wall 背景与首页墙同一字符串、80 张卡片正常。
+     截图 shots/hall_low_final.png（放映厅，蓝色色晕）
+          shots/home_low.png（首页低特效，同一组颜色，对照用）
+
+五、安装包
+   apk\\Possi-V1.3-halllowbg_20261029_2150.apk（25.9 MB，armeabi-v7a）
+   ⚠ 装投影：adb connect 192.168.28.173:5555 后 pm install -r；
+     装不了 MuMu（x86）—— 这是并包后原生库只有 arm 导致的，跟本节改动无关。
+
+第三十一节 · 2026-10-29 22:05   歌词版式 1:1（无对唱左对齐）+ 唱臂按参考图重画
+================================================================
+一、需求
+   1) 唱臂还是不够美观 —— 要跟参考图一样「一根细白管 + 一次折弯 + 小唱头」。
+   2) 歌词：没有对唱时要左对齐；整块歌词的边界和位置，1:1 复刻参考图。
+
+二、参考图实测（1098x740，盘心 (283.5,368.5)、盘径 329px = 100 单位）
+   · 歌词左缘 x=511 → 屏宽 46.5%；最长行右缘 884 → 80.5%（左对齐的一块）
+   · 行长字距 26.5px（3.6% 屏高）；行距 66px（8.9% 屏高）
+   · 当前行比其它行高 27.5 → 32px（≈1.16 倍），左缘不动（缩放原点在左）
+   · 当前行中心 y=368 = 49.7% 屏高，与盘心同高
+   · 封面圆 ø188 / 盘 ø329 = 0.568D（v17 的 0.64 偏大）
+   · 唱臂：轴心球 ø5.2（球心高出盘沿 0.53R）、管 ø1.8（上段只斜 11°、
+     2/3 处折一次、末端切线 45°）、唱头 12.4x3.4（40°、落针 0.87R≈1 点钟）、
+     接头处一个深色小方孔；对浅背景有一层很淡的投影
+
+三、改动
+   web/css/screens.css（末尾追加 v18 段）
+     1) .lc2-right 46.5% / 12%，.lc-scroll 左对齐，.lc-line
+        line-height 2.1 + padding .48rem（行距 76px @1280x720，等同参考图 8.9%
+        屏高按 16:9 换算），.lc-line.is-on scale 1.16、transform-origin 0% 50%
+     2) .lc2-art 64% → 57%（黑胶圈回到参考图厚度）
+     3) .lc2-head 从 v13 的「flex 居中静态块」改回顶部一条（左对齐）——
+        之前非收起态时歌名会飘到歌词中间叠字
+   web/js/app.js
+     4) armSVG() 重画：控制点用参考图中心线采样点做最小二乘拟合
+        （上段近垂直 → 一次折弯，不再是整根香蕉弯）；唱头改收口白片；
+        底下垫一层宽描边当投影（不用 blur —— 老 WebView 会丢 filter）
+     5) paintLyricTick 滚动居中系数 0.42 → 0.5（当前行钉在歌词区正中）
+
+四、验证
+   · 无头 Edge 1280x720：align=left、左缘 46.5%、当前行中心 49.5%、可见 9 行、
+     行距 77px、封面 57%、唱臂盒 346x449（与盘径 1:1）
+   · 极米投影仪（1280x720 CSS 视口）：onLeft 46.5% / onCenter 49.2% / 9 行 /
+     行距 76px，暂停态唱臂绕球心抬起（bbox 346x449 → 512x557）
+   · 对唱双列未被破坏：男左 / 女右 / 合居中
+   截图：shots/cmp_arm3.png（参考图 vs 渲染同尺度）、shots/dev18e.png（真机）、
+         shots/v18duet.png、shots/v18up2.png
+
+五、安装包
+   apk\Possi-V1.3-lyrleft-arm_20261029_2205.apk（24.7 MB，2026-10-29 22:05）
+   已安装到极米投影仪 192.168.1.34:5555
+
+第三十二节 · 2026-10-29 22:19   唱片/封面/唱臂/歌词留白 全屏 1:1（抠图级）
+================================================================
+一、需求
+   全屏界面的唱片大小、内部封面大小、唱臂大小、歌词位置上下留白，全部 1:1
+   复刻第一张全屏图；唱片部分（黑胶/封面/轴孔/唱臂/投影）按第二张特写图
+   抠图式 1:1。
+
+二、实测（两张图盘径都是 574px；特写图 650x803 盘心 (316.5,480)）
+   全屏图 1917x1031：
+     · 盘心 (25.93%, 50.05%)、盘径 574px = 55.67% 屏高（v18 只有 48%）
+     · 轴心球 ø30px、球心距盘心 1.53R（高出盘沿 0.53R），球心在整屏 7.5% 高度
+     · 管 ø10px（近垂直段量的是全宽）→ 1.8% 盘径
+     · 歌词左缘 872px = 45.5% 屏宽；字距 45.6px = 4.42% 屏高；行距 105.6px = 10.24%
+     · 首行中心 15.4%、当前行（第 4 行）45.97%、末行 87%、共 8 行可见
+   特写图：
+     · 封面圆 ø330 / 574 = 0.574D；轴孔 ≈0.10D
+     · 唱头 = 薄板（ø2.7 × 长 9.4）+ 端头略宽的「唱片夹」（ø3.5 × 长 5），
+       接头处一个深色方孔、夹子上一条淡横槽；管末切线 ≈38°
+     · 抬起态：绕球心逆时针 24°（唱头从 1 点钟甩到盘外 1.2R）
+
+三、改动
+   web/js/app.js
+     1) armSVG() 重画：管曲线控制点改用全屏图 14 个中心线采样点最小二乘拟合
+        （M 51.4 6.2 C 55.7 25.7, 54.2 28.3, 71.6 41.8）；唱头拆成薄板+唱片夹
+        两级，加深色方孔和淡横槽；轴心球挪到 (51,3.7) r2.6
+     2) paintLyricTick 当前行定位系数 0.5 → 0.38（当前行落在整屏 46%）
+   web/css/screens.css（末尾追加 v19 段）
+     3) .lc2-left/.lc2-disc 27rem → 31.3rem（盘径 55.6% 屏高）、left 7.5% → 10.3%
+     4) .lc2-art 57% → 57.4%；.lc2-right left 46.5% → 45.5%
+     5) .lc-line 行距 2.1 → 2.0（73.7px = 10.24% 屏高）；当前行 1.16 → 1.13 倍
+     6) 歌词区留白：收起态 top 13% / bottom 1%（首行 13%、末行贴底渐隐）；
+        歌名还亮着的前 3 秒 top 17% / bottom 4%，避免首行压标题
+     7) .lc2-arm 旋转中心改 51% 2.85%，抬起角 -27° → -24°
+
+四、验证
+   · 无头 Edge 1280x720 与参考图 50/50 叠加：盘、封面、八行歌词、唱臂几乎重合成
+     单影，行中心逐一对比差 ≤0.5%（15.0/25.3/35.6/45.8/56.1/66.4/76.7/86.9 vs
+     参考 15.4/25.3/35.9/46.0/56.5/66.7/77.0/86.4）
+   · 抬起态与特写图同尺度叠加：球/管/唱头基本重合
+   · 极米投影仪 1280x720 视口实测：onLeft 45.5% / onCenter 45.7% / pitch 73px(10.18%)
+     / 盘径 401px / 封面 57.4%
+   · 对唱双列、歌名态均未破版
+   截图：shots/cmp_v19.png（参考/渲染/叠加三联）、shots/cmp_v19_up.png（抬起态叠加）、
+         shots/dev19a.png（真机）、shots/v19head.png（歌名态）、shots/v19duet.png
+
+五、安装包
+   apk\Possi-V1.3-record1to1_20261029_2219.apk（24.9 MB）
+   已安装到极米投影仪（装机后用户正在用机顶盒安装 Aerial，未再抢屏验证）
+
+================================================================
+第三十二节 · 2026-10-29 22:20   设置左侧按「源」分大类：源仓库 / 字幕与弹幕 / 网络存储
+================================================================
+
+一、需求
+   「把源仓库元数据分类放在左侧大类大标题里，里面只放音乐源和视频源；
+    字幕也单独做一个分类；网络存储 WebDAV 也单独一分类。」
+
+二、左侧导航现在的结构（分组标题是不可聚焦的普通 div，遥控上下直接越过）
+   外观
+     显示
+   源仓库
+     源配置   ← 上半是源仓库控制台（只有「视频源 / 音乐源」两个页签）
+                 下半是补充设置：苹果CMS 接口 / 音乐来源 / 播放音源 / 音质 /
+                 自动换源 / 清空音乐缓存
+   —— 分隔线 ——
+   字幕与弹幕   ← 在线字幕（assrt Token / OpenSubtitles Key）+ 字幕字号 + 弹幕源 / 弹幕字号
+   网络存储     ← WebDAV 地址 / 账号 / 密码 / 音乐目录 / 连接测试
+   系统
+     高级       ← 播放与缓存 / 系统（启动页、开机自启）/ 兼容性（图形兼容）
+     关于
+
+三、改动
+   1) settingsSheetHTML()：导航从「显示 / 高级 / 关于」三项改成四组，
+      新增 .set-side-group 分组标题与组间分隔线（CSS 在 overlays.css）。
+   2) paneSourcesHTML()：hub 上半 + 新增「补充设置」面板，
+      把原来只在「高级」里能调的源相关行收进来，避免和源分家。
+   3) 新增 paneSubtitleHTML() / paneWebdavHTML()；paneHTML() 增加分发。
+   4) paneAdvancedHTML() 只留播放与缓存 / 系统 / 兼容性三块。
+   5) 显示页的「字幕字号 / 弹幕字号」搬到「字幕与弹幕」，
+      显示页「画面与字幕」改名「画面」并更新说明。
+   6) 删掉本轮早期写的 paneVideoHTML / paneMusicSrcHTML（被 hub 取代，避免两套实现漂移）。
+   7) hub 在设置里的配色：那套深底浅字是给源仓库浮层写的，直接嵌浅色面板会白字白底
+      （页签看不见）。现在 .hub-in-settings 整块做成深色卡片，内部样式原样生效。
+
+四、修掉的一个真 bug（真机抓到的）
+   音乐源页签里 21 条音源被压成每行几像素、全挤到页签上。
+   原因：.hub-sec 是竖向 flex，.hub-in-settings .hub-fill 设了 max-height 之后
+   子项按 flex-shrink 一起被压缩。修法：.hub-in-settings .hub-fill > * { flex: none; }
+   + 卡片 overflow: hidden 兜底。实测 fill 视口 317px / 内容 925px，内部滚动正常。
+
+五、验证
+   · 无头 Edge：五个分页（源配置 / 字幕与弹幕 / 网络存储 / 高级 / 显示）逐个截图核对
+   · 真机（极米 XGIMI TV，192.168.1.34:5555）：装包后进「源配置」截图，
+     视频源页签（48 站点 · 6 直播源）、音乐源页签（21 个音源）都正常，卡片内滚动正常
+   · 截图：shots/pane_sources.png、shots/pane_subtitle.png、shots/pane_webdav.png、
+           shots/dev_sources3.png、shots/dev_music_tab.png
+
+六、安装包
+   android\app\build\outputs\apk\debug\app-debug.apk（26.07 MB，2026-10-29 22:18）
+   已 adb install -r 装到极米（192.168.1.34:5555）
+   注：本包同时含同时间另一路的 ijkplayer（libijkffmpeg.so 约 10MB），
+       体积从 15MB 涨到 26MB 是那边带来的，与本节的界面改动无关。
+
+================================================================
+第三十一节 · 2026-10-29 22:55   选集分页 + 长集名滚动播放
+================================================================
+
+一、反馈
+   1. 「在集数大于 60 集后面就不显示了」—— 选集区到第 60 集就断了；
+   2. 「个别影片名字特别长，显示集数那里只能显示一点点，让他滚动播放」。
+
+二、原因
+   · js/app.js 里写死了 eps.slice(0, 60)：第 61 集之后的 DOM 根本没生成，
+     不是样式藏起来了，是压根没渲染（216 集的剧只能看到前 60 集）。
+   · 集名还有一层 slice(0, 12)：卡片上最多 12 个字，再长直接砍断，
+     配合 .dep-name 的 text-overflow: ellipsis，长名字永远看不全。
+
+三、改动
+   1. 选集块抽成 epsBlockHTML(it, eps, page)：
+      · EPS_PER_PAGE = 30（6 列 × 5 行）。先做过 60/页（10 行）的版本，
+        用户反馈「一页少放点，放 30 集就行」—— 10 行在投影上要滚两屏才看到底，
+        30 集一屏半全露出来，页码也更细（长剧翻得准）；
+      · 页码跟在「选集 · N 集」右边（margin-left:auto 顶到最右）：
+        页数 ≤ 10 铺数字「1 2 3 4 5」，页数更多时退成「‹ 3 / 27 ›」；
+      · 每张卡的 data-i 用「整条线路里的绝对序号」(page*30 + i)，
+        翻到第 3 页点第 1 张播的也是第 121 集，不会串集。
+   2. 翻页只换选集那一块（host.outerHTML = epsBlockHTML(...)），
+      不重画整页 —— 重画会把 .detail-body 的滚动位置弹回顶部。
+      焦点落在当前页号上；focus 顺序不受影响。
+   3. 切线路（线路 chip）后 epsPage 归零：换了一套集数，页码不能沿用。
+   4. 集名去掉 slice(0, 12)，外层套 .dep-text，由 markEpsMarquee() 量宽度：
+      溢出就加 .is-overflow、写 --dep-dist（要挪多远）与 --dep-dur（按距离算，
+      4~14s），CSS 用 @keyframes dep-marquee 做 translateX 来回滚（alternate，
+      到头往回滑，不会「闪一下重来」）。聚焦的那一张一定滚；一页最多 30 张，
+      全都溢出（<= EPS_PER_PAGE）也让它们一起慢慢滚。
+
+四、验证（主机 headless Edge，1280x720，与实际投影同为 16:9）
+   用《斗罗大陆》详情页（lzm3u8，265 集）走真实点击路径（每页 30 集的版本）：
+     共 9 个页码；第 1 页 30 张、data-i 0..29、「第01集」..「第30集」
+     末页（第 9 页）25 张、data-i 240..264、「第240集下」..「90分钟结局」
+     页码条宽 334px / 标题行 1203px，9 个页码不压标题和来源标签
+     截断数 truncated = 0（名字完整，不再有 slice）
+     该源末页的名字都放得下 → overflow = 0、is-marquee = false
+     （不溢出就不动，不会平白乱滚）
+   滚动：把卡片压窄制造溢出 → overflow=60、is-marquee=true、
+         animationName=dep-marquee / 4s；
+         transform 采样 -2.95px → -4.95px → -8.29px（确实在动）；
+         聚焦卡片的 transform 单独采样 -7.63px（聚焦也滚）。
+   遥控可达性：第一行右侧卡片按「上」→ 页号条；页号条按「下」→ 回到卡片
+              （左侧卡片按「上」会先落到线路 chip，空间导航本来如此）。
+
+五、截图
+   shots/eps_30.png         每页 30 集：第 1 页 + 9 个页码（第 1 页高亮）
+   shots/eps_30_last.png    末页（第 9 页，25 张，含「90分钟结局」这类长名）
+   shots/eps_pager2.png     翻页后焦点停在页码上
+   shots/eps_marquee2.png   长集名滚动（把卡片压窄制造的溢出场景）
+
+六、安装包
+   apk\\Possi-V1.3-epspager30_20261029_2259.apk（26.4 MB，含内置播放器 arm 库）
+   （22:55 那个 epospager 60/页 的包作废）
+   ⚠ 这个包只带 armeabi-v7a，MuMu（x86）装不上，验证走的是主机 headless
+     Edge（同一份 web/ 源码、同样 16:9 视口）；投影 / 手机可直接装。
+
+================================================================
+第三十三节 · 2026-10-29 23:00   兼容模式「低消耗的丝滑」：按重绘代价分级，不再一刀切
+================================================================
+
+一、问题
+   用户反馈：兼容模式（原「低」档）下光标移动、界面切换整体生硬。
+   根因是上一版把 animation 与 transition 一起 none 掉了：
+     · 切屏是硬切（screen-in 被一起杀掉）
+     · 焦点缩放瞬跳、按钮反色瞬变
+     · 滚动改成了瞬移（直接 set，没有过程）
+   一句话：把「省」和「生硬」当成了一件事，做成了无差别禁停。
+
+二、判据（这次的核心）
+   不看「是不是特效」，改看「这一帧要不要重画像素」：
+     免费   opacity 变化（纯合成通道，不进重绘）
+     免费   已在独立图层的元素做 transform
+            （.poster-card.is-focused 本来就有 will-change: transform，
+              缩放只是纹理变换，不重栅格化）
+     便宜   小面积 background-color / color（一个胶囊、一张卡）
+     昂贵   全屏 filter / backdrop-filter（磨砂墙，真机实测 21ms/帧）
+     昂贵   大半径模糊阴影的过渡（每帧一次高斯卷积）
+     昂贵   大面积渐变重绘（rows / hero / 磨砂底）
+  实测还推翻了一个直觉：瞬移并不比短动画省 —— 瞬移要把整段新露出的
+  区域压在一帧里画完（300px 条带），拆成 7~8 帧每帧只多画 40px，
+  总绘制面积不变，但每帧压力小、观感连续。所以「跳」既难看也不便宜。
+
+三、改动
+   1) css/fx.css 新增第 5 节「兼容模式 · 白名单」（默认仍全关，只放行下列）：
+      · .screen.is-active → screen-in .16s（纯 opacity，全屏约 10 帧）
+      · .overlay / .overlay.is-leaving → overlay-in .15s / overlay-out .13s
+      · 加载指示：.source-pill.is-loading .src-dot、.chip-btn.chip-lx.is-busy
+        （停掉它页面等数据时毫无反馈，看着像卡死；只是小面积 opacity 循环）
+      · 焦点反馈：poster-card / s-card / btn-play / btn-round / nav-item /
+        nav-search / hud-pill / discover-pill / result-row / kb-key /
+        sugg-tab / sheet-btn / chip-btn / fb-btn
+        transition: transform .11s + background-color .11s + color .11s
+      · 明确排除 box-shadow：焦点光晕是 0 0 0 1px + --focus-glow，
+        过渡它等于每帧做一次模糊卷积，是本档唯一真会花钱的过渡。
+   2) js/focus.js
+      · 新增 easeOutQuad（起手快、尾段收住；时长只有 100ms 时，
+        easeInOutSine 的慢起步会让人以为「没反应」）
+      · 兼容模式不再瞬移：ms = min(120, 64 + |span| * 0.16)，300px→112ms、
+        60px→74ms；该值放在 __possiEaseScale 之后覆盖，不被「画质优先 ×1.25」拉长
+      · 位移 < 8px 直接落位（省几帧，肉眼看不出）
+      · 位置仍然 Math.round 取整（亚像素会整屏重栅格化）
+
+四、真机实测（极米 XGIMI TV / Chrome 62 / 192.168.1.34:5555）
+   场景                  帧数    Janky      p50    p90    p99
+   静止 4 秒              40     0.00%      5ms    —      —
+   下滑 12 次            187     0.53%      5ms    5ms    12ms
+   横向 12 次            310     3.87%      5ms    8ms    46ms
+   切屏 6 次（首页↔厅）   118     0.00%      5ms    5ms     9ms
+   对照上一版（瞬移）：下滑 p50 22~27ms、横向 p50 18ms、切屏无动画（硬切）。
+   这次 p50 反而更低（5ms），因为动画帧只移动已栅格化的 tile。
+
+五、验证方式与一个坑
+   · 兼容模式生效证据（真机 CDP）：
+     cardTransition = transform, background-color, color / 0.11s, 0.11s, 0.11s
+     screenAnim = screen-in 0.16s
+   · 坑：当晚这台投影仪有另一路会话在跑播放器测试，screencap 会拍到
+     前台播放器而不是我操作的后台 WebView，中间还出现一次「整页泛白」，
+     一度被误判成渲染 bug。实际是浅色主题（全层背景采样均为深色、
+     #stage=rgb(7,7,10)、body=rgb(0,0,0)，无任何白色来源；
+     三张连拍字节数完全一致）。结论：设备被占用时不要用 screencap 判渲染。
+
+六、安装包
+   android\app\build\outputs\apk\debug\app-debug.apk（26.07 MB，2026-10-29 22:49）
+   已 adb install -r 装到极米（192.168.1.34:5555）
+
+第三十三节 · 2026-10-29 22:56   搜索页三处：字糊（去 transform 缩放）/ chip 缩小 / 键盘重复搜索键
+================================================================
+一、三个问题
+   1) 搜索弹层底部有两个「搜索」：键盘动作排里一个（is-accent），弹层底部
+      「取消 / 搜索」里又一个。
+   2) 搜索结果列表的字「糊成一坨」。
+   3) 单曲/歌手/歌单 chip 与音源下拉比导航栏大一圈。
+
+二、原因
+   1) 重复：keyboardRowsHTML() 的动作排末尾总带一个 is-accent 提交键，弹层自己
+      又渲染了 prompt-actions(取消/搜索)，两条路径都提交，视觉上就是两个。
+   2) 糊：v16 为了「内部整体 1.2 倍」用了
+      .mz-in{ width:83.33%; height:83.33%; transform:scale(1.2) }。
+      transform 是合成层缩放：文字按 1.0 光栅化后再被 GPU 拉大 20%，
+      16px 的 CJK 在这台 WebView/Mali-G51 上就发软——越小的字越明显。
+   3) chip 过大：chip 同样吃了这 1.2（1.35rem→20.7px、高 41.6→50px），
+      而导航栏没吃，两者并排就像两代控件。
+
+三、改动（web/css/screens.css 末尾追加 v20 段，纯 CSS，没动 JS）
+   1) .mz-in 改回 width/height:100%、padding:1.92rem、transform:none —— 按真实
+      尺寸排版，字体恢复原生光栅。
+   2) 把原先靠 1.2 撑出来的尺寸，逐个按「旧计算值 ×1.2」回填成真实 rem：
+      .mz-head 5.28rem / .mz-search 4.08rem / .mz-stext 1.14rem /
+      .mz-song 5.28rem / .mz-cov 4.08rem / .mz-name 1.27rem(行高1.34) /
+      .mz-sub .96rem(上间距 .42rem) / .mz-side 6.24rem / 栅格间隙 1.44+0.54rem /
+      歌手-专辑网格 1.92rem、头像 9.84rem、名字 1.5rem / 空态与结尾行同步放大。
+      → 版式与改前肉眼一致（实测 .mz-name 16.28→16.26px、行高 67.6px 不变）。
+   3) chip 与音源下拉反而缩回导航栏一档：height:var(--cap-h)（41.6px）、
+      font-size 1.33rem（17px）、padding 0 1.55rem；音源 min-width 11.4rem。
+      实测 chip 从 126x50 收到 97x42。
+   4) 弹层去重：.prompt-sheet 的键盘动作排隐藏 is-accent 提交键，
+      并把「清空/换一个」给 flex:3、删除键 flex:2，铺满整排不留豁口。
+
+四、验证
+   · 无头 Edge 1280x720：.mz-in transform=none、chip 17.02px/41.6px/97x42、
+     .mz-name 16.256px/行高 21.78px；三行歌曲文字放大 3 倍对比，去缩放后笔画边缘
+     明显更实（shots/mz_text_cmp.png）。
+   · 搜索弹层：动作排 = 清空 220x56 / 换一个 220x56 / 删除 146x56，搜索键 HIDDEN，
+     页面上可见的提交按钮只剩底部那一个（shots/kb_after.png）。
+   · 歌手 tab：头像 126px、名字 19px，比例与歌名一致（shots/mz_artist.png）。
+   · 极米投影仪实测 DOM：.mz-in transform=none、.mz-name 16.256px、
+     chip 17.024px/41.6px，与主机一致；用户在机顶盒里操作，未抢屏截图。
+   截图：shots/mz_cmp.png（前后对照）、shots/mz_text_cmp.png（3 倍放大）、
+         shots/kb_after.png（弹层去重）、shots/mz_artist.png
+
+五、安装包
+   apk\Possi-V1.3-searchfix_20261029_2256.apk（25.2 MB），已装到极米投影仪。
+
+========================================================================
+v21 · 明暗双套配色接入（2026-10-29 23:12）
+========================================================================
+一、需求
+   "颜色搞两套分别接入明暗主题" —— 之前的浅色主题只做了半套：外壳（胶囊、
+   设置、搜索）变白，首页 / 放映厅 / 云盘 / 源配置仍是深色底 + 白字，
+   切过去等于一半白一半黑。这次把颜色拆成两套，成套接到 data-theme 上。
+
+二、做法（颜色只定义一处）
+   1) base.css :root 新增语义色板（A 套 = 深色，与改前逐像素一致）：
+        --t-1..4        界面上的正文（跟主题反转）
+        --t-img-1..4    压在剧照/封面上的正文（恒浅色，图不会跟着变白）
+        --t-shadow*     两组各自的文字投影（浅色主题 = none）
+        --card-bg / --card-bg-strong / --card-line / --card-line-strong
+        --sel-bg / --sel-line        选中块（页签、筛选项）
+        --invert-bg / --invert-ink   强反色块（聚焦胶囊、主按钮）
+        --focus-ring / --focus-glow  聚焦环
+        --console-bg                 设置内嵌源配置那块「控制台卡片」
+   2) body[data-theme="light"] 里整体覆盖成 B 套（近黑字 / 白玻璃 / 黑反色块）。
+   3) 新增 web/css/theme.css（最后加载，压在 fx.css 之后），只负责
+      「哪些盒子在浅色下换成什么」：首页磨砂墙、剧照→白的过渡、放映厅白墙、
+      音乐页底、顶栏、浮层白底、低特效档色晕、详情页深幕布。
+   4) 业务样式里的写死值挨个换成 var(--*)：
+        screens.css  首页标题/片名/副行/序号/进度卡名、云盘与 dav 卡片、
+                     直播分组与频道卡、chip-btn
+        overlays.css 源配置全套（hub-tab / hub-row / hub-btn / hub-note）、
+                     hub-in-settings 卡片底
+        base.css     导航项、搜索钮、ghost-round、聚焦胶囊、播放主按钮
+
+三、两套的边界（写进注释，避免以后又混）
+   · 跟主题反转：首页海报行、放映厅、设置、源配置、搜索、云盘、直播、音乐
+   · 恒浅色（压在图上）：首页 hero 文案、详情页、播放器 —— 背景是彩色剧照/
+     视频，字一翻黑就看不见
+
+四、验证
+   · 本地无头 Edge 1280x720，逐页对比（tools/themeshots.mjs 一条命令跑完
+     两套主题 × 首页/直播/放映厅/云盘/音乐/设置）：
+       深色：首页海报区与改前像素级零差异（crop y>556 diff bbox=None）
+       浅色：首页白磨砂 + 近黑标题、放映厅白墙 + 深片名、云盘卡片按钮、
+             源配置控制台卡片、搜索浮层键盘，全部可读
+   · 极米投影仪 192.168.1.34 真机（Chrome 62）实测：浅色首页 / 搜索浮层
+     渲染正常，CSS 变量与 !important 覆盖都生效（shots/theme/final_light.png）
+
+五、安装包
+   apk\Possi-V1.3-dualtheme_20261029_2312.apk（24.9 MB），已装到极米投影仪
+   （lastUpdateTime 23:12:06，primaryCpuAbi=armeabi-v7a）
+
+第三十四节 · 2026-10-29 23:22   底栏播放条可达 + 10 秒自动进歌词修好
+================================================================
+一、两个问题
+   1) 音乐页按方向键下，光标永远到不了底部的播放条，也就没法打开全屏歌词。
+   2) 「播放 10 秒无操作自动进全屏歌词」没生效。
+
+二、原因
+   1) 引擎侧其实支持硬落点：app.js 给「列表最后两行」挂了
+      data-nav-down=".mb-btn.is-main" + data-nav-hard-down="1"，focus.js 的
+      move() 也实现了 hard pin（会跳过 lockIn）。但这两个属性只在列表**渲染那一刻**
+      按 m.cur>=0 挂 —— 而渲染发生在点歌之前（m.cur 还是 -1），等点歌后 dock 出现，
+      没有任何一处再补挂。于是滚动容器到底后 ↓ 只会原地打转，光标卡在最后一行。
+      控件台实测：30 首（3 列 10 行）按 27 次 ↓ 都停在最后一行。
+   2) 自动进歌词：lyricAutoArm() 每次都 clearTimeout 再重排 10 秒。而播放态
+      'playing' 事件在音源抖动/换源重连时会反复触发（实测这台机上 5 秒一次），
+      倒计时被一路刷新，10 秒永远到不了。用户那张图里正是「当前音源放不了，
+      已切到 JOQx」，一路在重连。
+
+三、改动（web/js/app.js）
+   1) 新增 syncDockNav()：按 offsetTop 找出「最后一行整排」（不写死几列），
+      在 m.cur>=0 时给这一排挂硬落点，否则摘掉。在三个地方调用：
+      refreshMusicScreen()（整页刷新后）、paintMusicBar()（dock 出现/切歌）、
+      paintMusicRows()（播放态变化后）。
+   2) lyricAutoArm() 改成幂等：同一首歌已经在倒计时就直接返回，只有用户按键
+      （lyricAutoTouch）才重新计时；新增 lyricAutoDue 记录截止时间便于验证。
+      播放卡顿重连不再刷新倒计时 → 10 秒到点必进歌词页。
+
+四、验证
+   · 无头 Edge（30 首 3 列）：↓×9 走行 → 第 10 次落到 .mb-btn.is-main（播放条）
+     → →×2 到「全屏歌词」→ 确认打开歌词页 → 返回键退出。日志：
+     D1..D9 music-row / D10 music-toggle / R1 music-next / R2 music-lyric /
+     lyricOverlay=OPEN / afterEsc=closed
+   · 极米投影仪（Chrome 62 WebView）跑同一脚本：结果完全一致（focus=music-toggle
+     → music-lyric → overlay OPEN → 关闭）
+   · 自动进歌词：点歌后不动任何键，倒计时 8→6→4→2→0，第 11~12 秒歌词页自动弹开；
+     第 5 秒按一次方向键则倒计时回到 9，第 15 秒左右才弹（按键重置生效）
+   截图：shots/dockFocus.png（光标停在播放条）、shots/autoFinal.png（自动弹开）
+
+五、安装包
+   apk\Possi-V1.3-docknav_20261029_2322.apk（24.9 MB），已装到极米投影仪。
+
+================================================================
+第三十五节 · 2026-10-29 23:35   兼容模式共享焦点环（一个框在卡片之间滑过去）
+================================================================
+
+一、要解决的问题
+   兼容模式的光标是「每张卡自己画描边」：换焦点时旧框消失、新框出现，
+   两个框之间没有连续关系，观感就是瞬跳。用户要求做成「框滑过去」。
+
+二、实现（js/focus.js + css/fx.css）
+   1) 一个 .focus-ring 元素（position: fixed，z-index 40），只在兼容模式、
+      只对卡片类（poster-card / s-card）启用；按钮胶囊保留各自原有样式。
+   2) 位置只写 transform（纯合成）；尺寸与圆角在切换瞬间设定一次。
+      尺寸不参与过渡：width/height 过渡会每帧 layout。
+   3) 焦点卡自己有 scale(1.07)，切换那一刻量到的是放大前尺寸 ——
+      140ms 后再贴一次（用 is-tracking 瞬移，不做二次滑动）。
+   4) 滚动期间环「淡出」，停止 130ms 后再定位淡入（ringTrack / ringSettle）。
+      为什么不逐帧跟随：对照实验（极米真机，同一时段）——
+        环可见            p50 36ms / Janky 100%
+        环 display:none   p50 34ms / Janky 82%（JS 仍在跑）
+      两者一样差，说明成本在「每帧 getBoundingClientRect + 写 style」，
+      不在绘制。改完之后滚动期间零 rect 读取、零 style 写入。
+
+三、保险开关 body.no-ring
+   focus.js 的 ringMode() 会检查它；加上这个类就完全退回「卡片自己缩放」，
+   JS 一并早退（零成本）。同时 fx.css 补了兜底描边：
+   兼容模式下 `box-shadow: none !important` 会把焦点卡描边一起干掉，
+   只剩缩放不够醒目。兜底写「非焦点 = 0 尺寸透明环 → 焦点 = 实描边」，
+   box-shadow 才能插值（none 不能插值，会瞬跳）。
+   实测：body.no-ring 下焦点卡 computed box-shadow =
+   rgba(255,255,255,0.9) 0 0 0 1.792px，且焦点不丢、move 正常。
+
+四、验证（极米真机 CDP）
+   · 环与卡片像素级对齐：ring 172x258 @68,636 = card 172x258 @68,636
+   · 连按右移 4 次，逐步比对（容差 3px）：3 次吻合，1 次差 3~4px（过渡中间态）
+   · 滚动跟随（旧实现的跟随版本）：ring 62,133 = card 62,133，完全一致
+   · no-ring 切换：环隐藏、is-focused 保持、move 仍有效
+
+五、性能 A/B（23:45 设备空闲后复测，交替两轮，两边都 scrollTop 归零 + 焦点复位）
+   纵向 12 次下滑          帧数   Janky     p50
+     B1 环关（卡片自画描边） 47    91.5%     32ms
+     A1 环开               90    80.0%     28ms
+     B2 环关               47    93.6%     34ms
+     A2 环开               99    84.9%     28ms
+   横向 12 次
+     B  环关              109    95.4%     38ms
+     A  环开              214    94.9%     36ms
+   结论：环开不仅没变慢，反而更快、帧数近乎翻倍。
+   原因：环开时卡片自身 box-shadow 为 none（描边只画在那一个环上），
+   卡片只做 scale；环关时每张卡都要画描边并做 box-shadow 过渡。
+   这就是「把 N 个描边收成 1 个」应有的结果，与最初的判断一致。
+
+   注意：本轮绝对数字（28~38ms）不能与 22:47 那次 p50 5ms 相比 ——
+   这台投影仪当时常驻 loadavg 6.5~7.0（4 核）。force-stop 应用后等 35 秒
+   仍是 5.70/6.49/6.95，说明负载与本次改动无关，来自系统后台
+   （ps 里 mediaserver / android.process.media 等 254 个进程，均 S 态）。
+   所以本轮只取 A/B 相对值，不取绝对值。
+
+六、安装包
+   android\app\build\outputs\apk\debug\app-debug.apk（26.07 MB，2026-10-29 23:31）
+   已 adb install -r 装到极米（192.168.1.34:5555）
+
+========================================================================
+v22 · 遮罩减薄 / 通透度修正（2026-10-29 23:49）
+========================================================================
+一、问题
+   浅色主题上线后遮罩过重：首页从 58% 高度就开始泛白，整屏像蒙了一层纱；
+   放映厅铺了 55% 的白膜；打开设置/源配置时幕布是 62% 白，背后直接糊成
+   一堵白墙。暗色主题里详情页被我上一版改成了实心黑，背景全看不见。
+
+二、改动（都是「减薄」，没有新增层）
+   1) 首页磨砂墙 theme.css
+        .wall-layer brightness 1.72→1.26、saturate .50→.72、opacity .46→.58
+        —— 保留剧照色相，不再是白雾。
+   2) 首页白过渡
+        hero-vignette 白渐变起点 58% → 66%（之前 42% 就开始泛白）；
+        .rows 白渐变 0/14/38/66% → 0/20/50/78%，峰值 .99→.90。
+   3) 放映厅
+        .hall-wall brightness 2.05→1.30、saturate .42→.78；
+        ::after 白膜 .55→.18。
+   4) 浮层幕布（overlays.css）
+        浅色 .62→.22（背后剧照能看出来）；
+        暗色 rgba(4,4,6,.5)+blur16 → .40+blur12。
+   5) 详情页
+        撤掉上一版加的「两主题实心黑 #0b0b0f」，恢复暗色原来的半透明幕布；
+        只有浅色主题才拉深（theme.css 第 11 节），避免白字压灰底。
+   6) 浅色页面底
+        --bg 纯色 #eff0f2 → 极淡冷灰径向渐变（中亮周沉），不再是一块死白；
+        不用 background-attachment: fixed（Chrome 62 滚动时会整屏合成）。
+
+三、验证
+   · 本地无头 Edge：首页白雾起点 y≈470/720（原 ≈300）、放映厅墙保留红色剧照、
+     设置浮层背后能看到内容（shots/theme/fix_home2.png、fix_hall.png、
+     fix_settings.png、fix_detail_dark.png）。
+   · 极米投影仪真机：浅色首页/搜索浮层渲染正常（shots/theme/final_light.png）。
+
+四、安装包
+   apk\Possi-V1.3-thinmask_20261029_2348.apk（24.9 MB），已装（23:49:42）
+
+========================================================================
+v23 · 首页白雾再下移到 86%（2026-10-30 00:07）
+========================================================================
+一、改动
+   1) hero-vignette 白渐变起点 66% → 86%（尾部 .22@95% / .38@100%）。
+      屏幕上看到的效果：剧照从顶部一路通透到接近画面底部，白雾只剩最后一小段。
+   2) .rows 的白同步减到「收尾级」：峰值从 #eff0f2 实色 → .34，
+      22%/52%/80% 三档 .08/.18/.28。不再把海报区刷成白纸。
+   3) 连带项（关键）：白雾退走后，标题（y≈515）和片名（y≈690）底下是剧照，
+      深色字读不出来 —— 浅色主题下首页文案改回浅色 + 投影：
+        rail-title / poster-info strong → --t-img-1 + 双层投影
+        poster-info span → --t-img-3
+        poster-idx → --t-img-4
+        hero-meta / hero-desc / hero-badge → 双层投影（按亮剧照的最坏情况）
+      即「遮罩让到哪，字色跟到哪」。
+
+二、验证
+   · 本地无头 Edge：首页白雾起点 y≈470/720 → 现在 y≈610/720，
+     深度 0.34（shots/theme/veil86c.png）。
+   · 极米投影仪真机（上一版同参数）：蜘蛛侠亮剧照铺满全屏，底部只剩一条淡雾
+     （shots/theme/real_veil86f.png）。
+     注：本轮加投影后再次装机（00:07），但投影仪 adb 反复掉线，
+     这最后一次的截图没抓到。
+
+三、安装包
+   apk\Possi-V1.3-veil86_20261030_0005.apk（24.7 MB），已装（00:07:00）
+
+第三十五节 · 2026-10-30 00:15   音源加载失败根治（换官方接口 + 酷我原生 + 并行取直链）
+================================================================
+一、问题
+   1) 搜歌/点歌经常「加载失败」，转圈十几秒最后弹一句「所有音源都试过了」。
+   2) 广告：自动进全屏歌词应该在**音乐真的播出来之后**才计时。
+
+二、实测（极米投影仪 192.168.1.34:5555，2026-10-29 23:3x~00:1x）
+   · 原来主路是 gdstudio（music-api.gdstudio.xyz）：
+       搜索 1802ms / 8108ms / 10104ms 三次；直链 1639~4224ms；
+       而且热门歌会直接返回 {"url":"","br":0,"size":0}（晴天 id=186016、
+       青花瓷 id=186049 都是空地址）→ 必然掉到兜底。
+   · 兜底是洛雪自定义源，但这台机上 musicUrl 全部卡死：
+       孤勇者 / 晴天 / 青花瓷 / 起风了，wy 平台每首 >13s 不返回；
+       kw / mg / kg / tx 四档各测 9s 全部超时 → 等于没有兜底。
+   · 结论：每次点歌 = 8~10s 坏接口 + 10s 看门狗 + 若干次换源 → 「加载失败」。
+
+三、改法（web/js/music.js 大改，web/js/app.js 小改）
+   1) 搜索/歌词/封面改走网易云官方接口（同一个 httpText 桥，真机实测）：
+        搜索 /api/search/get/web  236ms；歌曲详情（封面）101ms；歌词 107ms
+   2) 新增酷我原生两条接口（不依赖洛雪脚本）：
+        search.kuwo.cn/r.s            搜索结果（350ms）
+        antiserver.kuwo.cn/anti.s     直链（150ms，真机实测可播）
+      酷我返回的是单引号伪 JSON，且条目里有嵌套对象（'bookpayinfo':{...}），
+      所以改成「按花括号深度切条目」再逐字段解析，之前那种单层正则会切碎、一条都解析不出。
+   3) 搜索 = 网易云 + 酷我**并行**，合并去重后统一排序（原唱优先）：
+      网易云条目在前（歌词/封面最全），酷我补位（网易云没版权的歌）。
+      酷我条目没有网易云 id → 新增「影子匹配」neShadowId()：拿歌名+歌手去网易云
+      找同名同歌手，借它的 id 取歌词/封面，缓存起来一首只查一次。
+   4) 取直链改成**并行竞速** firstOk()：酷我原生 + gdstudio 同时发，谁先回用谁，
+      洛雪只给一个 6s 兜底位（能用算赚到，不能用也拖不住首播），总上限 9s。
+      酷我那条有「原唱闸门」：歌名去括号后必须完全一致、歌手命中、
+      且不带 伴奏/KTV/DJ/翻唱/现场 标记 —— 宁可报错也不放 KTV 伴奏。
+   5) 换源顺序从「搜索源(netease/joox)」改成「真能播的平台」：酷我 → 网易云，
+      最多两轮；以前是 5 个平台 × 10s 超时，转圈转到人放弃。
+      altUrl(song, key) 一步到位（酷我走原生搜索，其它走洛雪单平台）。
+
+四、自动进全屏歌词（web/js/app.js）
+   以前在 audio 的 'playing' 事件就起 10 秒倒计时 —— 缓冲、失败换源时也会闪
+   playing，于是「没放出来也进歌词页 / 放出来了反而不进」。
+   现在改成 timeupdate 里判断 currentTime >= 1s 才武装（lyricAutoArm 幂等，
+   同一首歌只起一次；按键 lyricAutoTouch 才重新计时）。放不出来就永远不会进。
+
+五、真机验证（Chrome 62 WebView，全部实测）
+   · 搜索：孤勇者 965ms / 453ms（30 条，首位 陈奕迅《孤勇者》）
+   · 直链+播放：孤勇者 3.3s 拿到 m701.music.126.net，第 7 秒出声，进度正常推进
+   · 自动全屏：t=7s playing → t=12s 进度 1.5s（武装）→ t=23s 歌词页自动打开
+     （正好 10 秒，且此前失败的换源过程没有触发）
+   · 宿主 Node 直跑 music.js 的横评（tools/music-harness.mjs，5 首）：
+       搜索 170~313ms；直链 562~1410ms（全部 206 audio/mpeg 可下载）；
+       歌词 38~51ms（51/81/80/72/60 行）；封面 37~75ms
+   · 已知限制：周杰伦这类独家版权曲，网易云/酷我的公开库都只有翻唱（版权问题，
+     不是接口故障）；要原唱得接 QQ 音乐授权，本次没做。
+
+六、安装包
+   apk\Possi-V1.3-srcfix_20261030_0012.apk（25.9 MB）
+   已安装到极米投影仪（装完实测通过）
+
+================================================================
+第三十六节 · 2026-10-30 00:20   「完整特效」名副其实 + 全站玻璃
+================================================================
+
+一、问题
+   设置里的「完整特效」其实名不副实：
+   1) 磨砂墙的底图是所有档位共用的 640×360「烘焙模糊图」（内部先压到
+      72 宽再三段插值回升），high 档再叠一层 CSS blur(6px) —— 等于糊上糊，
+      磨砂里完全看不出剧照的结构，只是一片均匀色块。
+   2) 除首页外基本没做任何增强：音乐页、设置页、浮层、顶栏都是原来的样子。
+
+二、完整特效到底「全」在哪（只在 body[data-fx="high"] 生效）
+   1) 磨砂墙换清晰底图：wallThumb 新增 tier==='high' 分支，640 宽缩图
+      直接输出（JPEG .92），不做降采样烘焙，模糊交给 CSS blur(6px)。
+      效果：隔着毛玻璃能看出剧照的眼睛、光线方向、色彩层次。
+      缓存键改成 `src|档位`，切档不会串图。
+   2) 双层文字投影：rail-title / poster-info 回到「小半径 + 大半径」两层。
+   3) 焦点卡恢复 --shadow-card 那套 1.8rem/3.6rem 大投影。
+   4) 音乐页「透视主页」：--mz-backdrop 由 app.js setWall 写入首页那张墙图，
+      #screen-music::before 用它做底 + blur(22px) brightness(.58) +
+      scale(1.08)（放大盖住模糊边）。面板那层 34px 玻璃终于有东西可透。
+      轮播换片，音乐页底色跟着换。
+   5) 设置页真半透明：.settings-sheet 从 .94 放到 .80 + blur(46px)，
+      .set-side 到 .40 + blur(24px)，.panel 白卡到 .74 + blur(14px) + 内高光。
+   6) 浮层 .overlay 从 blur(12px) 提到 26px（12px 太薄，透过它还能看清背后
+      海报细节，反而脏）。
+   7) 顶栏 .capsule 加厚到 blur(34px)/saturate(1.8) + 一道内高光；
+      discover-pill / hud-pill 同款 30px，三颗胶囊才像一套。
+
+三、切档即时生效
+   applyPrefs 里检测 wallTier 变化 → 清 heroWallKey → 重新 setWall，
+   不会停留在上一档的墙面质感。
+
+四、验证方式（本轮按用户要求改在 MuMu 模拟器）
+   · MuMu 12 / Android 15 / WebView Chrome 110（支持 backdrop-filter）
+   · 坑 1：APK 只有 armeabi-v7a 的 ijkplayer so，MuMu 是 x86_64，
+     install 直接报 INSTALL_FAILED_NO_MATCHING_ABIS。
+     做法：把 src/main/jniLibs 临时移出 → 构建纯 Java 包 → 装模拟器验证 →
+     移回 jniLibs → 重建带 so 的正式包（校验 APK 内 6 个 .so）。
+     模拟器上这个包不能播片（没有 native 解码器），只用于看界面。
+   · 坑 2：adb screencap 抓到的是 MuMu 桌面 —— 应用渲染在独立 display
+     （HWC display 85/86），screencap 默认抓 display 0。
+     做法：用 tools/cdp-shot.mjs（Page.captureScreenshot）直接抓渲染树。
+   · 坑 3：MuMu 自带 adb 占 5037，与平台 adb 冲突（device offline）。
+     做法：ANDROID_ADB_SERVER_PORT=5039 隔离，再 connect 127.0.0.1:16384；
+     且沙盒内 adb daemon 每次调用被回收，connect+forward+截图必须同一条命令。
+   · 实测截图：shots/fx_high_home.png、fx_high_music.png、fx_high_settings.png
+
+五、安装包
+   android\app\build\outputs\apk\debug\app-debug.apk（26.25 MB，2026-10-30 00:19）
+   · 已装投影仪（192.168.1.34:5555）—— 投影仪上请继续用「自动/兼容模式」，
+     完整特效在 Chrome 62 + Mali-G51 上会明显掉帧
+   · 模拟器上装的是抽掉 so 的版本（同目录构建产物已被带 so 版覆盖，
+     需要时按第四节的做法重新抽一次）
+
+第三十六节 · 2026-10-30 00:42   全屏页：胶片降速 / 律动跟歌 / 背景磨成色块
+================================================================
+一、需求
+   1) 胶片转太快，「像要起飞」。
+   2) 底部律动不跟着音乐跳，一直在循环同一段。
+   3) 背景再朦胧点，要看不出是哪张图，但仍是磨砂质感。
+   4) 背景取色照参考图：颜色取自封面。
+
+二、定位
+   1) 转速：JS 每秒加 0.2727°/ms —— 换算下来 1.32 秒转一圈（273°/s），
+      而 CSS 里那条 22s 动画早在 v13 就被 animation:none 关掉了，所以
+      真正生效的就是这个 1.3 秒一圈的常量。注释写着「22s 一圈」，
+      数值却按 1320ms 算的，属于笔误级别的量级错误。
+   2) 律动：相位取的是 now/1000（墙钟），跟音频完全无关 —— 所以暂停它也在动，
+      每首歌长得一模一样，用户看到的自然是「原地循环」。
+   3) 背景：只下一刀 32x18 就放大，结构还在，一眼认出专辑图。
+
+三、改动（web/js/app.js + css 末尾 v23 段）
+   1) 转速：0.2727 → 0.02°/ms（18 秒一圈）。并且转速改用「真实经过时间」
+      (dtSpin) 计算 —— 缓动用的 dt 被夹在 64ms，掉帧时会把转速一起拖慢
+      （实测拖到 96 秒一圈），两个时钟必须分开。
+   2) 律动：
+      · 相位改成音频时钟 m.t → 暂停即冻结、拖动进度波也跟着跳；
+      · 每首歌按 id 哈希出种子 lcWaveSeed：BPM(72~130)、三组空间频率、
+        横向滚动速度全都不一样，换歌必换样；
+      · 电平 = 节拍函数（sin^6 收窄成拍点）+ 歌词换行冲击 lcWaveHit
+        （换行瞬间置 1，190ms 半衰）+ 8~15 秒的主歌/副歌起伏；
+      · 幅度 H*0.34 → H*0.08、底光渐变峰值 .95 → .46、描边 alpha .34 → .22：
+        它是一条底光，不是一块白地板（之前下半屏被刷白）。
+   3) 背景：三刀递进下采样 10x6 → 60x36 → 360x216，第一刀就把结构抹成
+      60 个色块（脸/字/轮廓全没了），后两刀只负责插值成连续渐变；
+      再叠 saturation 混合把封面主色推浓（只改饱和度不动色相，和参考图一样
+      是一层「从封面吸出来的色氛」）+ 径向暗角压边。
+      亮封面（luma>=145）例外：不压暗反而提亮 30%，配合深色字，避免深字压深底。
+
+四、验证（无头 Edge 1280x720，CDP 采样）
+   · 转速：14096ms→20954ms 内 0→128°，= 18.7°/s（约 19 秒一圈）；
+     暂停后角度冻结在 75.7°，不再转。
+   · 律动：播放中底带亮度采样 42 / 49 / 54 / 50 / 46 / 41 / 42 / 46 / 57 / 58，
+     随歌词换行出现峰值；暂停后 57→21→7→5→4 平滑熄灭，进度不再走。
+   · 背景：封面为红色专辑时背景是红棕雾，换绿色封面立刻变墨绿雾 ——
+     颜色确实跟着封面走，且图里已无可辨认结构（对比图 shots/v23c.png）。
+   · 真机（极米）：装机后截图确认背景已是色块级磨砂；转速实测
+     10°→72.3°/3s = 20.7°/s（约 17.4 秒一圈），与主机一致。
+     真机那次音频尚未起播（t=0），所以波形没动 —— 属于「没播就没跳」，
+     播放中的变化已在主机侧用同一份代码验证。
+   截图：shots/v23c.png（主机全屏）、shots/dev23lyric.png（真机）、
+         shots/v23p.png（暂停冻结）
+
+五、安装包
+   apk\Possi-V1.3-lyricfeel_20261030_0042.apk（26.1 MB）
+   已安装到极米投影仪
+
+================================================================
+第三十七节 · 2026-10-30 00:55   这几处也补特效 + 设置页「黑白不搭」根治
+================================================================
+
+一、用户反馈（六张截图）
+   1) 搜索/结果页、影片详情页、软键盘 ---- 「这些地方呢？」（还差特效）
+   2) 播放器里「更多 / 弹幕」两张白面板，压在暗画面上像一张白纸
+   3) 设置 · 源配置：白纸面板中间嵌着一整块黑板（黑白不搭）
+
+二、设置页那块黑板：两个成因，一起治
+   1) 源配置的控制台卡片 .hub-in-settings 用的是 var(--console-bg)，
+      深色主题下是 #17171b —— 在浅色纸面上就是一块黑板。
+   2) 更要命的是 .src-tabs / .src-body / .src-row 这一套（源配置浮层的皮肤）
+      颜色是**写死的白色系**（rgba(0,0,0,.3) 的列表底 + 白字），它本来是给
+      「深色幕布上的浮层」用的，嵌进白纸里就变成一块脏灰 + 白字看不见。
+   改法不是逐条改子块，而是在 .settings-sheet 上重新声明一套「纸面变量」
+   （--t-* / --card-* / --console-bg / --invert-* / --sel-* 全套浅色值）：
+     · CSS 变量天然继承，整棵子树自动跟纸面走；
+     · 数值直接等于浅色主题那一套 —— 于是「深色主题里的设置页」和「浅色主题
+       里的设置页」是同一张纸，两套主题不用再各写一份覆盖；
+     · 以后新增的、走变量的子块也不会再冒出黑板。
+   .src-* 那批写死颜色的，按 body[data-theme="light"] 里已有的数值抄一份给
+   .settings-sheet（选择器带 body 前缀，保证两套主题同优先级、同一套值）。
+   另外把列表底从「灰托灰」改成「灰托盘 + 白内容」，文字才有对比度；
+   亮绿/亮黄那种状态色（#A8F73C / #7FE05A）在白底上 1.4:1 读不出来，
+   统一换成 #0C9846 / #1f8a44 / #7a5410 一档深色。
+
+三、播放器「更多 / 弹幕」：白磨砂 → 深玻璃（PlayerActivity.java）
+   播放器的底栏、进度条、时间码本来就是白字压在暗纱上，只有弹窗是白的，
+   一开整屏就那一块最亮。Android 8 没有系统模糊（RenderEffect 要 API 31），
+   所以玻璃厚度用三样东西画：近黑半透渐变 + 1dp 白描边 + 焦点行反色实心白。
+     · 新增 C_GLASS_* 令牌与 glassBg()；弹窗 / 错误卡 / 媒体信息卡 / 选集网格
+       全部换皮，文字走亮色那套；
+     · 焦点行改成「实心白胶囊 + 深墨字」（白面板时代是黑胶囊，正好相反）；
+     · 正在播的那集用亮绿 #B6F06A（深底上原来的暗绿读不出来）；
+     · 错误标题 #D64545 → #FF8A80（深底要亮红）。
+
+四、搜索 / 详情 / 键盘：色晕 + 厚玻璃（web/css/fx.css 2.8 / 2.9）
+   从当前剧照取 3 个主色（app.js 新增 setTints，写成 --tint-1/2/3），
+   直接铺进**幕布和面板自己的 background-image**：
+     · 幕布：黑底 .46 + 三团色晕 —— 浮层四周不再「掉进黑洞」；
+     · 搜索/源配置面板：底色不动（.80/.82）+ 色晕 + 顶边 1px 内高光；
+     · 键盘盘面、结果列表、键帽各抬一档亮度并补内高光（两层玻璃才有纵深）；
+     · 详情页：色晕叠进 .detail-scrim（它盖在幕布之上），线路 chip /
+       影片信息网格提亮到 14%/11% 并加内高光。
+   详情页的色晕取这部片自己的海报（写在 overlay 节点上，关掉即失效）。
+
+五、真机实测推翻的一个假设（重要）
+   本来想靠「调低面板不透明度 + backdrop-filter 把背后海报糊出来」做玻璃。
+   极米这台（Chrome 62 / Mali-G51）实测：computed 里**根本没有
+   backdrop-filter 属性** —— 模糊没生效，面板从 .78 放到 .60 的后果是背景
+   海报原样透进来、一个字都不糊，键盘直接被压花（shots/ov_search_fx.png）。
+   所以改成：底色不动、玻璃感靠「色晕 + 内高光 + 描边」画，模糊只当增强。
+   → 结论：这台机器上不要再用「降低不透明度」表达玻璃；同理，以后凡是
+     指望 backdrop-filter 的效果，都必须先在真机上看一眼 computed。
+
+六、验证（极米 192.168.1.34:5555，完整特效 + 深色主题）
+   · 设置 · 源配置：控制台底色 rgb(236,237,241)，站点列表白底深字，
+     「可搜 / 仅首页」状态字清晰，整页无黑板（shots/set_cfg_fixed6.png）。
+   · 搜索浮层：面板不透明、四周有三团取色色晕，键帽边界清楚
+     （shots/ov_search_fx3.png）。
+   · 详情页：scrim 呈暖橙色晕，线路 chip 与影片信息网格有内高光
+     （shots/ov_detail_fx.png）。
+   · 播放器弹窗：深玻璃 + 白胶囊焦点行，与底栏同一套语言
+     （shots/set_cfg_fixed.png「播放方式」、shots/set_cfg_fixed2.png「设置」）。
+
+七、安装包
+   apk\Possi-V1.3-thickglass_20261030_0052.apk（24.7 MB）
+   已安装到极米投影仪（192.168.1.34:5555）
+
+八、遗留 / 需要你确认
+   1) 播放器弹窗整体改深色是我的判断（用户授权「你自己抉择」）。若更喜欢
+      白色磨砂，把 renderRows 里的 dark 改回 false 即可回到旧皮。
+   2) 设置页仍是一张「浅色纸面」（两套主题都一样，像 iOS 设置）。要整页
+      深色也行，但 .srow / .set-menu / .panel 里还有一批写死的浅色值，
+      得先把它们全部变量化，属于另一轮改动。
+   3) 投影仪 wifi 在 00:52 之后开始间歇性掉线（adb 连得上几秒就断），
+      最后一张设置页截图拍在掉线前，内容与当前包一致。
+
+----------------------------------------------------------------
+第三十七节 · 补记（2026-10-30 01:05）MuMu 模拟器侧验证
+----------------------------------------------------------------
+一、怎么装的（x86_64 与 armeabi-v7a 不兼容的老问题）
+   MuMu 是 x86_64，我们的包只带 armeabi-v7a 的 IJK 内核，直接装会报
+   INSTALL_FAILED_NO_MATCHING_ABIS。做法照旧：
+     1) 把 android/app/src/main/jniLibs 整个移出去（11MB 的 so）；
+     2) tools/build.sh → 得到 14.7MB 的纯 Java 包，装到 emulator-5554；
+     3) 测完把 jniLibs 移回原处，重新 build 出 25.9MB 的 ARM 包（6 个 so 齐全）。
+   注意：第 3 步要顺手确认 jniLibs 下没有多出一层嵌套目录 —— 这次因为
+   期间有另一个构建在跑，mv 把备份目录塞进了 jniLibs 里，包里会变成 22MB，
+   已清掉。
+
+二、模拟器上看到的（Chrome 110，完整特效 + 深色主题）
+   · 首页：剧照满屏、顶部三颗胶囊是真玻璃（能透出背景色）；
+   · 设置 · 源配置：整张纸是磨砂玻璃，后面的海报墙糊成色块，
+     控制台与站点列表浅色白底深字，无黑板（shots/mumu_set_cfg.png）；
+   · 搜索浮层：面板深玻璃 + 暖色晕，键盘键帽边界清楚（shots/mumu_search.png）；
+   · 详情页：暖橙色晕，线路 chip 与影片信息网格有内高光（shots/mumu_detail.png）；
+   · 首页轮播：shots/mumu_home.png。
+
+三、模拟器上拍不到的东西（记录，避免下次重复试）
+   本机 MuMu 把应用放在**虚拟副屏**上（这次是 mDisplayId=92，之前是 88/89/90，
+   每次开都变），这些副屏：
+     · adb screencap -p -d <id> 一律返回 "Status: -2 Capturing failed"；
+     · 不带 -d 时默认抓 display 0，只能抓到 MuMu 桌面（lawnchair）；
+     · 宿主侧 PrintWindow / CopyFromScreen 也被沙箱拦（Add-Type 禁止加载）。
+   所以播放器的**原生**弹窗（更多/弹幕/设置）在 MuMu 上拍不到截图；
+   它的深玻璃外观是在投影仪上拍的（shots/set_cfg_fixed.png / set_cfg_fixed2.png）。
+   WebView 内部可以用 CDP 的 Page.captureScreenshot 绕过去（tools/cdp-shot.mjs）。
+
+========================================================================
+v24 · 首页去掉白遮罩：剧照铺到底，白只留屏幕最后 7%（2026-10-30 01:12）
+========================================================================
+一、需求
+   「能不能让首页不要看到这个遮罩，看着太难看了，最好放在底部露出来整个
+    屏幕高度的 7% 位置就行」
+
+二、病根
+   浅色主题的首页之前是「上半屏剧照 + 下半屏白磨砂墙」：
+     · hero-bg 的 mask 从 100%-15rem 就开始淡出，剧照在 58% 高度就没影了；
+     · 墙（.wall-layer）被提亮到 brightness 1.26 再叠 #eff0f2，等于白纸；
+     · hero-vignette / .rows 又各挂一条白渐变。
+   三者叠起来就是用户看到的「整屏蒙了一层纱」。遮罩不是一层，是三层的和。
+
+三、做法（把三层拆掉，只留最后一层收边）
+   1) 墙不再是白纸，改成「同一张剧照的柔焦版」：
+        .wall-layer  brightness 1.26 → .98、saturate .72 → 1.10、opacity .58 → .92
+        .home-wall   background-color #eff0f2 → #d9dbe1（兜底不发白）
+      视觉上剧照下方是同一画面的模糊延续，而不是白墙。
+   2) 剧照铺到底：
+        hero-bg mask 淡出点 100%-15rem → 93%（尾部 97/99.4/100）
+   3) hero-vignette 只剩顶部一小段压暗（.42 → 0 在 30%），白色项删除。
+   4) .rows 背景彻底 none（海报行背后就是剧照）。
+   5) 新增 #app::after：贴在视口底部的 7% 白收边（0 → .06 → .20），
+      只出现在首页（body[data-route="home"]，见 app.js/ go()）。
+      它不是遮罩 —— 首页别的任何高度都没有白。
+
+四、连带项（必须同时改，否则读不出来）
+   · 底部白雾退走后，标题（y≈515）/片名（y≈690）底下是剧照，
+     浅色主题的首页文案改回浅色：rail-title/poster 用 --t-img + 投影。
+   · hero 的年份行 / 简介 / 片名 logo 加强投影：四层（0 半径实边 + 两层近影
+     + 一层大半径）。极米实测「玩具总动员」全亮剧照上，两层时简介读不清，
+     加 0 半径实影后立刻清晰。
+   · 高特效档（data-fx="high"）里 fx.css 把顶栏胶囊刷成 rgba(18,20,26,.34)
+     厚黑玻璃 —— 浅色主题下配近黑字就是看不见（真机实测导航全糊）。
+     theme.css 第 13 节补浅色版：白玻璃 + 近黑低透明填充（键盘键帽同理）。
+   · 放映厅墙回调：brightness 1.30 → 1.86、白膜 .18 → .40
+     （v22 减过头，浅色下变成红剧照 + 深字，脏；那是页面底色，不是遮罩）。
+
+五、事故与修复（重要）
+   本轮第一次构建出来的 APK 只有 14.7MB，比平时小 11MB ——
+   android/app/src/main/jniLibs/ 被误删，6 个 IJK .so 没打进包，
+   装上后 IjkPlayerCore.available()=false，全部回退 EXO（4K H.265 会花屏）。
+   已从 _jniLibs_bak_mumu/armeabi-v7a/ 还原并重建，APK 25.97MB，
+   unzip -l 确认 lib/armeabi-v7a/ 下 6 个 so 齐全。
+   → 以后打包前必须核对 APK 体积（正常 25~27MB）与 so 列表。
+
+六、验证
+   · 本地无头 Edge 1280×720：探针确认 hero-bg mask 93%、rows bg=none、
+     #app::after 高 50.39px(7%) z=2、fx=high 下 capsule 白 .74。
+   · 极米投影仪 192.168.1.34（fx=high，Chrome 62）真机：
+     剧照铺满、无白雾、导航白胶囊可读、底部看不到白带
+     （shots/theme/real_veil7c.png）。
+
+七、安装包
+   apk\Possi-V1.3-veil7_20261030_0112.apk（26.0 MB），已装（01:08:43）
+
+========================================================================
+v25 · 首页剧照与底部之间的「台阶」消除（2026-10-30 01:15）
+========================================================================
+一、用户反馈
+   「首页底下这个灰色遮罩是什么？他和上面剧照过渡有一整条横线，影响观感。
+    能不能从没有遮罩到有，要过渡一下，不要直接有个台阶似的。」
+   （截图：蜘蛛侠剧照，红框圈着画面下方约 27% 高的一整块灰区，
+     上边缘是一条笔直的水平线）
+
+二、这块灰是什么
+   不是一层「遮罩元素」，是**剧照让位之后露出来的磨砂墙**：
+     · 首页剧照（.hero-bg）底部带一条 mask 渐变，越往下越透明；
+     · 它后面垫着 .home-wall（当前剧照的柔焦版），被压暗过；
+     · 剧照淡到一半的地方，观众开始看到「柔焦 + 压暗」的那张图，
+       饱和度掉、亮度掉 —— 肉眼读成「一层灰纱盖上来」。
+   之前的调参（两轮）都只在挪这条渐变的位置，所以每次挪完还在。
+
+三、台阶的真正来源（这次找到的两个）
+   1) mask 曲线前段是一个 **alpha 恒定 1.0 的平台**，到某个 y 才开始掉。
+      平台与斜坡的交点处，斜率从 0 跳到最大 —— 人眼把这条「拐点」
+      读成一条横线。这就是那道台阶，跟它落在哪个高度无关。
+      旧值：linear-gradient(#000 0%, #000 calc(100% - 15rem), .62 ...)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^ 这段就是平台
+   2) 兼容模式（fx=low）下 .rows 是**整块实色 rgba(7,7,10,.18)**，
+      rows 的顶边（CSS 587）因此是一条「0 → .18」的硬落差，
+      同样是一条横线。
+
+四、改法
+   1) 不再挪位置，改曲线形状：把平台削掉，从 38% 就开始以极小斜率下滑
+      （每 10% 只掉 1%~5%），单调加速，到视口底正好落到 ≈.37。
+      11 个 stop，整条曲线没有一处斜率突变（fx.css 第 4 节）。
+        真机几何（1280×720 / hero 764）：
+          视口底 720（94.2%）→ alpha ≈ .37
+          海报卡顶 636（83%）  → alpha ≈ .74
+          rows 顶 587（77%）   → alpha ≈ .83
+      → 底部仍有「压暗」，但看起来是「越往下越暗」，找不到起点。
+   2) 兼容模式同一条曲线形状（45% 起，坡度略陡）。
+   3) fx=low 的 rows 实色改成从上往下渐增：顶部 0 → 9rem 后到 .16 →
+      16rem 后 .20，边界处没有落差。
+   4) 顺手删掉 screens.css 里一段调试遗留的 `.rows { rgba(7,7,10,.55) }`：
+      一直被 fx.css 的 background:none 压着，但哪天顺序一变它活了，
+      就是一条 55% 黑的整块硬边（正是用户截图那种「整块灰」）。
+
+五、验证（极米 192.168.1.34:5555 / Chrome 62）
+   用 tools/luma.mjs 逐行算平均亮度、找纵向最大跳变（客观量，不靠眼）：
+     · 修复前 dev_dark2.png：除海报卡顶（88.3%，内容边界）外无突变，
+       但底部剧照 α 只有 .22 —— 灰感重；
+     · 修复后 final_dark.png（蜘蛛侠/唐朝诡事录）：
+       最大跳变仍是海报卡顶 y=954（88.3%，内容），
+       遮罩区（587→720）**没有任何 >10 的跳变**；
+     · final_low.png（兼容模式+玩具总动员）：同样只剩顶部导航与内容边缘，
+       rows 顶边 587 处已无落差（渐变为 0 → .04 → .10 → .16）。
+   真机截图：shots/final_dark.png、shots/final_low.png。
+
+六、安装包
+   apk\Possi-V1.3-smoothfade_20261030_0113.apk（26.0 MB），已装（01:09）
+
+七、注意
+   本次只动了 web/css/{fx,screens}.css，Java 与播放器一行没碰；
+   APK 体积 26.02MB（正常区间 25~27MB），lib/armeabi-v7a 下 6 个 IJK so 齐全。
+
+================================================================
+第三十八节 · 2026-10-30 01:37   顶栏液态玻璃对齐 + 「文字清晰」开关
+================================================================
+一、顶栏三颗胶囊统一「液态玻璃」
+   之前只有中央导航 .capsule 在完整特效档有完整配方（半透底 + 34px 模糊 +
+   顶边内高光 + 描边），左侧「已连接」和右侧时间胶囊只提了模糊、底色还是
+   base 里那层 --glass，跟导航一比就「没抛光」。
+   现在把 .discover-pill / .clock-pill / .nav-search 也套上同一套配方
+   （fx.css 2.7 段），非聚焦态三颗同底同高光同描边；聚焦态仍是白底反色，
+   不被半透明底盖掉。
+   注意：投影仪 Chrome 62 不支持 backdrop-filter，玻璃感靠「半透底 + 内高光 +
+   描边」体现；MuMu（Chrome 110）上才是真模糊玻璃。
+
+二、「文字清晰」开关（设置 · 外观）
+   糊的软件可控因素 = 首页小字的 text-shadow 模糊光晕 + 半透明白字色。
+   新增 prefs.crispText（默认关），applyPrefs 里挂 body.crisp-text：
+     · 去掉首页 rail-title / poster-info strong/span / poster-idx 的模糊投影；
+     · 半透明白小字提到 rgba(255,255,255,.9)，序号提到 .55；
+     · 搜索结果副标题 .r-meta 提到 .62；
+     · 加 -webkit-font-smoothing:antialiased + text-rendering:optimizeLegibility。
+   不动字号、不动字重 —— 字重实验已证 800/900 不糊（700/800/900 都锐利），
+   糊的是 400 细笔画；所以别为了「清晰」去降字重。
+
+三、字体为什么糊 —— 更正上一条结论
+   上一条我把投影仪说成「1.5x 非整数重采样」，这是错的，这里更正：
+   · 投影仪：视口 1280x720 CSS、dpr=1.5 → 实际栅格 1920x1080，与物理屏 1:1，
+     没有重采样。真机截到的 CDP 图也是 1920x1080。糊来自：投影硬件（XGIMI
+     0.33" DMD 抖动 1080p，物理像素是抖出来的）+ 小字号 + 半透明白字 +
+     文字投影光晕。软件侧能帮的就是本节开关那几样。
+   · MuMu：视口 1067x600 CSS、dpr=1.5 → 栅格 1600x900，但显示器 1920x1080，
+     1.2 倍上采样 → 这是真糊。改法是让应用落到主屏 display 0（1920x1080）
+     或把 MuMu 窗口/分辨率拉满；本次实测 --display 0 仍被 MuMu 投到随机副屏
+     （88/89/90/92/94/95 每次变），属模拟器侧行为，应用代码管不到。

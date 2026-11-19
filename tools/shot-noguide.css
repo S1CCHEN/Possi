@@ -1,0 +1,2 @@
+/* 本地渲染专用：隐藏新手引导蒙层（不要放进 web/，避免打包进 APK） */
+#overlay-guide { display: none !important; }

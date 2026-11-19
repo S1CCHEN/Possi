@@ -1,0 +1,919 @@
+/* ==========================================================================
+   Polaris Player · base.css
+   设计基准：1920×1080（1rem = 16px），全部尺寸按视口等比缩放，适配电视安全区
+   ========================================================================== */
+
+:root {
+  --bg: #07070a;
+  --bg-soft: #0d0d11;
+
+  --ink: #ffffff;
+  --ink-2: rgba(255, 255, 255, .76);
+  --ink-3: rgba(255, 255, 255, .52);
+  --ink-4: rgba(255, 255, 255, .32);
+
+  --line: rgba(255, 255, 255, .10);
+  --line-strong: rgba(255, 255, 255, .18);
+
+  --glass: rgba(26, 26, 24, .62);
+  --glass-deep: rgba(18, 18, 20, .78);
+
+  /* ----------------------------------------------------------------------
+     顶栏「透明玻璃」（2026-10-30 八调，最终版）
+     ----------------------------------------------------------------------
+     只留三样东西：一层很淡的深色、一层真模糊、一条 1px 发丝边。
+     没有左上高光 / 竖向光泽带 / 顶端亮线 / 底端暗线 —— 没有高光就没有
+     凸起来的弧面，看着就是一块平贴的透明玻璃，背景的明暗和走向直接透过来。
+     以前那套「压到 42% + 白色高光 + 内亮边」的水滴实现已全部删除。
+     浅色主题不另换一套：顶栏两套主题共用这块深色玻璃。
+     ---------------------------------------------------------------------- */
+  --hud-glass: rgba(18, 19, 22, .22);
+  --hud-line: rgba(255, 255, 255, .12);
+  --hud-frost: blur(18px) saturate(1.45);
+  --hud-frost-strong: blur(20px) saturate(1.5);
+
+  /* 剧照上方那排「浅白玻璃」（播放 + 两颗圆钮）。
+     三件东西必须同一套材质：底色、描边、去饱和的模糊、内高光全走变量，
+     否则未聚焦时播放是深色、圆钮是浅色，一眼就看出是两块不同的牌子。 */
+  --lite-glass: rgba(255, 255, 255, .26);
+  --lite-line: rgba(255, 255, 255, .48);
+  --lite-frost: blur(20px) grayscale(.45) saturate(.6);
+  --lite-inner: inset 0 .1rem 0 rgba(255, 255, 255, .18);
+
+  /* ----------------------------------------------------------------------
+     明暗双套配色（2026-10-29）
+     ----------------------------------------------------------------------
+     A 套（深色画布）= 现状，所有数值与本次改动之前逐像素一致；
+     B 套（浅色主题）= 只剩「浮窗」还在分主题：画布、磨砂墙、遮罩、导航栏
+     都跟 A 套共用这套深色 token，浅色主题下只有浮窗换成白透玻璃
+     （theme.css §20 的白玻璃 + token 不反转，浮窗内部仍是深字）。
+
+     分层规则：
+       --t-1..4        「底是界面色」的正文：跟主题反转
+                       深色 = 白字，浅色 = 近黑字
+       --t-img-1..4    「底是剧照/封面图」的正文：恒浅色（图片永远是彩色
+                       或深色，字一旦跟着主题变黑就压在画面上看不见）
+                       两套主题里数值相同，浅色主题只是不再加投影
+       --t-shadow*     上面两组各自的文字投影
+     颜色本身只在这两个地方定义，业务样式一律写 var(...)，不再散落 rgba()。
+     ---------------------------------------------------------------------- */
+  --t-1: rgba(255, 255, 255, .92);
+  --t-2: rgba(255, 255, 255, .62);   /* 首页定稿「浅灰」：不是纯白 */
+  --t-3: rgba(255, 255, 255, .50);
+  --t-4: rgba(255, 255, 255, .34);
+
+  --t-img-1: rgba(255, 255, 255, .92);
+  --t-img-2: rgba(255, 255, 255, .62);
+  --t-img-3: rgba(255, 255, 255, .50);
+  --t-img-4: rgba(255, 255, 255, .34);
+
+  --t-shadow: 0 .1rem .7rem rgba(0, 0, 0, .72);
+  --t-shadow-soft: 0 .08rem .4rem rgba(0, 0, 0, .55);
+  --t-img-shadow: 0 .1rem .7rem rgba(0, 0, 0, .72);
+  --t-img-shadow-soft: 0 .08rem .4rem rgba(0, 0, 0, .55);
+
+  /* 卡片/磨砂层：深色主题是「黑玻璃」，浅色主题是「白玻璃」 */
+  --card-bg: rgba(255, 255, 255, .05);
+  --card-bg-strong: rgba(255, 255, 255, .08);
+  --card-line: rgba(255, 255, 255, .08);
+  --card-line-strong: rgba(255, 255, 255, .16);
+  /* 聚焦高亮：深色主题加白描边，浅色主题加黑描边 */
+  --focus-ring: rgba(255, 255, 255, .45);
+  --focus-glow: 0 .5rem 1.6rem rgba(0, 0, 0, .38);
+  /* 「选中」块的底色/描边：比普通卡片重一档（页签、筛选项） */
+  --sel-bg: rgba(255, 255, 255, .14);
+  --sel-line: rgba(255, 255, 255, .24);
+  /* 「控制台卡片」的底：源配置嵌进设置页时用的那块深色面板 */
+  --console-bg: #17171b;
+  /* 强反色块（聚焦胶囊 / 主按钮）：深色主题「白底黑字」，浅色主题反过来「黑底白字」 */
+  --invert-bg: #ffffff;
+  --invert-ink: #0d0d0f;
+
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --ease-soft: cubic-bezier(.4, 0, .2, 1);
+
+  --r-pill: 999px;
+  --r-card: .78rem;
+  --r-sheet: 1.8rem;
+
+  --safe-x: 3rem;
+  --safe-top: 2.2rem;
+  --cap-h: 3.25rem;
+
+  --shadow-card: 0 1.8rem 3.6rem rgba(0, 0, 0, .58), 0 0 0 .12rem rgba(255, 255, 255, .24);
+  --font-cn: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Source Han Sans SC",
+             "Noto Sans CJK SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  /* 1920 宽 -> 16px；1024 宽 -> 8.5px，所有 rem 等比跟随视口 */
+  font-size: .8333vw;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-cn);
+  line-height: 1.4;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body.is-locked { overflow: hidden; }
+
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+svg { display: block; width: 1.15rem; height: 1.15rem; flex: none; }
+::selection { background: rgba(255, 255, 255, .22); }
+
+/* 隐藏滚动条（电视端不需要） */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; }
+
+/* 遥控焦点：所有可聚焦元素统一过渡 */
+[data-focusable] {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform .3s var(--ease),
+    background-color .2s var(--ease-soft),
+    color .2s var(--ease-soft),
+    box-shadow .3s var(--ease),
+    opacity .2s var(--ease-soft),
+    filter .3s var(--ease);
+}
+[data-focusable]:focus { outline: none; }
+
+.is-hidden { display: none !important; }
+
+/* ============================ 顶部栏 ============================ */
+
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: var(--safe-top) var(--safe-x);
+  pointer-events: none;
+}
+.topbar > * { pointer-events: auto; }
+
+/* 左侧“发现” */
+.discover-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .62rem;
+  height: 3.4rem;
+  padding: 0 1.55rem;
+  border-radius: var(--r-pill);
+  background: var(--hud-glass);
+  border: 1px solid var(--hud-line);
+  -webkit-backdrop-filter: var(--hud-frost);
+  backdrop-filter: var(--hud-frost);
+  font-size: calc(1.2rem * var(--tsp));
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--ink);
+  box-shadow: 0 .6rem 2rem rgba(0, 0, 0, .28);
+}
+.discover-pill .discover-dot svg { width: .95rem; height: .95rem; }
+.discover-pill .discover-dot {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, .85);
+  background: radial-gradient(circle at 32% 28%, #fff 0%, #b9c2cc 32%, #57616c 68%, #232930 100%);
+  box-shadow: inset 0 -.1rem .2rem rgba(0, 0, 0, .45), 0 0 .5rem rgba(255, 255, 255, .22);
+}
+.discover-pill.is-focused {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+  /* 聚焦不缩放：与 .nav-item.is-focused 统一（白底 + 投影，无 transform）。
+     边框转透明，避免白底上再露一圈描边（视觉上像胶囊变大）。
+     2026-10-30：白环（0 0 0 1px var(--focus-ring)）也一并去掉 ——
+     胶囊自身已是纯白，这圈 45% 白的 1px 环落在深色底上等于把白边
+     向外扩 1px（1.5 DPR 下约 1.5 设备像素），聚焦时看着就是多了一圈白边。 */
+  border-color: transparent;
+  box-shadow: var(--focus-glow);
+}
+
+/* 中央胶囊导航 */
+.capsule-wrap {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  position: absolute;
+  left: 50%;
+  top: var(--safe-top);
+  transform: translateX(-50%);
+}
+
+.capsule {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .36rem;
+  border-radius: var(--r-pill);
+  background: var(--hud-glass);
+  border: 1px solid var(--hud-line);
+  -webkit-backdrop-filter: var(--hud-frost);
+  backdrop-filter: var(--hud-frost);
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, .34);
+}
+
+.nav-item {
+  height: var(--cap-h);
+  padding: 0 2.05rem;
+  border-radius: var(--r-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(1.35rem * var(--tsp));
+  font-weight: 800;
+  letter-spacing: .02em;
+  color: #fff;
+  white-space: nowrap;
+}
+/* 当前所在页面：灰色选框（描边） */
+.nav-item.is-current {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .42);
+  background: rgba(255, 255, 255, .04);
+}
+/* 遥控光标落点：纯白胶囊 */
+.nav-item.is-focused {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+  /* 白底胶囊不再套 0 0 0 1px 的白环：那圈 45% 白落在深色底上就是一圈白边 */
+  box-shadow: var(--focus-glow);
+}
+
+.nav-search {
+  width: calc(var(--cap-h) + .9rem);
+  height: calc(var(--cap-h) + .9rem);
+  border-radius: 50%;
+  /* 用 flex 而不是 grid：Chrome 62 在 <button> 上做 grid 布局时水平居中会失效 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--hud-glass);
+  border: 1px solid var(--hud-line);
+  -webkit-backdrop-filter: var(--hud-frost);
+  backdrop-filter: var(--hud-frost);
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, .34);
+  color: #fff;
+}
+.nav-search.is-focused {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+  transform: scale(1.06);
+}
+
+/* 右侧 */
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+.ghost-round {
+  width: 3.15rem;
+  height: 3.15rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .08);
+  color: #fff;
+}
+.ghost-round.is-focused { background: var(--invert-bg); color: var(--invert-ink); transform: scale(1.06); }
+
+.avatar {
+  width: 3.15rem;
+  height: 3.15rem;
+  border-radius: 50%;
+  /* 2026-10-30：这里原来还有一圈 1.5px 的半透明白描边，
+     顶栏那条规则删掉白环后它就会露出来，一并去掉。 */
+  background-color: #0d120d;
+  background-image: url('../img/logo-mark.svg');
+  background-size: 62% 62%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.avatar.is-focused { box-shadow: 0 0 0 .25rem rgba(255, 255, 255, .85); transform: scale(1.07); }
+
+body.is-booting { overflow: hidden; }
+
+/* ============================ 页面容器 ============================ */
+
+.screens { display: block; }
+.screen { display: none; }
+/* 只做淡入，不做位移：
+   只要 keyframes 里出现 transform，浏览器就会把 .screen 当成 fixed 后代的包含块，
+   放映厅那面 position:fixed 的磨砂背景就会被撑成整页高（几屏），糊成一片。
+   少一个 0.8rem 的滑动，换来磨砂墙稳定贴合视口，值。 */
+.screen.is-active { display: block; animation: screen-in .38s var(--ease-soft) both; }
+/* 整屏不透明的浮层（详情 / 播放器）打开时，把底下的页面整体停画。
+   实测：详情页滚动 p50 19ms，其中约 10ms 是在画背后放映厅那 80 张卡
+   （浮层背景是半透明像素，WebView 不敢裁掉下层）；停画后 9ms、0 掉帧。 */
+body.is-veiled .screen { visibility: hidden; }
+@keyframes screen-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 右下角纵向页面进度（截图底部居中细条） */
+.page-meter {
+  position: fixed;
+  left: 50%;
+  bottom: 3.2rem;
+  z-index: 55;
+  width: 11rem;
+  height: .22rem;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .18);
+  transform: translateX(-50%);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity .3s var(--ease-soft);
+}
+/* 页面滚动进度条：已按需求下线。
+   它固定在底部中间（left:50% / bottom:3.2rem / width:11rem），
+   .pm-fill 起步宽度只有 6%（约 8px）+ 一圈白色光晕，
+   在电视上看起来就是「一个亮点拖着一条灰线」，用户点名要去掉。
+   保留 DOM 与 JS（updateMeter 还在写 width），只是不显示，
+   想恢复把下面这行删掉即可。 */
+.page-meter { display: none !important; }
+.page-meter.is-hidden { opacity: 0; }
+.page-meter .pm-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: #fff;
+  box-shadow: 0 0 .6rem rgba(255, 255, 255, .5);
+  transition: width .25s var(--ease-soft);
+}
+
+/* ============================ 通用按钮 ============================ */
+
+.btn-play {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  height: 4.05rem;
+  padding: 0 2.4rem;
+  border-radius: var(--r-pill);
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+  font-size: calc(1.4rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .02em;
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, .38);
+}
+.btn-play svg { width: 1.45rem; height: 1.45rem; }
+.btn-play.is-focused { transform: scale(1.06); box-shadow: 0 .2rem 0 rgba(0,0,0,.18), 0 1.6rem 4rem rgba(0, 0, 0, .5); }
+
+.btn-round {
+  width: 4.05rem;
+  height: 4.05rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 未聚焦 = 浅白玻璃（2026-10-30 按参考图复刻）：
+     以前是 17% 白 + 10~22% 白描边压在剧照上，亮剧照里整颗圆钮就是一坨
+     米色，边也消失 —— 看着像脏点。现在提白到 26%、描边提到 48% 让轮廓
+     清清楚楚，模糊层先去饱和（grayscale .45 / saturate .6）把背景颜色收掉、
+     只留明暗层次，圆钮在任何剧照上都是中性的浅白磨砂，而不是「染上背景色的灰疙瘩」。 */
+  background: var(--lite-glass);
+  border: 1px solid var(--lite-line);
+  -webkit-backdrop-filter: var(--lite-frost);
+  backdrop-filter: var(--lite-frost);
+  color: #fff;
+  box-shadow: 0 .8rem 2.4rem rgba(0, 0, 0, .3), var(--lite-inner);
+}
+.btn-round svg { width: 1.7rem; height: 1.7rem; }
+/* 白色图标压在浅白玻璃上，亮剧照里会「融」进去；给一点深投影把笔画拉出来 */
+.btn-round svg { filter: drop-shadow(0 .1rem .24rem rgba(0, 0, 0, .55)); }
+/* 音量是 4 根横铺的竖条，同样高度下要更宽的框才和三角/对勾看起来一样大 */
+svg.i-vol { width: 1.9rem; height: 1.9rem; }
+/* 参考图的对勾比通用 2.6 更厚一点（5/80 的圆直径），单独加粗 */
+svg.i-check { stroke-width: 2.9; }
+
+/* 图标按钮统一加粗描边：电视观看距离远，1.7 太细看不清 */
+.nav-search svg,
+.ghost-round svg,
+.btn-round svg,
+.sb-clear svg,
+.sh-close svg,
+.kb-key svg,
+.pl-btn svg,
+.icon-btn svg,
+.btn-play svg { stroke-width: 2.6; }
+.btn-round.is-focused { background: var(--invert-bg); color: var(--invert-ink); transform: scale(1.08); }
+
+/* 轻提示 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 6.4rem;
+  z-index: 300;
+  transform: translate(-50%, 1.2rem);
+  padding: .95rem 1.8rem;
+  border-radius: var(--r-pill);
+  background: rgba(238, 238, 240, .96);
+  color: #17171a;
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .24s var(--ease-soft), transform .3s var(--ease);
+  box-shadow: 0 1.4rem 3.6rem rgba(0, 0, 0, .45);
+}
+.toast.is-show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 安全区 / 动效 开关（设置页可关） */
+body.no-safe {
+  --safe-x: 1.3rem;
+  --safe-top: 1rem;
+}
+body.no-motion [data-focusable],
+body.no-motion .poster-art,
+body.no-motion .seek-track,
+body.no-motion .switch,
+body.no-motion .switch::after {
+  transition: none !important;
+}
+body.no-motion .poster-card.is-focused,
+body.no-motion .btn-play.is-focused,
+body.no-motion .btn-round.is-focused,
+body.no-motion .nav-search.is-focused { transform: none !important; }
+
+/* ==========================================================================
+   浅色主题 · 底色层
+   --------------------------------------------------------------------------
+   2026-10-30 调整（用户要求）：
+     「首页海报墙 / 放映厅 / 云盘 / 搜索页 / 音乐页这些背景，不管深浅主题都
+      按深色那套来；导航栏也跟深色共用。只有浮窗换成白透玻璃，别用纯白。」
+
+   所以浅色主题**不再整体反转 token**：画布、导航、磨砂墙、页面文字全部沿用
+   :root 那套深色值（--bg 仍是 #07070a，正文仍是白字，聚焦块仍是白底黑字）。
+   浮窗内部的「白纸 + 近黑字」由 theme.css §20 的局部 token 桥按作用域重新声明，
+   原来那份浅色 token 表整个搬到了那里，不再挂在 body 上。
+   ========================================================================== */
+
+/* ==========================================================================
+   首页轮播 / 磨砂海报墙 / 顶部状态与时钟（对齐原版录屏）
+   ========================================================================== */
+#screen-home { position: relative; }
+
+.hero { position: relative; overflow: hidden; }
+.hero .hero-art { display: none; }
+
+/* 轮播剧照：只做交叉淡入，不再做 7 秒常驻缩放
+   （常驻 transform 动画会让合成器每帧重绘两个全屏层，是电视端卡顿的头号原因） */
+.hero-bg {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 1.15s var(--ease);
+}
+.hero-bg.is-on { opacity: 1; }
+/* 交叉淡入结束后把旧层直接关死：它已经在最下面被新层完全盖住，
+   再走一遍 1.15s 的淡出只会白白重绘整屏（看不见，却要合成两个全屏层） */
+.hero-bg.is-off { opacity: 0 !important; transition: none !important; }
+
+.hero-vignette {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  background:
+    radial-gradient(120% 90% at 50% 42%, rgba(0, 0, 0, .12) 0%, rgba(0, 0, 0, .48) 62%, rgba(7, 7, 10, .92) 100%),
+    linear-gradient(to bottom, rgba(7, 7, 10, .55) 0%, rgba(7, 7, 10, 0) 26%, rgba(7, 7, 10, .08) 62%, rgba(7, 7, 10, .96) 100%);
+}
+
+/* 文案逐行从下往上淡入 */
+.hero-content { transition: opacity .24s var(--ease); }
+.hero-content.is-leaving { opacity: 0; }
+.hero-content > * { animation: heroUp .82s var(--ease) both; }
+.hero-content > *:nth-child(1) { animation-delay: .02s; }
+.hero-content > *:nth-child(2) { animation-delay: .08s; }
+.hero-content > *:nth-child(3) { animation-delay: .16s; }
+.hero-content > *:nth-child(4) { animation-delay: .24s; }
+.hero-content > *:nth-child(5) { animation-delay: .32s; }
+@keyframes heroUp {
+  from { opacity: 0; transform: translateY(1.4rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 右侧轮播指示：当前项变成竖条，白色部分走进度 */
+.hero-bars {
+  position: absolute;
+  right: 2rem;
+  top: 46%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .5rem;
+}
+.hero-bar {
+  position: relative;
+  /* 2026-10-30：整组指示条按用户要求改成「短粗」——
+     宽度 .42 → .62rem（圆点直径跟着走，避免从圆点变成长条时被拉成椭圆），
+     展开态的竖条 2.6 → 1.6rem。圆点变粗多出来的 1rem 高度，
+     正好被竖条缩短的 1rem 抵掉，整列总高不变，不需要挪 top。 */
+  width: .62rem;
+  height: .62rem;
+  padding: 0;
+  border-radius: 999px;
+  /* 把这条进度条的绘制范围关在自己身上。
+     否则 6.5 秒的 scaleY 动画每帧都会连累整个 hero（含全屏剧照和遮罩）
+     重绘一遍，极米实测 30fps；加 contain 后 46fps，动画一模一样。 */
+  contain: paint;
+  background: rgba(255, 255, 255, .38);
+  overflow: hidden;
+  transition: height .35s var(--ease), background .3s;
+}
+.hero-bar.is-on {
+  height: 1.6rem;
+  background: rgba(255, 255, 255, .24);
+}
+/* 只有展开成长条的那一根才画进度。
+   圆点态（0.62rem 的小圆）里如果还留着 .hb-fill，那条 10 秒的 scaleY
+   会在圆点内部走一遍，看起来就是「圆点上面也有进度条在动」。 */
+.hero-bar:not(.is-on) .hb-fill { display: none; }
+.hero-bar .hb-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff;
+  transform: scaleY(0);
+  transform-origin: center top;
+  animation-name: heroFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  /* 兜底时长，与 app.js 的 HERO_MS 保持一致（实际渲染时由内联
+     animation-duration 覆盖成同一个值） */
+  animation-duration: 10000ms;
+  /* 必须提成独立合成层。这条进度条 10 秒里一直在动，不提层的话
+     它每帧都会让整个 hero（含全屏剧照 + 遮罩）重绘一遍，
+     极米实测只有 30fps；提层后 61fps，动画效果完全一样。
+     注意 keyframes 里只能写 2D 的 scaleY —— 掺进 translateZ 之后
+     Chrome 62 就不再走合成器动画，帧率会掉回去。 */
+  will-change: transform;
+}
+/* 用 scaleY 代替 height，避免 10 秒里每帧触发一次布局 */
+@keyframes heroFill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* 海报墙后的磨砂玻璃（透出当前轮播海报） */
+.home-wall {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46vh;
+  bottom: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(52px) saturate(1.25) brightness(.46);
+  transform: scale(1.18);
+  opacity: .92;
+  pointer-events: none;
+}
+#screen-home .hero,
+#screen-home .rows { position: relative; z-index: 1; }
+#screen-home .rows {
+  background: linear-gradient(to bottom, rgba(7, 7, 10, .10) 0%, rgba(7, 7, 10, .55) 26%, rgba(7, 7, 10, .82) 100%);
+  /* 这里原来有一条 backdrop-filter: blur(1px)：它会在 .rows 的边界（正好在
+     「继续观看」标题上方）画出半透明面板的硬边，看着像屏幕被切了一刀。
+     模糊感由 .home-wall 那层负责，这里不需要，删掉。 */
+}
+body[data-theme="light"] #screen-home .rows {
+  background: linear-gradient(to bottom, rgba(7, 7, 10, .10) 0%, rgba(7, 7, 10, .55) 26%, rgba(7, 7, 10, .82) 100%);
+}
+
+/* 海报行：一屏露出 6 个半（和原版一致） */
+.poster-item { width: 15.4rem; }
+.rail-track { gap: 1.15rem; }
+
+/* 顶部导航更细长 */
+.capsule { height: 2.9rem; padding: .2rem; }
+.nav-item { height: 2.46rem; padding: 0 1.2rem; font-size: calc(.92rem * var(--tsp)); }
+.nav-search { width: 2.46rem; height: 2.46rem; }
+
+/* 顶部左：源仓库状态胶囊 */
+.source-pill { gap: .5rem; }
+.src-dot {
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .38);
+  flex: none;
+  transition: background .3s;
+}
+.source-pill.is-ok .src-dot { background: #39e07a; box-shadow: 0 0 .5rem rgba(57, 224, 122, .9); }
+.source-pill.is-bad .src-dot { background: #ff6b6b; box-shadow: 0 0 .5rem rgba(255, 107, 107, .8); }
+.source-pill.is-loading .src-dot { background: #ffcc44; animation: srcPulse 1s infinite; }
+@keyframes srcPulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+.src-pill-text {
+  max-width: 14rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 顶部右：24 小时制时钟 */
+.clock-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 2.4rem;
+  padding: 0 1.05rem;
+  border-radius: 999px;
+  background: var(--hud-glass);
+  border: .06rem solid var(--hud-line);
+  -webkit-backdrop-filter: var(--hud-frost);
+  backdrop-filter: var(--hud-frost);
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: calc(.88rem * var(--tsp));
+  letter-spacing: .08rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 轮播墙压暗 + 海报行压在 Hero 上（对齐原版构图） */
+.home-wall {
+  top: 38vh;
+  filter: blur(54px) saturate(1.2) brightness(.30);
+  opacity: .96;
+}
+.home-wall::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  background: linear-gradient(to bottom, rgba(7, 7, 10, .35) 0%, rgba(7, 7, 10, .72) 45%, rgba(7, 7, 10, .93) 100%);
+}
+#screen-home .rows {
+  margin-top: -9.4rem;
+  padding-bottom: 3rem;
+  background: linear-gradient(to bottom, rgba(7, 7, 10, 0) 0%, rgba(7, 7, 10, .42) 22%, rgba(7, 7, 10, .86) 100%);
+}
+body[data-theme="light"] #screen-home .rows {
+  background: linear-gradient(to bottom, rgba(7, 7, 10, 0) 0%, rgba(7, 7, 10, .42) 22%, rgba(7, 7, 10, .86) 100%);
+}
+
+/* 右上：时钟不被挤掉 */
+.topbar-right { display: flex; align-items: center; gap: .8rem; }
+.clock-pill { flex: none; white-space: nowrap; }
+
+/* 轮播指示条不抢焦点样式 */
+.hero-bar:focus { outline: none; }
+.hero-bar.is-focused { background: rgba(255, 255, 255, .55); }
+
+/* 顶栏右侧不被裁切：时钟更紧凑，头像用微信头像 */
+.topbar { padding-right: calc(var(--safe-x) + .6rem); }
+.topbar-right { margin-left: auto; flex: none; }
+.clock-pill { height: 2.3rem; padding: 0 .95rem; font-size: calc(.82rem * var(--tsp)); letter-spacing: .06rem; }
+.avatar {
+  background-image: url('../img/avatar.png');
+  background-size: cover;
+  background-position: center;
+}
+
+/* 右上（时钟 + 头像）改用绝对定位，彻底避免被裁切 */
+.topbar { padding-right: var(--safe-x); }
+.topbar-right {
+  position: absolute;
+  right: var(--safe-x);
+  top: calc(var(--safe-top) + .15rem);
+  margin-left: 0;
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+}
+.clock-pill { height: 2.3rem; padding: 0 .95rem; font-size: calc(.82rem * var(--tsp)); letter-spacing: .05rem; }
+.avatar { width: 2.9rem; height: 2.9rem; }
+
+/* 修复右上时钟/头像被裁：跟随居中的胶囊导航，始终在可视区内 */
+.capsule-wrap .topbar-right {
+  position: static;
+  right: auto;
+  top: auto;
+  margin-left: .3rem;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+.capsule-wrap .clock-pill { height: 2.3rem; padding: 0 .95rem; font-size: calc(.82rem * var(--tsp)); }
+.capsule-wrap .avatar { width: 2.9rem; height: 2.9rem; }
+
+/* 顶栏胶囊尺寸统一（源状态 / 导航 / 搜索 / 时钟 / 头像同一套高度） */
+.discover-pill { height: 2.9rem; padding: 0 1.15rem; gap: .5rem; }
+.discover-pill .discover-dot { width: 1.15rem; height: 1.15rem; }
+.capsule { height: 2.9rem; padding: .24rem; }
+.nav-item { height: 2.42rem; padding: 0 1.15rem; font-size: calc(.92rem * var(--tsp)); }
+.nav-search { width: 2.42rem; height: 2.42rem; border-radius: 50%; }
+.capsule-wrap { gap: .7rem; }
+.capsule-wrap .clock-pill { height: 2.42rem; padding: 0 .95rem; font-size: calc(.82rem * var(--tsp)); }
+.capsule-wrap .avatar { width: 2.9rem; height: 2.9rem; }
+
+/* ==========================================================================
+   16:9 舞台锁定：所有 UI 都在 #stage 内，固定 16:9、居中，禁止任何滚动/位移
+   ========================================================================== */
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+#stage {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 56.25vw;
+  overflow: hidden;
+  background: #07070a;
+  transform: none;
+}
+/* 浅色主题的画布底色与深色主题共用（--bg 仍是 #07070a）：
+   16:9 舞台兜底、非 16:9 屏幕的信箱黑边、页面切换的空档都统一成同一块深色，
+   不会再出现「白色款只做了一半」的闪白。播放器（.overlay.is-player）另有 #000。 */
+
+/* 舞台内的固定定位一律改成绝对定位，保证只相对 16:9 框定位 */
+#stage .topbar,
+#stage .page-meter,
+#stage .toast,
+#stage .boot,
+#stage .overlay { position: absolute; }
+
+/* --------------------------------------------------------------------------
+   帧锁定（偏右下的根因修复）：
+   #stage / .app 永远不可滚动，页面内容只在自己的滚动容器 .screens 里滚动，
+   所以无论怎么聚焦、怎么切页，16:9 的框都不会往右下位移
+   -------------------------------------------------------------------------- */
+#stage {
+  overflow: hidden;   /* 老 WebView 兜底 */
+  overflow: clip;     /* 新 WebView：连程序化滚动都禁止 */
+  overscroll-behavior: none;
+}
+#stage .app {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#stage .screens {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+html, body { overscroll-behavior: none; }
+
+/* ==========================================================================
+   顶部栏 1:1 复刻：统一胶囊高度/字号、贴顶、左侧只显示连通状态
+   ========================================================================== */
+:root { --safe-top: 1.5rem; }
+#stage .topbar { padding-top: 1.5rem; }
+.discover-pill {
+  height: 2.6rem;
+  padding: 0 1.05rem;
+  gap: .5rem;
+  /* 和导航同字号同字重：顶栏三颗胶囊（源状态 / 导航 / 时间）是同一层的 UI，
+     字号差一档就会显得左边那颗是「另一套设计」 */
+  font-size: calc(1.12rem * var(--tsp));
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+.discover-pill .src-dot { width: .58rem; height: .58rem; }
+.capsule-wrap {
+  top: 1.5rem;
+  gap: .7rem;
+  transform: translateX(calc(-50% + 7.9rem));
+}
+.capsule { height: 2.6rem; padding: .2rem; }
+.nav-item { height: 2.2rem; padding: 0 1.05rem; font-size: calc(1.12rem * var(--tsp)); }
+.nav-search { width: 2.6rem; height: 2.6rem; }
+.nav-search svg { width: 1.55rem; height: 1.55rem; }
+.capsule-wrap .clock-pill { height: 2.6rem; padding: 0 .9rem; font-size: calc(.95rem * var(--tsp)); letter-spacing: .04em; }
+.capsule-wrap .avatar { width: 2.6rem; height: 2.6rem; }
+
+/* ==========================================================================
+   右上角：时间胶囊 + 头像锚定舞台最右侧（原版胶囊位置），字号与导航一致
+   ========================================================================== */
+#stage .topbar .topbar-right {
+  position: absolute;
+  right: var(--safe-x);
+  left: auto;
+  top: var(--safe-top);
+  margin-left: 0;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  z-index: 61;
+}
+#stage .topbar .topbar-right .clock-pill {
+  height: 2.6rem;
+  min-width: 8.4rem;
+  padding: 0 1.15rem;
+  font-size: calc(.95rem * var(--tsp));
+  letter-spacing: .07em;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+#stage .topbar .topbar-right .avatar { width: 2.6rem; height: 2.6rem; }
+/* 导航胶囊自身居中（搜索按钮挂在它右侧） */
+.capsule-wrap { transform: translateX(calc(-50% + 1.65rem)); }
+
+/* ==========================================================================
+   右上角：时间胶囊 + 头像 合体成一个胶囊（时间套在胶囊里，头像嵌在胶囊右侧）
+   胶囊高度保持 2.6rem 不变；时间加粗、字号略放大
+   ========================================================================== */
+#stage .topbar .topbar-right { gap: 0; }
+#stage .topbar .topbar-right .hud-pill {
+  display: flex;
+  align-items: center;
+  height: 2.6rem;
+  box-sizing: border-box;
+  /* 字放大后左右留白跟着放宽，否则数字会顶到胶囊壁上：宽度由 flex 自动撑开 */
+  padding: 0 .3rem 0 .92rem;
+  gap: .56rem;
+  border-radius: 999px;
+  background: var(--hud-glass);
+  border: .06rem solid var(--hud-line);
+  box-shadow: 0 .3rem 1.2rem rgba(0, 0, 0, .22);
+  -webkit-backdrop-filter: var(--hud-frost);
+  backdrop-filter: var(--hud-frost);
+  /* 整颗胶囊就是聚焦单元（时间 + 头像一起亮），按钮默认样式全部抹掉 */
+  -webkit-appearance: none;
+  appearance: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: box-shadow .22s var(--ease-soft), transform .22s var(--ease-soft), background .22s var(--ease-soft);
+}
+#stage .topbar .topbar-right .hud-pill.is-focused {
+  /* 聚焦不缩放：与 .nav-item.is-focused 完全统一（白底 + 投影），无 transform。
+     border 必须转透明：基础态是 10% 白（--line），聚焦时若改成纯白，
+     等于在白胶囊外面又套一圈纯白环，光学上就像胶囊放大了一圈。
+     2026-10-30：同理把原来的 `0 0 0 1px var(--focus-ring)` 白环也去掉。
+     胶囊聚焦后是纯白（--invert-bg），这圈 45% 白的 1px 环紧贴着它落在外侧，
+     视觉上就是白胶囊长出了一圈 1px 的白边（1.5 DPR 下约 1.5 设备像素，投影仪
+     上尤其明显）。白底要跟背景分开，`--focus-glow` 的深色投影就够了。 */
+  background: var(--invert-bg);
+  border-color: transparent;
+  box-shadow: var(--focus-glow);
+}
+#stage .topbar .topbar-right .hud-pill.is-focused .hud-time { color: var(--invert-ink); }
+#stage .topbar .topbar-right .hud-time {
+  flex: none;
+  white-space: nowrap;
+  /* 数码字面只占 em 的 0.73，汉字的墨迹却有 0.96 —— 同字号（1.12rem）时
+     数字看上去比导航小一大截。所以按「墨迹等高」换算：1.12 × .96/.73 ≈ 1.47rem。
+     这样 00:20 的字高与「首页」的 17px 完全一致，肉眼才是同一个字号。 */
+  font-size: calc(1.46rem * var(--tsp));
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  /* 数字的墨迹盒在行盒里天生偏高，压半个设备像素回到胶囊正中；
+     再多就会比导航文字低一档（实测 .08rem 会低 1.5px） */
+  position: relative;
+  top: .04rem;
+  transition: color .22s var(--ease-soft);
+}
+#stage .topbar .topbar-right .hud-pill .avatar {
+  width: 2.08rem;
+  height: 2.08rem;
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  /* 2026-10-30：去掉头像外面那圈白环。
+     原来是 .16rem 实心白描边 + 两圈 white box-shadow（为了在 1.5 DPR
+     下不吸边才加粗），压在深色胶囊上像贴了一张贴纸。用户要求
+     「只显示圆头像」，这里只留圆形裁切本身。 */
+  background-image: url('../img/avatar.png');
+  background-size: cover;
+  background-position: center;
+  background-color: #0d120d;
+  background-repeat: no-repeat;
+}

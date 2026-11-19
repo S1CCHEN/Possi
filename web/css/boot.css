@@ -1,0 +1,216 @@
+/* ==========================================================================
+   Possi · boot.css
+   开屏动画：黑底居中 Logo + 底部转圈加载，组件就绪后淡出进入首页
+
+   2026-10-31：开屏尺寸改成「和原生启动图同一把尺子」。
+   · 单位从 rem 换成 em，并把 1em 固定成 屏宽/100（= MainActivity
+     buildSplashContent 里的 rem）。不能继续用 rem：index.html 的 fit() 会把
+     根字号改写成「屏宽/100 × UI 倍率」，开屏会被连带放大 1.2 倍，而原生那层
+     仍按另一把尺子画 —— 冷启动交接时两层大小差一整档（用户反馈「开屏有两层、
+     大小还不一样」）。
+   · 字号不再乘 --tsp：原生 TextView 乘不了这个倍率，开屏两层必须同一比例。
+   · 纵向间距 / 行高直接照抄 MainActivity 里那几个 topMargin（含 Android 字体
+     度量的补偿），整体上移量也和原生的 translationY(-0.72%) 对齐。
+   ========================================================================== */
+
+.boot {
+  /* 1em = 原生 rem = 屏宽/100（1920 宽时 19.2px）；--stage-w / --stage-h 由 fit() 写入 */
+  --brem: calc(var(--stage-w, 1280px) / 100);
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 200;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: var(--brem);
+  opacity: 1;
+  transition: opacity .62s cubic-bezier(.22, 1, .36, 1);
+}
+
+.boot-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62.4em;
+  height: 62.4em;
+  margin: -31.2em 0 0 -31.2em;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 222, 51, .13) 0%, rgba(99, 222, 51, .045) 38%, rgba(99, 222, 51, 0) 68%);
+  opacity: 1;
+}
+
+/* 整体上移：原生那层是「整块居中后再 translationY(-0.72% 屏高)」，
+   这里给两段都加同样的偏移，等价于整块平移（不影响 flex 的居中计算）。 */
+.boot-center {
+  position: relative;
+  top: calc(var(--stage-h, 720px) * -.0072);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 2026-10-29：开屏整体放大到 120%（用户要求「图标 / 加载环 / 字体统一缩放」）。
+   全部按原值 ×1.2 换算，所以任何分辨率下比例都一致；
+   letter-spacing 用 em，跟着字号自动放大，不用单独改。 */
+.boot-logo-wrap {
+  position: relative;
+  width: 11.76em;
+  height: 11.76em;
+  display: grid;
+  place-items: center;
+}
+
+/* 2026-10-30：光晕改成「首帧就是峰值、幅度收窄」。
+   以前是 opacity:0 + .5s 延迟 + .35↔.8 摆动（2.3 倍），于是：
+   开机快（MIN_MS 1.2s 就放行）只看到 .4 左右的低点，开机慢才撞上峰值，
+   观感就是「有时候明显有时候没有」。
+   现在：0% 直接给峰值 .85，谷值只降到 .62（1.37 倍），起呼吸时不再从 0 抬头。
+   基础态 .65 是给低特效档兜底的 —— fx.css 里 body[data-fx="low"] * 会
+   animation:none!important，动画被禁就停在基础态，写 0 会让兼容模式完全没有光晕。 */
+.boot-halo {
+  position: absolute;
+  width: 130%;
+  height: 130%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 222, 51, .22) 0%, rgba(99, 222, 51, 0) 62%);
+  opacity: .65;
+  animation: boot-halo 2.8s ease-in-out infinite;
+}
+
+/* Logo 直接就在：冷启动时原生启动图（黑底 + 同一个 Logo）交接过来，
+   这里再做淡入/缩放会出现「先黑一下再出现 Logo」的断层，所以不加动画 */
+.boot-logo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 1;
+  transform: none;
+}
+
+.boot-word {
+  /* 2.45:原生 lpWord.topMargin（1.62 的排版间距 + 字体度量补偿）。
+     这里必须用 --brem 而不是 em：em 会按元素自己的 3.144em 字号算，会大 3 倍多。 */
+  margin-top: calc(2.45 * var(--brem));
+  /* 同一行盒里，CSS 字形的落点比 Android 字体度量低 5px（实测），
+     只把字标自己下移 .34 个基准字号，副标 / 加载环 / 状态文字不受影响。 */
+  position: relative;
+  top: calc(.34 * var(--brem));
+  font-size: 3.144em;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: .23em;
+  padding-left: .23em;
+  color: #F5F5F7;
+  /* 基础态直接可见，淡入交给 boot-text-in 的 fill-mode: both（开始前用 from 的 0）。
+     绝对不能像以前那样写 opacity: 0 —— 低特效档 fx.css 里有
+     body[data-fx="low"] * { animation: none !important }，
+     动画一被禁，opacity 就永远停在 0，开屏只剩一个光秃秃的 Logo。 */
+  opacity: 1;
+  animation: boot-text-in .8s cubic-bezier(.22, 1, .36, 1) .38s both;
+}
+
+.boot-slogan {
+  /* 2.12:原生 lpSlogan.topMargin；同 .boot-word，用 --brem 不用 em */
+  margin-top: calc(2.12 * var(--brem));
+  font-size: 1.104em;
+  line-height: 1.4;
+  letter-spacing: .52em;
+  padding-left: .52em;
+  color: #6E6E76;
+  opacity: 1;
+  animation: boot-text-in .8s cubic-bezier(.22, 1, .36, 1) .58s both;
+}
+
+/* 修复开屏底部转圈被裁：跟随 Logo 文案流式排列，不再贴绝对底部。
+   margin-top 5.27em / gap 1.91em 都是原生的 topMargin，
+   行高也按原生锁 1.4（不能用继承的 body 行高，大字号档会把行盒改掉）。 */
+.boot-foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 5.27em;
+  top: calc(var(--stage-h, 720px) * -.0072);
+  gap: 1.91em;
+  /* 同 .boot-word：基础态可见，低特效档禁掉动画也不能让加载环/状态文字消失 */
+  opacity: 1;
+  animation: boot-text-in .7s ease-out .85s both;
+}
+
+.boot-spinner {
+  width: 2.94em;
+  height: 2.94em;
+  animation: boot-spin .92s linear infinite;
+}
+
+/* 加载环用 SVG 复刻原生 SplashRing：13% 白底环 + 250° 圆头绿弧 + 弧起点一颗亮点。
+   以前是 border-top / border-right 拼的，只能出 90° 直切；亮点靠 top 偏移硬放，
+   圆心落在描边外沿 —— 就是用户说的「加载环错位」。
+   viewBox 直接用 em 数值（3.144 里的 2.94 / .216 / .205），任何分辨率都和原生同构。 */
+.boot-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 50%;
+}
+.boot-ring-track { fill: none; stroke: rgba(255, 255, 255, .13); stroke-width: .216; }
+.boot-ring-arc {
+  fill: none;
+  stroke: #63DE33;
+  stroke-width: .216;
+  stroke-linecap: round;
+  /* 圆周长 2π × 1.362 = 8.558em，250° ≈ 5.943em，余下留空 */
+  stroke-dasharray: 5.943 2.615;
+}
+.boot-ring-dot { fill: #A8F73C; }
+
+.boot-status {
+  font-size: 1.08em;
+  line-height: 1.4;
+  letter-spacing: .14em;
+  color: #73737B;
+  transition: opacity .3s ease;
+}
+
+.boot.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.boot.is-leaving .boot-logo { animation: none; transform: scale(1.06); opacity: 1; }
+.boot.is-leaving .boot-word,
+.boot.is-leaving .boot-slogan,
+.boot.is-leaving .boot-foot { opacity: 1; }
+
+@keyframes boot-logo-in {
+  from { opacity: 0; transform: scale(.84); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes boot-text-in {
+  from { opacity: 0; transform: translateY(calc(.7 * var(--brem))); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes boot-glow-in {
+  from { opacity: 0; transform: scale(.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes boot-halo {
+  0%, 100% { opacity: .85; transform: scale(1.03); }
+  50% { opacity: .62; transform: scale(.98); }
+}
+@keyframes boot-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-glow, .boot-halo, .boot-spinner { animation-duration: 4s; }
+  .boot-logo, .boot-word, .boot-slogan, .boot-foot { animation: none; opacity: 1; transform: none; }
+}

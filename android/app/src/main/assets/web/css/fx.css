@@ -1,0 +1,969 @@
+/* ==========================================================================
+   特效等级 + 首页通透度（最后加载，优先级最高）
+   body[data-fx="high"] 高：全开 —— 磨砂墙挂回 GPU filter（2026-10-29 优化前的
+                            原版视觉），最华丽也最吃性能：极米实测比中档
+                            每帧多 ~12ms，老机器选这档滚动会掉帧
+   body[data-fx="mid"]  中：默认档 = 2026-10-29 优化后的样子。模糊已在
+                            wallThumb 里烘进缩图，CSS 不挂任何 filter
+   body[data-fx="low"]  低：极简性能档 —— 特效全关、大面积渐变换实色、
+                            滚动瞬移（见 focus.js animScroll），帧率优先
+   设置入口：设置 → 画面 / 交互 → 特效等级
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. 首页通透度：去掉所有暗色遮罩
+   原本首页在剧照上叠了 4 层压暗：
+     ① #screen-home .hero-vignette      径向 + 线性黑渐变（压暗的主体）
+     ② #screen-home .home-wall::after   磨砂墙上的黑色渐变
+     ③ #screen-home .rows               海报行区域的黑渐变
+     ④ #screen-home .home-wall          filter 里的 brightness(.52)
+   全部去掉后剧照按原亮度显示，磨砂墙也只保留模糊不再压暗。
+   -------------------------------------------------------------------------- */
+#screen-home .hero-vignette,
+#screen-home .home-wall::after,
+#screen-home .rows { background: none !important; }
+
+#screen-home .home-wall {
+  filter: blur(46px) saturate(1.5) brightness(.95) !important;
+}
+
+/* 底图换成 96×54 的缩图后（app.js setWall 会加 .is-thumb），
+   模糊已经由浏览器放大插值完成，不再需要整屏 filter；
+   原来 scale(1.24) 是为了盖住模糊边缘，缩图后也不需要了。
+   两条关键：
+     1) background-size 必须写 100% 100%，不能用 cover ——
+        在 1920×972 这么大的元素上 cover 每次重绘都要重算缩放比；
+     2) 必须 translateZ(0) 提成独立合成层，让这块大位图只栅格化一次。
+        不提层的话它跟着主图层每帧重绘，极米实测 31fps；
+        提层后 90fps，画面完全一样。 */
+#screen-home .home-wall.is-thumb {
+  /* 2026-10-29：blur 已烘进缩图（wallThumb），这里不再挂任何 filter ——
+     全屏 filter 在极米上是滚动掉帧的第一元凶（实测 -12ms/帧） */
+  transform: translateZ(0) scale(1.04) !important;
+  background-size: 100% 100% !important;
+  background-repeat: no-repeat !important;
+}
+
+/* 没有暗底兜着，文字改用投影保证可读。
+   注意：text-shadow 是按「字形」做高斯模糊，跟白色文字的面积成正比。
+   以前这里是两层（.8rem + 2rem 半径），首页一屏 311 个元素全在做这套模糊，
+   极米 Mali-G51 上实测只有 29.9fps、gfxinfo Janky 89.66%、
+   Slow issue draw commands 占了 52/58 帧 —— 卡的是栅格化，不是 GPU 没被调用。
+   收敛成「一层 + 小半径」后同样距离看得清，滚动回到 43~55fps。
+   别再往回加第二层或加大半径。 */
+#screen-home .rail-title,
+#screen-home .rail .poster-info strong {
+  text-shadow: 0 .1rem .28rem rgba(0, 0, 0, .92);
+}
+/* 序号是按参考图改的「浅灰小字」：字重和透明度都降了，
+   .92 的黑影会把它衬得像贴纸，单独给一层很淡的影 */
+#screen-home .rail .poster-idx {
+  text-shadow: 0 .06rem .18rem rgba(0, 0, 0, .26);
+}
+#screen-home .rail .poster-info span {
+  text-shadow: 0 .06rem .16rem rgba(0, 0, 0, .9);
+}
+/* Hero 只有「年份分类」和「简介」两行，底下是亮剧照，投影小了会发虚看不清。
+   这两行字数量固定、不随海报墙数量涨，保留原来那一档投影不心疼
+   （海报墙里是 300+ 个元素，量级差 100 倍，所以那批必须收小）。 */
+#screen-home .hero-meta,
+#screen-home .hero-desc {
+  text-shadow: 0 .06rem .26rem rgba(0, 0, 0, .92),
+               0 .18rem 1.1rem rgba(0, 0, 0, .9);
+}
+
+/* --------------------------------------------------------------------------
+   2. 中：去掉全屏模糊层
+   注意：磨砂墙早就不靠 CSS blur 了 —— app.js setWall 会先把底图缩成
+   24×14 的小图再让浏览器放大插值（.is-thumb），整屏 filter 已经不会触发。
+   所以中档没必要把墙抹成实色（那样首页海报区就是一片死黑，
+   参考图里那种朦胧底色也没了）。这里只关掉 filter、保留缩图墙。
+   -------------------------------------------------------------------------- */
+body[data-fx="mid"] #screen-home .home-wall {
+  filter: none !important;
+  background-color: #101014 !important;
+  transform: translateZ(0) !important;
+  opacity: 1 !important;
+}
+
+/* 大面板本来就没有 backdrop-filter，中档直接给实色，省掉一层半透明合成 */
+body[data-fx="mid"] .search-sheet,
+body[data-fx="mid"] .sources-sheet,
+body[data-fx="mid"] .prompt-sheet { background: rgba(15, 15, 17, .97); }
+/* 底色一旦做实，标题和副标题必须跟着翻白，否则深字压深底等于看不见 */
+body[data-fx="mid"] .prompt-title { color: #fff; }
+body[data-fx="mid"] .prompt-sub { color: rgba(255, 255, 255, .58); }
+
+/* --------------------------------------------------------------------------
+   2.5 高：磨砂墙挂回 GPU filter（2026-10-29 优化前的原版视觉）。
+   新内核（Chrome 76+）上这点开销不算什么，画面也更细腻；
+   但极米 Chrome 62 / Mali-G51 实测每帧多 ~12ms，老机器会掉帧，
+   所以默认档（中）不挂，只有手动选「高」才开。
+   -------------------------------------------------------------------------- */
+/* 2026-10-30：模糊从 6px 提到 10px —— 底图已经换成 1280 宽（见 app.js
+   wallThumb 的 hiRes 分支），6px 在 1.5 倍放大下还留着像素的台阶感，
+   下滑看海报区时就是「能看出马赛克」。10px 之后是连续的雾，但仍看得出
+   剧照的轮廓和光位，不会退化成一片色块。 */
+body[data-fx="high"] #screen-home .home-wall .wall-layer {
+  filter: blur(10px) saturate(1.15);
+  will-change: opacity;
+}
+body[data-fx="high"] #screen-home .home-wall.is-thumb {
+  filter: blur(10px) saturate(1.15) !important;
+  will-change: transform;
+}
+
+/* --------------------------------------------------------------------------
+   2.6 完整特效：把「为弱机收窄的观感」还回来（2026-10-30）
+   2.5 只处理了磨砂墙。这一档还要补三处 —— 它们都是 2026-10-29 为了
+   极米不掉帧而收窄的，只在「完整特效」恢复：
+     1) 文字投影回到两层（大半径 + 小半径）：原版那种压在画面上的立体感
+     2) 焦点卡恢复 --shadow-card 的 1.8rem/3.6rem 大投影
+     3) 磨砂墙的底图换成「清晰缩图」由 CSS 做模糊（见 app.js wallThumb
+        的 tier==='high' 分支）—— 这是最关键的一条：旧版的墙是
+        「640 宽内部压到 72 宽再放回来」的烘焙糊图，再叠 CSS blur
+        等于糊上糊，磨砂里完全看不出剧照的结构。
+   代价明确：首页 300+ 元素同时做高斯模糊、聚焦卡大半径重绘，
+   极米实测会掉到 30fps 上下。这一档是给强机的，
+   弱机请留在「自动 / 均衡」或「兼容模式」。
+   -------------------------------------------------------------------------- */
+body[data-fx="high"] #screen-home .rail-title,
+body[data-fx="high"] #screen-home .rail .poster-info strong {
+  text-shadow: 0 .1rem .3rem rgba(0, 0, 0, .95),
+               0 .32rem 1.5rem rgba(0, 0, 0, .72);
+}
+body[data-fx="high"] #screen-home .rail .poster-info span {
+  text-shadow: 0 .06rem .2rem rgba(0, 0, 0, .92),
+               0 .3rem 1.2rem rgba(0, 0, 0, .6);
+}
+body[data-fx="high"] .poster-card.is-focused,
+body[data-fx="high"] .hall-grid .poster-card.is-focused {
+  box-shadow: var(--shadow-card);
+}
+
+/* --------------------------------------------------------------------------
+   2.7 完整特效：全站玻璃 + 音乐页透视（2026-10-30）
+   背景：导航胶囊与音乐面板本来就有 backdrop-filter，但音乐页 #screen-music::before
+   是一层**不透明**渐变 —— 玻璃后面没有东西可透，所以看着「没有效果」。
+   这里做两件事：
+     1) 音乐页底图换成「首页磨砂墙的那张图」，再整层模糊压暗。
+        面板那层 34px 玻璃就能透出首页的剧照色块 —— 这就是「透视主页背景」。
+        图由 app.js setWall 写进 --mz-backdrop（轮播换片时跟着换）。
+     2) 把设置页 / 浮层 / 顶栏胶囊的玻璃一起加强，让整站是同一套语言。
+   只在完整特效档生效：投影仪（Chrome 62）其实支持 backdrop-filter，
+   但每层全屏模糊都是实打实的开销，弱机请在「自动 / 兼容模式」。
+   -------------------------------------------------------------------------- */
+
+/* 音乐页底：首页墙图（模糊压暗）+ 原有光晕 */
+body[data-fx="high"] #screen-music::before {
+  background-image:
+    var(--mz-backdrop, none),
+    radial-gradient(58% 52% at 10% -4%, rgba(112, 146, 255, .40), rgba(112, 146, 255, 0) 68%),
+    radial-gradient(52% 50% at 94% 100%, rgba(255, 110, 168, .24), rgba(255, 110, 168, 0) 68%),
+    radial-gradient(44% 40% at 62% 10%, rgba(108, 240, 226, .14), rgba(108, 240, 226, 0) 70%),
+    linear-gradient(158deg, #0a0c12 0%, #10141c 54%, #07080c 100%);
+  background-size: cover, auto, auto, auto, auto;
+  background-position: center, center, center, center, center;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  /* 只糊这一层静态图：它 position:fixed 不随滚动重算，成本是一次性的 */
+  -webkit-filter: blur(22px) saturate(1.22) brightness(.58);
+  filter: blur(22px) saturate(1.22) brightness(.58);
+  /* 放大一点，盖住模糊在四边留下的半透明边 */
+  transform: scale(1.08);
+}
+
+/* 设置页：从「几乎不透明」放到真半透明，让后面的内容透上来 */
+body[data-fx="high"] .settings-sheet {
+  background: rgba(238, 238, 240, .80);
+  -webkit-backdrop-filter: blur(46px) saturate(1.28);
+  backdrop-filter: blur(46px) saturate(1.28);
+}
+body[data-fx="high"] .set-side {
+  background: rgba(255, 255, 255, .40);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  backdrop-filter: blur(24px) saturate(1.2);
+}
+
+/* 浮层：12px 太薄，透过它还能看清背后的海报细节，反而脏；加到 26px 才是「磨砂」 */
+body[data-fx="high"] .overlay {
+  -webkit-backdrop-filter: blur(26px) saturate(1.18);
+  backdrop-filter: blur(26px) saturate(1.18);
+}
+
+/* 聚焦态走 base 的白底反色，这里别把它盖成半透明 —— 只在非聚焦时套玻璃。
+   白底胶囊外面不套 1px 白环（--focus-ring），那圈白就是聚焦时看到的白边。 */
+body[data-fx="high"] .discover-pill.is-focused,
+body[data-fx="high"] .nav-search.is-focused {
+  background: var(--invert-bg);
+  box-shadow: var(--focus-glow);
+}
+
+/* 设置里每张白卡也放下一点透明度：整块面板已经透出后面的页面了，
+   卡片还是一块死白的话，层次就断在卡片边界上 */
+body[data-fx="high"] .panel {
+  background: rgba(255, 255, 255, .74);
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
+  backdrop-filter: blur(14px) saturate(1.08);
+  border-color: rgba(255, 255, 255, .6);
+  box-shadow: 0 .15rem .4rem rgba(0, 0, 0, .05), inset 0 1px 0 rgba(255, 255, 255, .85);
+}
+/* 整张纸再补一道顶边内高光：玻璃的「厚度」其实就靠这一条 1px 的亮线，
+   没有它再大的模糊也只像一层灰雾 */
+body[data-fx="high"] .settings-sheet {
+  box-shadow:
+    0 4rem 10rem rgba(0, 0, 0, .58),
+    inset 0 .12rem 0 rgba(255, 255, 255, .9),
+    0 0 0 1px rgba(255, 255, 255, .34);
+}
+
+/* ==========================================================================
+   2.8 完整特效：浮层的「背景色晕 + 厚玻璃」（2026-10-30）
+   --------------------------------------------------------------------------
+   搜索 / 详情 / 源配置这几块浮层的玻璃一直是「透出一层压暗的黑幕」——
+   黑幕后面没有颜色可透，磨砂就退化成一块灰板，用户看着就是「这里没特效」。
+   做法：从当前剧照取 3 个主色（app.js setTints 写成 --tint-1/2/3 挂在 :root），
+   把这层色晕直接铺进**幕布和面板自己的 background-image**。
+
+   为什么不是靠调透明度 + backdrop-filter 透出来（2026-10-30 真机实测结论）：
+     极米这台 WebView（Chrome 62 / Mali-G51）上 -webkit-backdrop-filter
+     实际上没生效（computed 里根本没有该属性），把 .search-sheet 从 .78
+     放到 .60 的后果是——背景海报原样透进来、一个字都不糊，键盘和结果区
+     全被压花。所以：
+       · 玻璃质感不靠模糊，靠「色晕 + 内顶高光 + 描边」这三层画出来；
+       · 底色一律不动（还是 .78 那档），保证读得清；
+       · backdrop-filter 照旧写着，只是当增强（支持的机器上多一层磨砂）。
+   ========================================================================== */
+
+/* 幕布：黑底不变（.40），往上叠一层取色色晕。整块幕布有了颜色，
+   浮层四周才不是「掉进黑洞」，而是「压在一块带颜色的玻璃上」 */
+body[data-fx="high"] .overlay {
+  background-color: rgba(4, 4, 6, .46);
+  background-image:
+    radial-gradient(58% 54% at 10% 0%, rgba(var(--tint-1, 112, 146, 255), .34), rgba(var(--tint-1, 112, 146, 255), 0) 72%),
+    radial-gradient(54% 50% at 92% 100%, rgba(var(--tint-2, 255, 108, 166), .26), rgba(var(--tint-2, 255, 108, 166), 0) 74%),
+    radial-gradient(46% 42% at 62% 48%, rgba(var(--tint-3, 108, 240, 226), .16), rgba(var(--tint-3, 108, 240, 226), 0) 76%);
+  -webkit-backdrop-filter: blur(26px) saturate(1.18);
+  backdrop-filter: blur(26px) saturate(1.18);
+}
+
+/* 2026-10-30：浮层背景 = 首页下滑后那面磨砂墙（用户反馈设置页 / 源配置的
+   背景「又暗又不通透」）。
+   原来 .overlay 只有「.46 黑 + 取色色晕」，背后再亮的剧照也被压成一层泥。
+   这里把当前轮播剧照（app.js setWall 写进 --wall-src 的原图地址）铺满整屏，
+   模糊/亮度/饱和度和首页 is-thumb 同一档 —— 浮层就压在同一面亮墙上。
+   拿不到这个变量时这一层是空的，浮层自动退回上面的黑幕 + 色晕，不会变白板。
+   注意：filter 只能挂在这一层 ::before 上，挂到 .overlay 会把里面的面板一起糊掉。 */
+body[data-fx="high"] .overlay::before {
+  content: '';
+  position: absolute;
+  top: -2%;
+  right: -2%;
+  bottom: -2%;
+  left: -2%;
+  z-index: 0;
+  background-image: var(--wall-src, none);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  -webkit-filter: blur(10px) saturate(1.15) brightness(.94);
+  filter: blur(10px) saturate(1.15) brightness(.94);
+  transform: translateZ(0);
+  pointer-events: none;
+}
+/* 壁纸层是浮层的第一个子盒子，面板要明确压在它上面 */
+body[data-fx="high"] .overlay > .sheet {
+  position: relative;
+  z-index: 1;
+}
+/* 搜索浮层：底色仍是那档近实黑（.80），色晕压在它下面当「染色玻璃」，
+   顶边一道 1px 内高光 —— 玻璃的厚度感全靠这条亮线，模糊只是加分项 */
+body[data-fx="high"] .search-sheet {
+  background-color: rgba(15, 15, 19, .80);
+  background-image:
+    radial-gradient(120% 92% at 6% -4%, rgba(var(--tint-1, 112, 146, 255), .26), rgba(var(--tint-1, 112, 146, 255), 0) 64%),
+    radial-gradient(110% 88% at 98% 104%, rgba(var(--tint-2, 255, 108, 166), .20), rgba(var(--tint-2, 255, 108, 166), 0) 66%);
+  border-color: rgba(255, 255, 255, .13);
+  -webkit-backdrop-filter: blur(52px) saturate(1.5);
+  backdrop-filter: blur(52px) saturate(1.5);
+  box-shadow:
+    0 4rem 10rem rgba(0, 0, 0, .62),
+    inset 0 .12rem 0 rgba(255, 255, 255, .12);
+}
+
+/* 源配置浮层（整墙海报页）同款 */
+body[data-fx="high"] .sources-sheet {
+  background-color: rgba(15, 15, 19, .82);
+  background-image:
+    radial-gradient(120% 92% at 8% -4%, rgba(var(--tint-1, 112, 146, 255), .22), rgba(var(--tint-1, 112, 146, 255), 0) 64%),
+    radial-gradient(110% 88% at 98% 104%, rgba(var(--tint-2, 255, 108, 166), .16), rgba(var(--tint-2, 255, 108, 166), 0) 66%);
+  border-color: rgba(255, 255, 255, .11);
+  -webkit-backdrop-filter: blur(46px) saturate(1.4);
+  backdrop-filter: blur(46px) saturate(1.4);
+  box-shadow:
+    0 4rem 10rem rgba(0, 0, 0, .6),
+    inset 0 .12rem 0 rgba(255, 255, 255, .11);
+}
+
+/* 搜索页里的「内层玻璃」：键盘盘面与结果列表本来只是一层 5% 白，
+   压在玻璃上等于没画。加亮一档 + 一道内高光，两层玻璃才有纵深。
+   （不加模糊加深：不支持 backdrop-filter 的机器上那是纯亏） */
+body[data-fx="high"] .kb-panel,
+body[data-fx="high"] .result-list {
+  background: rgba(255, 255, 255, .075);
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow: inset 0 .1rem 0 rgba(255, 255, 255, .10);
+}
+/* 键盘键也抬一档：深盘面上的键帽看得清边界，才像「实体的东西」 */
+body[data-fx="high"] .kb-key {
+  background: rgba(255, 255, 255, .11);
+  box-shadow: inset 0 .1rem 0 rgba(255, 255, 255, .07);
+}
+/* 2026-10-30：上面这条把焦点样式整条盖掉了 —— 它的优先级是 (0,2,1)，
+   比盘里的 `.kb-key.is-focused`（0,2,0）高一级，又是后加载的 fx.css，
+   于是完整特效档下焦点键只剩 1.05 的缩放：白底、深字、外投影全没生效，
+   遥控一进搜索页几乎看不出光标在哪。
+   这里用同档优先级把焦点态补回来（浅色主题有 (0,3,1) 的规则，仍然压得住）。
+   主按钮「搜索」本来就是白底白键，焦点态换成品牌绿，才和没焦点时有区别。 */
+body[data-fx="high"] .kb-key.is-focused {
+  background: #fff;
+  color: #101013;
+  box-shadow: 0 .8rem 1.8rem rgba(0, 0, 0, .38);
+}
+body[data-fx="high"] .kb-key.is-accent.is-focused {
+  background: #A8F73C;
+  color: #101013;
+}
+
+/* ==========================================================================
+   2.9 完整特效：详情页的色晕 + 玻璃
+   --------------------------------------------------------------------------
+   详情页底色是「这张海报放大糊掉」，scrim 又压了 .70 的黑 —— 左边的线路
+   chip、右边的影片信息网格都是 7~10% 的白贴在上面，像几张灰纸。
+     1) 色晕直接叠进 .detail-scrim 自己的背景列表（它盖在幕布之上）；
+     2) chip / 信息网格补内高光 + 提亮，边界才立得起来。
+   ========================================================================== */
+body[data-fx="high"] .detail-scrim {
+  background-image:
+    radial-gradient(46% 42% at 8% 6%, rgba(var(--tint-1, 112, 146, 255), .34), rgba(var(--tint-1, 112, 146, 255), 0) 72%),
+    radial-gradient(44% 40% at 92% 92%, rgba(var(--tint-2, 255, 108, 166), .26), rgba(var(--tint-2, 255, 108, 166), 0) 74%),
+    linear-gradient(to right, rgba(6, 7, 9, .70) 0%, rgba(6, 7, 9, .48) 46%, rgba(6, 7, 9, .30) 100%),
+    linear-gradient(to top, rgba(6, 7, 9, .86) 0%, rgba(6, 7, 9, .10) 46%, rgba(6, 7, 9, .02) 100%);
+  background-color: transparent;
+}
+body[data-fx="high"] .media-grid,
+body[data-fx="high"] .dl-chip:not(.is-on),
+body[data-fx="high"] .detail-tag {
+  box-shadow: inset 0 .1rem 0 rgba(255, 255, 255, .16);
+}
+body[data-fx="high"] .dl-chip:not(.is-on) { background: rgba(255, 255, 255, .14); }
+body[data-fx="high"] .media-grid { background: rgba(255, 255, 255, .11); }
+
+/* --------------------------------------------------------------------------
+   3. 低：全关
+   注意：不能关 box-shadow —— 遥控光标（.is-focused）靠它画外框，关掉光标就看不见了
+   -------------------------------------------------------------------------- */
+body[data-fx="low"] *,
+body[data-fx="low"] *::before,
+body[data-fx="low"] *::after {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+
+/* 2026-10-30：上面那条会让首页 Hero 的白字在亮剧照上彻底糊掉（唐朝诡事录
+   这种大面积红/白的剧照实测看不清）。Hero 只有副标 + meta + 简介三行，
+   数量固定、不随海报墙涨，这里单独补回一层小半径硬影（成本可忽略）。
+   片名主标是 background-clip:text 的渐变字，加 text-shadow 会把笔画压暗，
+   所以这里不给它加影，只处理副标和两行白字。 */
+body[data-fx="low"] #screen-home .logo-sub,
+body[data-fx="low"] #screen-home .hero-meta,
+body[data-fx="low"] #screen-home .hero-desc {
+  text-shadow: 0 .1rem .3rem rgba(0, 0, 0, .96) !important;
+}
+/* 片名图只有一张、且整片静态，给它留一层小半径投影不心疼；
+   不补的话亮剧照上白色 logo 的笔画会和背景糊在一起 */
+body[data-fx="low"] #screen-home .hero-logo-img {
+  filter: drop-shadow(0 .12rem .4rem rgba(0, 0, 0, .72)) !important;
+}
+
+/* 2026-10-29 三次修正：这里的 background-image:none 必须删 ——
+   它会把 wallGradient 写在容器上的取色色晕内联样式一起杀掉（!important
+   压过内联），低档背景就变回黑。低档现在就是要用容器背景显示色晕。 */
+body[data-fx="low"] #screen-home .home-wall {
+  filter: none !important;
+  background-color: #101014 !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+/* 2026-10-29 二次修正：聚焦缩放必须保留 —— 低档关掉它之后遥控光标
+   几乎不可辨（用户实测反馈）。缩放只重绘选中那一张卡，成本可控；
+   低档下没有 transition，缩放是瞬间到位，但位置指示没问题。 */
+
+/* 低档关掉海报卡片的阴影（每张一个 0.5rem 模糊投影，几十张叠起来很贵） */
+body[data-fx="low"] .poster-card,
+body[data-fx="low"] .s-card,
+body[data-fx="low"] .poster-art { box-shadow: none !important; }
+
+/* --------------------------------------------------------------------------
+   2026-10-29 极简性能档追加。
+   真机（极米 Chrome 62 / Mali-G51）逐项剥离实测：大面积 GPU filter 与
+   渐变是滚动底噪的大头。低档关特效，但背景不能是死黑 ——
+   模糊已在 wallThumb 里烘进缩图，墙保留下来几乎零成本
+   （实测：单层无 filter 16.8ms vs 整墙隐藏 16.5ms），
+   所以低档把这块「假模糊」当背景：彩色雾面 + 平色压暗保证文字可读。
+   poster-shade 保留：它是海报标题的可读性底，不算特效。
+   -------------------------------------------------------------------------- */
+/* 墙改 fixed 铺满一屏：色晕永远相对视口取位，滚到哪都在，
+   不会像 absolute 那样色晕留在页首、滚下去只剩深色底。
+   fixed 在 Chrome 62 里只要祖先没有 transform/filter 就相对视口定位，
+   #stage/.app/.screens 都没有，安全。 */
+body[data-fx="low"] #screen-home .home-wall {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+}
+/* 墙上只盖一层很淡的压暗（.22）：低档的色晕本来就是给整屏上色的，
+   压狠了又变回黑背景（上一版 .45 + rows .35 双层叠加就是这个效果） */
+body[data-fx="low"] #screen-home .home-wall::after {
+  background: rgba(7, 7, 10, .22) !important;
+}
+/* rows 几乎透明：海报卡自身是实色的，行标题的白字靠色晕里留下的深部兜底。
+   2026-10-30：原来是整块实色 .18，rows 的顶边（587）因此是一条「0 → .18」
+   的硬台阶 —— 用户红框圈的就是这道边。改成从上往下渐增：顶部 0，
+   9rem 之后才到原来的 .18，边界处没有落差。 */
+body[data-fx="low"] #screen-home .rows {
+  background: linear-gradient(to bottom,
+    rgba(7, 7, 10, 0) 0,
+    rgba(7, 7, 10, .04) 2rem,
+    rgba(7, 7, 10, .10) 5rem,
+    rgba(7, 7, 10, .16) 9rem,
+    rgba(7, 7, 10, .19) 16rem,
+    rgba(7, 7, 10, .20) 100%) !important;
+}
+body[data-fx="low"] .hero-art { background: none !important; }
+/* 2026-10-29 修正：低档必须保留 hero-bg 的 mask 渐变 ——
+   它负责把轮播剧照在底边淡出到色晕背景里，关掉就是一条拦腰硬边
+   （用户截图圈出的那条）。mask 只影响一次栅格化，不进每帧预算，不算特效。 */
+/* 低档同样要深尾淡出（2026-10-29 二轮：MuMu 上特效=低，用户红框反馈的就是
+   低档曲线 —— .75→0 的线性尾太浅，画中光带在标题区还剩一半亮度） */
+/* 低档同一条曲线形状（去掉平台、单调加速），只是坡度略陡一点：
+   低档的墙是纯色晕，没有细节，淡出太慢反而会露出一层「剧照贴纸」的边。 */
+body[data-fx="low"] #screen-home .hero-bg {
+  -webkit-mask-image: linear-gradient(180deg,
+    #000 0%,
+    rgba(0, 0, 0, .99) 45%,
+    rgba(0, 0, 0, .965) 58%,
+    rgba(0, 0, 0, .92) 68%,
+    rgba(0, 0, 0, .84) 77%,
+    rgba(0, 0, 0, .72) 84%,
+    rgba(0, 0, 0, .56) 90%,
+    rgba(0, 0, 0, .38) 94%,
+    rgba(0, 0, 0, .2) 97%,
+    rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg,
+    #000 0%,
+    rgba(0, 0, 0, .99) 45%,
+    rgba(0, 0, 0, .965) 58%,
+    rgba(0, 0, 0, .92) 68%,
+    rgba(0, 0, 0, .84) 77%,
+    rgba(0, 0, 0, .72) 84%,
+    rgba(0, 0, 0, .56) 90%,
+    rgba(0, 0, 0, .38) 94%,
+    rgba(0, 0, 0, .2) 97%,
+    rgba(0, 0, 0, 0) 100%);
+}
+/* 其它装饰性阴影（顶栏胶囊、分隔线之类）一并关掉；
+   .is-focused 的外圈光标靠 box-shadow 画，排除掉 */
+body[data-fx="low"] *:not(.is-focused) { box-shadow: none !important; }
+/* 详情页背景：兼容模式也给磨砂底。
+   以前这里是 background-image:none —— 把 frostDetailBg 烘焙好的糊图一起
+   干掉了，低档详情页只剩黑底 + 色晕。那张糊图是 canvas 一次性下采样 +
+   插值放大的静态纹理（app.js wallThumb），不挂 CSS 滤镜、每帧零开销，
+   正好是低档能负担的「毛玻璃」。亮度/饱和度在烘焙时就做过了，
+   低档不再补 filter，靠 .detail-scrim 那层压暗保证文字对比度。 */
+
+/* 放映厅：兼容模式（原「低」）的背景改成和首页「往下滑之后」同一套 ——
+   深色底 + 取色色晕（色晕由 JS 写成 .hall-wall 的内联 background-image，
+   所以这里绝对不能写 background-image: none !important，那会把它一起干掉，
+   跟首页低档那次踩的是同一个坑）。
+   同时把 blur/scale 清掉：低档本来就不挂 GPU 滤镜，留着只是白算。 */
+body[data-fx="low"] #screen-hall .hall-wall {
+  filter: none !important;
+  transform: none !important;
+  background-color: #101014 !important;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* 兼容模式：全屏歌词页底部那条 60fps 音阶律动直接不画。
+   JS 侧 lcWaveStart / 帧循环已经提前退出，这里再兜底把画布藏掉，
+   免得留一层空 canvas 继续占一次合成。 */
+body[data-fx="low"] #lc2-wave { display: none !important; }
+
+/* 兼容模式：歌词页的磨砂底不许被上面那条「filter 全关」一起干掉。
+   .lc2-frost 是一张已经下采样过的位图（老内核没有 ctx.filter 时只有
+   240px 的底图再拉伸），原本靠这层 10px CSS 模糊兜成雾；一关掉就露出
+   大块马赛克 —— 用户反馈的「背景特别糊」就是这个。
+   它是一次性画好的静态位图，这层滤镜只算一次，不占逐帧预算。 */
+body[data-fx="low"] .lc2-frost {
+  filter: blur(10px) saturate(1.1) brightness(1) !important;
+}
+
+/* 上一档残留的 is-thumb 会把背景size 改成 100% 100%（拉伸缩图），低档要盖回去 */
+body[data-fx="low"] #screen-hall .hall-wall.is-thumb {
+  background-size: cover;
+  transform: none !important;
+}
+
+/* 放映厅：完整特效 —— 缩图墙要重新糊起来。
+   .hall-wall.is-thumb 是给低档省 GPU 用的（关 blur + 把图拉成 100% 100%），
+   但高档也跟着命中，结果就是一张被拉变形的原尺寸剧照，
+   毛玻璃没了 —— 用户看到的就是这个。这里把 blur 和等比铺满补回来。
+   2026-10-30 对齐首页：原来这里是 blur(52px) brightness(.44)，糊成一片灰雾、
+   还压暗到看不清色块。首页完整特效实际生效的只有
+   `blur(10px) saturate(1.15)`（缩图里已经烘了 brightness(.94)，
+   而且 fx.css 开头把首页的黑罩/黑渐变全设成 none），所以首页下滑后
+   是「满亮度的透亮磨砂」。放映厅要对齐就一个字都不能多：
+   这里也不能再补 brightness，否则比首页暗一档，看着就是灰的。 */
+body[data-fx="high"] #screen-hall .hall-wall.is-thumb {
+  -webkit-filter: blur(10px) saturate(1.15);
+  filter: blur(10px) saturate(1.15);
+  transform: translateZ(0) scale(1.04);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* ==========================================================================
+   4. 首页磨砂过渡「台阶」下移 180px
+   --------------------------------------------------------------------------
+   台阶是什么：hero 的剧照层（.hero-bg）带一条 mask 渐变，从 68% 高度开始
+   往下淡出，露出身后的磨砂墙。淡到一半（alpha≈.5）的位置就是肉眼看到的
+   那条分界线。极米 1080p 实测在 CSS y≈583（设备 875）——正好压在海报行
+   标题上，所以看起来像一级台阶。
+   分界点固定落在 hero 高度的 92%（mask 的 68%/88%/100% 三个 stop 决定的），
+   所以把 hero 拔高就能把台阶整体推下去：
+     台阶位移 = 0.92 × Δhero
+     要下移 180 设备像素 = 120 CSS px → Δhero = 120 / 0.92 ≈ 130px ≈ 10.2rem
+   hero 拔高后 .rows 会被顶下去，所以 margin-top 同步再减 10.2rem，
+   海报行的位置一个像素都不动；右侧轮播圆点的 46% 也要换成固定值。
+   ========================================================================== */
+#screen-home .hero { height: calc(var(--stage-h, 56.25rem) * .88 + 10.2rem); }
+/* 第十节：首屏这一行整体下移 50px（3.90625rem）——海报露出从 ~120px 收到 ~70px；
+   分区标题在 screens.css 末尾对所有行再统一 +10px（累计 60px）
+   2026-10-29 再修：参考图052 露出 = 11.6% 屏高（探针实测 9.9%），
+   整行再上移 0.94rem（18px@1080） */
+#screen-home .rows { margin-top: calc(-6.6rem - 10.2rem + 3.90625rem - 0.94rem); }
+#screen-home .hero-bars { top: 22.77rem; }
+/* .hero 是 flex + justify-content:center，拔高之后文案块会跟着往下走，
+   用 transform 顶回去（不参与布局，不会连带影响别的元素） */
+#screen-home .hero-content { transform: translateY(-10.2rem); }
+
+/* 台阶本身再软化一档：把 88% 那个 stop 的 alpha 从 .75 降到 .62，
+   让最后 12% 的落差从 0.75 变成 0.62，肉眼几乎看不出折点 */
+/* 台阶位置：整条过渡带压进「首排海报露出部分」，中线落在海报的 Y 中点上。
+   实测（1360×765）：hero-bg 底边 471.9、首排海报顶边 351.6（= 100% - 8.85rem）、
+   露出部分约 5.6rem 高。
+   起点 9.24rem、终点 4.54rem（2026-10-29：海报行上移 0.94rem 后同步外扩，
+   保持「起点 = 海报顶下 14px、终点 = 视口底上 3px」的相对关系不变）。 */
+/* 台阶再软化：拉长淡出带 + 加两档中间 stop 做缓动。
+   旧版淡出带 9.24→4.54rem 只有 4.7rem（60px），清晰剧照到磨砂墙之间
+   是一条肉眼可见的割裂线（用户 17:06 截图圈出的那条）。
+   现在 14→2.5rem 共 11.5rem（147px@720），跨过海报标题整块区域，
+   中间 .72/.38 两档把线性淡出改成缓动曲线，斜率不再突变。
+   真机几何（1280×720）：hero 底 764、rows 顶 587、标题 600-622、海报顶 636 ——
+   淡出起点 585 正好压在 rows 顶，终点 732 在视口外，剧照全程渐进消失。 */
+/* 台阶软化第 2 轮（用户 17:58 反馈红框处仍有「残留条带」）：
+   排查确认那两条亮带是鬼灭之刃原画自带的横向光带（其它帧同位置没有，
+   DOM 探针也无任何元素），但淡出不够深导致光带像 UI 瑕疵。
+   再加深提前：1.0 只保留到 100%-15rem，标题区（rows 顶下方）alpha 已降到
+   ≈.5，海报露出区基本只剩磨砂墙 —— 画中光带在进入标题区前就被淡掉大半。 */
+/* 台阶软化第 3 轮（2026-10-30 用户反馈「一整条横线」）：
+   上面两轮把折点越推越低，但曲线形状一直没变 —— 前段是一个 alpha 恒定
+   1.0 的**平平台**，到某个 y 才突然开始往下掉。平台与斜坡的交点处斜率
+   从 0 跳到最大，人眼把这条「拐点」读成一条横线，也就是红框里那道台阶。
+   所以这一版不再调位置，改曲线的**形状**：把平台削掉，从 38% 就开始以
+   极小斜率下滑（每 10% 只掉 1%~5%），一路单调加速，到视口底部正好落到
+   ≈.37。整条曲线没有一处斜率突变，视觉上就是「越往下越暗」，没有起点。
+   真机几何（1280×720 / hero 764）：视口底 720 = 94.2% → alpha ≈.37；
+   海报卡顶 636（83%）→ alpha ≈.74；rows 顶 587（77%）→ alpha ≈.83。 */
+#screen-home .hero-bg {
+  -webkit-mask-image: linear-gradient(180deg,
+    #000 0%,
+    rgba(0, 0, 0, .995) 38%,
+    rgba(0, 0, 0, .975) 50%,
+    rgba(0, 0, 0, .94) 60%,
+    rgba(0, 0, 0, .89) 70%,
+    rgba(0, 0, 0, .81) 78%,
+    rgba(0, 0, 0, .70) 85%,
+    rgba(0, 0, 0, .58) 90%,
+    rgba(0, 0, 0, .40) 94%,
+    rgba(0, 0, 0, .22) 97%,
+    rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg,
+    #000 0%,
+    rgba(0, 0, 0, .995) 38%,
+    rgba(0, 0, 0, .975) 50%,
+    rgba(0, 0, 0, .94) 60%,
+    rgba(0, 0, 0, .89) 70%,
+    rgba(0, 0, 0, .81) 78%,
+    rgba(0, 0, 0, .70) 85%,
+    rgba(0, 0, 0, .58) 90%,
+    rgba(0, 0, 0, .40) 94%,
+    rgba(0, 0, 0, .22) 97%,
+    rgba(0, 0, 0, 0) 100%);
+}
+
+/* ==========================================================================
+   5. 磨砂墙跟随轮播：图片挂到两个子层上，用 opacity 交叉淡入
+   --------------------------------------------------------------------------
+   背景图（background-image）没有可过渡的属性，换图只能硬切。所以墙里放
+   .wall-a / .wall-b 两层，各自只有 24×14 的缩图（见 app.js wallThumb），
+   换片时新图塞进隐藏那层、只过渡 opacity —— 一次 0.65s 的合成动画，
+   不重绘任何位图。
+   两层都提成独立合成层（translateZ(0)）：否则这么大的面每帧都要跟着主
+   图层重绘一遍；也没有挂整屏 filter —— 46px 整屏模糊的代价见版本说明第三节。
+   父层（.home-wall）自己不再挂 background-image / filter：
+   原图 + 46px 模糊只在 .is-raw 兜底时出现（缩图没生成出来的那一瞬间）。
+   ========================================================================== */
+#screen-home .home-wall {
+  filter: none !important;
+  transform: none !important;
+}
+/* 容器上的图片背景一律剥掉（图在 .wall-layer 子层上）。
+   低档例外：它的容器背景是取色色晕（app.js wallGradient 写入的内联样式），
+   那条内联样式必须能活下来。 */
+body:not([data-fx="low"]) #screen-home .home-wall {
+  background-image: none !important;
+}
+#screen-home .home-wall .wall-layer {
+  /* 2026-10-30：原来这层是 absolute inset:0，等于把墙铺满整条滚动内容
+     （实测 1280×2639），配 background-size:100% 100% 就是把 16:9 的底图
+     硬扯高 3.6 倍 —— 用户说的「往下滑底图被竖向拉长了」。
+     现在改成贴合视口（1280×720 舞台）的固定层 + cover：
+     缩图本身就是 1280×720，cover 下正好 1:1 映射，不缩放也不拉伸，
+     且不再跟着内容滚动，下滑时墙面稳定贴屏。 */
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  background-position: 50% 50%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity .65s linear;
+  /* 2026-10-29 真机（极米 Chrome 62 / Mali-G51）实测：这两个全屏层上的
+     filter: blur(6px) 吃掉 ~12ms/帧，双层交叉淡化再吃 ~10ms/帧，
+     滚动帧间隔从 38ms 涨到 17ms 的差全在这。现在模糊在 wallThumb 里
+     用 canvas 降采样-回升采样烘进 JPEG，CSS 一律不再挂 filter。
+     will-change 也删掉：它让两层永远常驻合成层，白占一层 1080p 纹理。 */
+  transform: translateZ(0) scale(1.04);
+}
+#screen-home .home-wall .wall-layer.is-on { z-index: 2; opacity: 1; }
+#screen-home .home-wall .wall-layer.is-raw {
+  background-size: cover;
+  filter: blur(46px) saturate(1.5) brightness(.95);
+  transform: translateZ(0) scale(1.24);
+  transform-origin: center top;
+}
+/* 2026-10-29 三次修正：低档背景不用图片，改「取色色晕」——
+   app.js wallColors 从轮播剧照提取 3 个主色，wallGradient 生成音乐页同款的
+   径向色晕 + 深色底，内联写在墙容器上。图片层整个隐藏：
+   纯 CSS 渐变没有图片解码、没有大纹理，成本比图片层还低一截，
+   且换片时跟着换色。下面是取色失败 / 未加载时的默认色板（同音乐页）。
+   注意 background-image 不能带 !important —— 要让位给内联的取色结果。 */
+body[data-fx="low"] #screen-home .home-wall .wall-layer { display: none !important; }
+body[data-fx="low"] #screen-home .home-wall {
+  background-image:
+    radial-gradient(75% 65% at 16% 6%, rgba(96, 132, 255, .85), rgba(96, 132, 255, 0) 74%),
+    radial-gradient(70% 60% at 86% 90%, rgba(255, 108, 166, .70), rgba(255, 108, 166, 0) 74%),
+    radial-gradient(60% 52% at 55% 46%, rgba(110, 240, 224, .50), rgba(110, 240, 224, 0) 76%),
+    linear-gradient(160deg, #0d1017 0%, #10141d 50%, #0a0c11 100%);
+}
+
+/* ==========================================================================
+   6. 全局字面补偿：设备上的中文字体在行盒里偏上
+   --------------------------------------------------------------------------
+   实测（MuMu / Android WebView，1rem = 10.667px、导航 1.35rem）：
+     · 行盒本身是居中的（flex 上下留白相等：4.7px / 4.8px）；
+     · 但字形墨迹的中心比行盒中心高约 .075em —— 汉字墨迹只占 em 的
+       下 0.10em 到上 0.85em，而降部留了 0.25em，多出来的空白把字顶了上去；
+     · 参考图里文字是「墨迹居中」，上下留白几乎相等（实测 34 / 31）。
+   所以统一把字面下移 .07em。两条路径，都不改布局：
+     · 块级文字（标题 / 简介 / 片名）：position:relative + top，不占位；
+     · 定高按钮 / 胶囊：padding-top 给两倍 —— 定高 + 居中的内容只会下移一半。
+   为什么用 :where()：它特异度为 0，任何组件自己写过的 position / top / padding
+   都会盖掉它，等于「只在没人管的地方生效」，不会和现有排版打架。
+   ========================================================================== */
+:where(h1, h2, h3, h4, h5, h6, p, strong, small, figcaption, blockquote, dt, dd) {
+  position: relative;
+  top: .07em;
+}
+:where(.hero-meta, .resume-name, .resume-left) {
+  position: relative;
+  top: .07em;
+}
+:where(.nav-item, .clock-pill, .source-pill, .chip-btn, .sheet-btn, .cache-btn,
+       .fb-btn, .guide-btn, .btn-play, .hud-pill, .dav-pill) {
+  padding-top: .14em !important;
+}
+
+/* ==========================================================================
+   设置 · 首页海报展示关闭（body.no-rail）
+   --------------------------------------------------------------------------
+   .rows 里是「继续观看 + 豆瓣热播 / 站点推荐」整块海报区，关掉时一起收起，
+   主页只剩上半屏剧照轮播。三个联动点：
+   1) hero 从原来的 88vh+10.2rem 撑满整屏，否则下面会空出一条背景；
+   2) hero-bg 的 mask 由末尾「剧照任何时候铺满整屏」一节统一处理，
+      两种状态下取景一致，这里不用再单独关；
+   3) hero-content 的 -10.2rem 位移（为海报行腾位置）同样回零，
+      内容按原来的 40vh 起排，视觉重心跟开启时保持一致。
+   ========================================================================== */
+body.no-rail #screen-home .rows { display: none !important; }
+body.no-rail #screen-home .hero { height: 100vh; min-height: 100vh; }
+body.no-rail #screen-home .hero-content { transform: translateY(0); padding-bottom: 0; }
+
+/* ==========================================================================
+   兼容模式 · 「低消耗的丝滑」（2026-10-29 四轮）
+   --------------------------------------------------------------------------
+   上一版把 animation 和 transition 一起 none 掉了，代价是所有动效同时消失：
+   切屏硬切、焦点缩放瞬跳、按钮反色瞬变 —— 用户反馈「整体有点生硬」。
+   但「生硬」和「省」不是同一件事，真正贵的是这三类：
+     1) 大面积 GPU filter / backdrop-filter（磨砂墙，真机实测 21ms/帧）
+     2) 大半径模糊阴影的过渡（box-shadow 过渡 = 每帧重算一次高斯卷积）
+     3) 大面积渐变重绘（rows / hero / 磨砂底）
+   而下面这些在合成器上几乎不花钱：
+     · opacity 变化 —— 纯合成通道，不进重绘
+     · 已在独立图层的元素做 transform —— .poster-card.is-focused 本来就有
+       will-change: transform，缩放只是纹理变换，不重栅格化
+     · 小面积 background-color / color —— 一个胶囊、一张卡
+   所以改成「白名单」：默认仍然全关，只放行上述几类，时长压到 100~160ms。
+   判断标准不是「是不是特效」，而是「这一帧要不要重画像素」。
+   ========================================================================== */
+
+/* 1) 切屏淡入 —— 最便宜的一条丝滑，纯 opacity，全屏约 10 帧。
+      没有它切屏就是硬切，这是「界面切换生硬」的主因。 */
+body[data-fx="low"] .screen.is-active {
+  animation: screen-in .16s linear both !important;
+}
+
+/* 2) 浮层 / 弹层淡入淡出 —— 同样只有 opacity */
+body[data-fx="low"] .overlay { animation: overlay-in .15s linear both !important; }
+body[data-fx="low"] .overlay.is-leaving { animation: overlay-out .18s linear both !important; }
+
+/* 2.1) 面板本身也要动。上面只放行了幕布，面板还是「瞬间出现 / 瞬间消失」：
+      用户反馈「按搜索直接全屏、按返回直接没影，太突兀」就是这一条造成的。
+      面板的 transform 由合成器做（一次性栅格化），不进逐帧重绘；
+      时长比高档压短一档。退场清 DOM 的时机不再写死，由 app.js 等 animationend。 */
+body[data-fx="low"] .sheet {
+  animation: sheet-in .22s var(--ease) both !important;
+}
+body[data-fx="low"] .overlay.is-leaving .sheet {
+  animation: sheet-out .2s var(--ease-soft) both !important;
+}
+
+/* 3) 加载中的呼吸指示。停掉它页面在等数据时完全没有反馈，看着像卡死；
+      它只是小面积 opacity 循环，几乎免费。 */
+body[data-fx="low"] .source-pill.is-loading .src-dot { animation: srcPulse 1s infinite !important; }
+body[data-fx="low"] .chip-btn.chip-lx.is-busy { animation: lx-breath 1.4s ease-in-out infinite !important; }
+
+/* 4) 焦点反馈：只放行 transform + 颜色。
+      绝对不能用 `all`，也绝不能带 box-shadow —— 焦点光晕是
+      `0 0 0 1px + --focus-glow`，过渡它等于每帧做一次模糊卷积，
+      这是本档唯一会真花钱的过渡，必须挡在外面。 */
+body[data-fx="low"] .poster-card,
+body[data-fx="low"] .s-card,
+body[data-fx="low"] .btn-play,
+body[data-fx="low"] .btn-round,
+body[data-fx="low"] .nav-item,
+body[data-fx="low"] .nav-search,
+body[data-fx="low"] .hud-pill,
+body[data-fx="low"] .discover-pill,
+body[data-fx="low"] .result-row,
+body[data-fx="low"] .kb-key,
+body[data-fx="low"] .sugg-tab,
+body[data-fx="low"] .sheet-btn,
+body[data-fx="low"] .chip-btn,
+body[data-fx="low"] .fb-btn {
+  transition: transform .11s ease-out, background-color .11s ease-out, color .11s ease-out !important;
+}
+
+
+/* 5) 首页轮播进度条。上面 `animation: none` 把 hb-fill 的 heroFill 一起停掉了：
+      长条里那截白色永远停在 scaleY(0)，看起来就是「进度条不动了」。
+      它只是单元素的 scaleY（.hero-bar 本身 contain: paint，独立合成层），
+      十秒内不牵动画面其它部分，几乎零成本，必须放行。
+      注意 `animation: none !important` 连 duration 一起归零了，
+      所以时长也得写回来（= app.js 的 HERO_MS，10 秒；改那边记得同步这里）。 */
+body[data-fx="low"] .hero-bar .hb-fill {
+  animation-name: heroFill !important;
+  animation-duration: 10000ms !important;
+  animation-timing-function: linear !important;
+  animation-fill-mode: forwards !important;
+}
+
+/* ==========================================================================
+   共享焦点环（兼容模式专用，逻辑在 js/focus.js）
+   --------------------------------------------------------------------------
+   原来每个卡片自己用 box-shadow 画描边：换焦点是「旧框消失 + 新框出现」，
+   两个框之间没有任何连续关系，观感就是光标瞬跳。
+   这里换成「一个框在屏幕上滑过去」：
+     · 只有 1 个元素、1 个合成层；位置变化只写 transform，不进重绘
+     · 尺寸与圆角在切换瞬间设定（一次 layout，absolute 元素不影响文档流）
+     · 只在卡片类元素上启用（poster-card / s-card）；按钮胶囊仍用各自的原样式
+   z-index 40：压在卡片（is-focused z-index 6）之上，低于浮层（100）。
+   ========================================================================== */
+.focus-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  pointer-events: none;
+  border-radius: .9rem;
+  /* 只画描边（spread-only，没有模糊半径）：环每帧都在跟光标移动，
+     带 1.8rem 模糊的话就是每帧一次高斯卷积 —— 真机实测 p50 从 5ms 掉到 32ms。
+     纯 spread 的描边重绘成本接近画一个圆角矩形边框。 */
+  box-shadow: 0 0 0 .14rem rgba(255, 255, 255, .92),
+              0 0 0 .34rem rgba(255, 255, 255, .12);
+  opacity: 0;
+  /* 不写 will-change：那会让这个层常驻显存。
+     下面有 transform 过渡，Chrome 会在过渡期间自动提层，够用。 */
+  transform: translate3d(0, 0, 0);
+  transition: transform .13s cubic-bezier(.22, .8, .3, 1), opacity .12s linear;
+}
+.focus-ring.is-on { opacity: 1; }
+/* 滚动中淡出：逐帧追卡片在极米上实测把滚动 p50 从 5ms 推到 34ms，
+   停下来 130ms 后再定位淡入（见 focus.js 的 ringTrack） */
+.focus-ring.is-on.is-scrolling { opacity: 0; }
+/* 滚动结束重新定位时要「贴上」，不能带过渡（否则框会从旧位置滑过来） */
+.focus-ring.is-tracking { transition: none; }
+
+/* 白名单放行：环自己的过渡必须留着，不然它就是死的 */
+body[data-fx="low"] .focus-ring {
+  transition: transform .13s cubic-bezier(.22, .8, .3, 1), opacity .12s linear !important;
+}
+body[data-fx="low"] .focus-ring.is-tracking {
+  transition: none !important;
+}
+
+/* 环关闭时的兜底（body.no-ring）：
+   兼容模式下 `box-shadow: none !important` 会把焦点卡的描边一起干掉，
+   只剩缩放，光标不够醒目。这里补一条「可插值的纯描边」——
+   非焦点态写成 0 尺寸的透明环，box-shadow 才能从它过渡到实描边
+   （none 不能插值，会瞬跳）。纯 spread 没有模糊半径，重绘接近边框。 */
+body[data-fx="low"].no-ring .poster-card,
+body[data-fx="low"].no-ring .s-card {
+  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0) !important;
+  transition: transform .11s ease-out, box-shadow .12s ease-out !important;
+}
+body[data-fx="low"].no-ring .poster-card.is-focused,
+body[data-fx="low"].no-ring .s-card.is-focused {
+  box-shadow: 0 0 0 .14rem rgba(255, 255, 255, .9) !important;
+}
+
+/* ==========================================================================
+   2.12 顶栏玻璃 = 透明玻璃（全档位统一，2026-10-30 八调）
+   --------------------------------------------------------------------------
+   材质只有三样：一层淡深色 + 真模糊 + 1px 发丝边。
+   没有左上高光、没有竖向光泽带、没有顶端亮线 / 底端暗线、没有内阴影 ——
+   所以不会出现「水滴」那种凸起的弧面；看着就是一块平贴的玻璃，
+   背景的明暗和走向直接透过来。
+   注意 specificity：顶栏时间胶囊的原规则带 id（#stage .topbar .topbar-right .hud-pill），
+   所以这里必须写同等选择器，否则覆盖不掉它的 --glass 底色。
+   ========================================================================== */
+.capsule,
+.nav-search,
+.discover-pill,
+.clock-pill,
+#stage .topbar .topbar-right .hud-pill {
+  background: var(--hud-glass);
+  border-color: var(--hud-line);
+  -webkit-backdrop-filter: var(--hud-frost-strong);
+  backdrop-filter: var(--hud-frost-strong);
+  box-shadow: 0 .5rem 1.4rem rgba(0, 0, 0, .16);
+}
+
+
+/* 剧照下面那排：播放 + 两颗圆钮现在是同一种「浅白玻璃」。
+   2026-10-30 修正：播放原本还挂着顶栏那套深玻璃，未聚焦时是深褐色一块，
+   旁边两个圆钮却是浅白磨砂 —— 三个按钮并排不同色。现在三者共用
+   base.css 的 --lite-* 变量，未聚焦完全同色，只靠尺寸/字重区分主次；
+   聚焦时才翻成白底反色（见下面两条）。 */
+#screen-home .hero-actions .btn-play {
+  background: var(--lite-glass);
+  border: 1px solid var(--lite-line);
+  color: #fff;
+  -webkit-backdrop-filter: var(--lite-frost);
+  backdrop-filter: var(--lite-frost);
+  box-shadow: 0 .8rem 2.4rem rgba(0, 0, 0, .3), var(--lite-inner);
+  text-shadow: 0 .1rem .26rem rgba(0, 0, 0, .5);
+}
+#screen-home .hero-actions .btn-play svg { filter: drop-shadow(0 .1rem .24rem rgba(0, 0, 0, .55)); }
+/* 聚焦态必须显式写回：上面那条带 id 的选择器比 `.btn-play.is-focused`
+   的权重高，不补这一条的话聚焦时既不变白也没有聚焦投影。 */
+#screen-home .hero-actions .btn-play.is-focused {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+  border-color: transparent;
+  box-shadow: 0 .2rem 0 rgba(0, 0, 0, .18), 0 1.6rem 4rem rgba(0, 0, 0, .5);
+  text-shadow: none;
+}
+#screen-home .hero-actions .btn-play.is-focused svg { filter: none; }
+#screen-home .hero-actions .btn-round.is-focused {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+  border-color: transparent;
+}
+
+/* ==========================================================================
+   2026-10-30 · 首页剧照任何时候都铺满整屏
+   --------------------------------------------------------------------------
+   问题：以前有海报行时 .hero-bg 带一条 mask，从 68%~92% 一路淡到全透明，
+   海报区露出背后的磨砂墙；而 body.no-rail（关掉海报展示）时 hero 是 100vh、
+   mask 被摘掉 —— 同一张剧照在两种状态下「一大一小」，观感完全不同。
+   现在统一成：剧照永远从屏幕顶铺到屏幕底，两种状态都按 100vh 取景。
+   1) 高度取 100vh + 3rem，多出来的 3rem 全在视口下沿之外，下滑时才露出来；
+   2) mask 的淡出起点固定在 100vh —— 静止时屏幕最底一行仍是满亮度，
+      往下滑到海报区时那 3rem 做收边，不会出现一条生硬的裁切线；
+   3) 用 !important 压过上面几档（高/中/低）和浅色主题各自的曲线。
+   ========================================================================== */
+#screen-home .hero-bg {
+  top: 0;
+  bottom: auto;
+  height: calc(100vh + 3rem);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 100vh, rgba(0, 0, 0, 0) 100%) !important;
+  mask-image: linear-gradient(180deg, #000 0, #000 100vh, rgba(0, 0, 0, 0) 100%) !important;
+}
+
+
+/* ==========================================================================
+   2.13 没有 backdrop-filter 的内核（极米投影仪 / Android 8 / Chrome 62，
+   实测 CSS.supports 直接为 false）—— 退到最朴素的透明玻璃
+   --------------------------------------------------------------------------
+   只盖一层 42% 的中性深色 + 1px 发丝边：不贴图、不挂模糊、不加高光、
+   不加内阴影。背景原样透过来 —— 这台机器做得到「透」，做不到「糊」。
+   （以前那版「往胶囊里贴整屏糊图」的做法整段删掉了：图的位置和背景对不上，
+   还会带出彩色斑块，用户的原话是「还不如没改的时候」。）
+   三个可聚焦的按钮必须写 :not(.is-focused)：这条选择器带了 #stage（id），
+   权重高于 base.css 里 `.nav-search.is-focused` 那种两类的规则 —— 不加的话
+   聚焦时白底被这层烟灰盖掉，只剩 base 的反色字，深字压深底就看不清了。
+   ========================================================================== */
+body.no-backdrop #stage .topbar .capsule,
+body.no-backdrop #stage .topbar .nav-search:not(.is-focused),
+body.no-backdrop #stage .topbar .discover-pill:not(.is-focused),
+body.no-backdrop #stage .topbar .topbar-right .hud-pill:not(.is-focused) {
+  background: rgba(18, 19, 22, .42);
+  background-image: none;
+  border-color: rgba(255, 255, 255, .14);
+  box-shadow: none;
+}

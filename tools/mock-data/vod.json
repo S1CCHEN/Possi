@@ -1,0 +1,79 @@
+{
+  "code": 1,
+  "msg": "数据列表",
+  "page": 1,
+  "pagecount": 1,
+  "limit": 24,
+  "total": 6,
+  "list": [
+    {
+      "vod_id": 101,
+      "vod_name": "蜘蛛侠：崭新之日",
+      "vod_sub": "Spider-Man: Brand New Day",
+      "vod_year": "2026",
+      "type_name": "电影",
+      "vod_score": "8.5",
+      "vod_hits": 9840,
+      "vod_remarks": "HD 4K",
+      "vod_pic": "http://127.0.0.1:8899/poster.png",
+      "vod_play_from": "m3u8$$$hls",
+      "vod_play_url": "正片$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8$$$高清$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8",
+      "vod_blurb": "彼得·帕克以蜘蛛侠的身份全职打击犯罪，却发现自己身体发生了无法控制的变化。"
+    },
+    {
+      "vod_id": 102,
+      "vod_name": "亚森·罗宾",
+      "vod_year": "2022",
+      "type_name": "剧集",
+      "vod_score": "8.1",
+      "vod_remarks": "全 10 集",
+      "vod_pic": "http://127.0.0.1:8899/poster.png",
+      "vod_play_from": "m3u8",
+      "vod_play_url": "第1集$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8#第2集$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+    },
+    {
+      "vod_id": 103,
+      "vod_name": "赛博朋克：边缘行者",
+      "vod_year": "2022",
+      "type_name": "动漫",
+      "vod_score": "9.0",
+      "vod_remarks": "全 10 集",
+      "vod_pic": "http://127.0.0.1:8899/poster.png",
+      "vod_play_from": "m3u8",
+      "vod_play_url": "第1集$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+    },
+    {
+      "vod_id": 104,
+      "vod_name": "灵能百分百",
+      "vod_year": "2026",
+      "type_name": "动漫",
+      "vod_score": "8.8",
+      "vod_remarks": "更新至 08",
+      "vod_pic": "http://127.0.0.1:8899/poster.png",
+      "vod_play_from": "m3u8",
+      "vod_play_url": "第1集$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+    },
+    {
+      "vod_id": 105,
+      "vod_name": "荒野丛林",
+      "vod_year": "2026",
+      "type_name": "电影",
+      "vod_score": "8.0",
+      "vod_remarks": "HD",
+      "vod_pic": "http://127.0.0.1:8899/poster.png",
+      "vod_play_from": "m3u8",
+      "vod_play_url": "正片$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+    },
+    {
+      "vod_id": 106,
+      "vod_name": "中国奇谭",
+      "vod_year": "2026",
+      "type_name": "动漫",
+      "vod_score": "9.1",
+      "vod_remarks": "全 08 集",
+      "vod_pic": "http://127.0.0.1:8899/poster.png",
+      "vod_play_from": "m3u8",
+      "vod_play_url": "第1集$https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+    }
+  ]
+}

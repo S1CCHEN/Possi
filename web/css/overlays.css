@@ -1,0 +1,3260 @@
+/* ==========================================================================
+   Polaris Player · overlays.css （搜索 / 设置 / 软键盘）
+   ========================================================================== */
+
+.overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 幕布只做「退焦」，不糊成实色：50% 黑 + 16px 模糊叠起来，
+     背后的剧照几乎看不出轮廓，浮层像贴在一块黑板上。降到 .40 / 12px
+     仍然能压住底噪，但背景的通透感留住了。 */
+  background: rgba(4, 4, 6, .40);
+  -webkit-backdrop-filter: blur(12px) saturate(1.08);
+  backdrop-filter: blur(12px) saturate(1.08);
+  animation: overlay-in .26s var(--ease-soft) both;
+}
+.overlay.is-leaving { animation: overlay-out .22s var(--ease-soft) both; }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
+
+.sheet {
+  position: relative;
+  border-radius: var(--r-sheet);
+  animation: sheet-in .34s var(--ease) both;
+  overflow: hidden;
+}
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(1.6rem) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+/* 搜索面板换形态（带键盘 <-> 全屏结果）时的过渡幕，由 app.js 的 playShapeDip
+   在换形态的同一帧塞进 .overlay：opacity 从 .55 逐帧推到 0，播完自己删掉。
+   为什么不是面板自己的动画 —— 面板一挂 opacity / scale，合成器就得把整块
+   （几十张海报 + 软键盘）重新栅格化，本机实测正向卡 350ms、返回卡 800ms，
+   动画全程冻在首帧，看到的是「半透明面板定住再一跳」。
+   纯色矩形没有内容要栅格化，重绘几乎免费。
+   层叠：.search-sheet 是 position:relative，幕排在它后面即压在它上面。 */
+.shape-dip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: #06060a;
+}
+
+/* 退场：面板往回缩一点再淡出（幕布 .overlay.is-leaving 同步淡出）。
+   类名由 app.js 的 renderOverlay 在关闭浮层时挂上，等 animationend 再清 DOM
+   （极米那台 WebView 提交动画要 ~0.4s，所以不能再写死短超时）。
+   以前只有幕布淡出、面板直接消失，按返回键就是「咔嚓」一下。 */
+.overlay.is-leaving .sheet {
+  animation: sheet-out .2s var(--ease-soft) both;
+}
+@keyframes sheet-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(1.2rem) scale(.985); }
+}
+
+/* ============================ 搜索 ============================ */
+
+.search-sheet {
+  width: 68vw;
+  max-width: 150rem;
+  height: 82vh;
+  max-height: 92rem;
+  padding: 2.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  background: rgba(17, 17, 19, .78);
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: 0 4rem 10rem rgba(0, 0, 0, .62);
+  -webkit-backdrop-filter: blur(40px) saturate(1.4);
+  backdrop-filter: blur(40px) saturate(1.4);
+}
+
+.search-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 4.3rem;
+  padding: 0 1.4rem;
+  border-radius: 1.15rem;
+  background: #fff;
+  color: #1a1a1c;
+  box-shadow: 0 1rem 2.6rem rgba(0, 0, 0, .28);
+}
+.search-bar .sb-icon { color: #6d6d72; flex: none; display: flex; align-items: center; }
+.search-bar .sb-icon svg { width: 1.4rem; height: 1.4rem; }
+
+
+
+.sb-clear {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: #101013;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.sb-clear svg { width: 1.05rem; height: 1.05rem; }
+.sb-clear.is-focused { transform: scale(1.1); box-shadow: 0 0 0 .16rem rgba(16, 16, 19, .28); }
+
+.search-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.18fr .92fr;
+  gap: 1.7rem;
+}
+
+.search-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sugg-head {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-size: calc(1rem * var(--tsp));
+  color: rgba(255, 255, 255, .6);
+  padding: .2rem .3rem .9rem;
+}
+.sugg-head .sugg-dot {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #ffe27a, #d9a41f 70%, #7a5a10);
+  color: #2a2100;
+}
+.sugg-head .sugg-dot svg { width: .8rem; height: .8rem; }
+.sugg-tabs {
+  display: flex;
+  gap: .4rem;
+  overflow-x: auto;
+  padding: 0 .2rem .9rem;
+}
+.sugg-tab {
+  height: 2.7rem;
+  padding: 0 1rem;
+  border-radius: .55rem;
+  font-size: calc(1rem * var(--tsp));
+  color: rgba(255, 255, 255, .55);
+  white-space: nowrap;
+  flex: none;
+}
+.sugg-tab.is-current { color: #fff; font-weight: 600; }
+.sugg-tab.is-focused { background: #fff; color: #101013; transform: scale(1.03); }
+
+.result-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* 聚焦会把卡片放大 5%，所以内边距必须大于放大的溢出量（约 7px），
+     否则卡片四周会被这个滚动容器切掉一圈 —— 这就是「聚焦时被剪切」的根因。
+     overflow-x 显式设 hidden：只要一个方向是 auto，另一个方向就会变成 auto 一起裁。 */
+  overflow-x: hidden;
+  border-radius: 1.05rem;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(0, 0, 0, .3);
+  padding: .6rem .95rem 1.1rem;
+  scroll-padding: .6rem .95rem;
+  scrollbar-width: none;
+}
+.result-list::-webkit-scrollbar { display: none; }
+.result-list .rl-empty {
+  height: 100%;
+  min-height: 14rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  color: rgba(255, 255, 255, .4);
+  font-size: calc(1.05rem * var(--tsp));
+}
+
+/* 搜索空态顶部小标题（豆瓣热播） */
+.rl-sec-title {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  padding: .1rem .5rem .5rem;
+  font-size: calc(.86rem * var(--tsp));
+  font-weight: 800;
+  color: var(--ink);
+}
+.rl-sec-title .rl-sec-sub {
+  font-size: calc(.76rem * var(--tsp));
+  font-weight: 500;
+  color: var(--ink-4);
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: .8rem 1rem;
+  border-radius: .8rem;
+  border-top: 1px solid rgba(255, 255, 255, .055);
+  text-align: left;
+}
+.result-row:first-child { border-top: 0; }
+.result-row.is-focused {
+  background: rgba(255, 255, 255, .1);
+  transform: scale(1.008);
+  box-shadow: inset 0 0 0 .07rem rgba(255, 255, 255, .2);
+}
+.r-idx {
+  width: 1.6rem;
+  font-size: calc(1.1rem * var(--tsp));
+  color: rgba(255, 255, 255, .4);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  flex: none;
+}
+.r-thumb {
+  width: 3.3rem;
+  height: 4.95rem;
+  border-radius: .4rem;
+  background-size: cover;
+  background-position: center;
+  flex: none;
+  box-shadow: 0 .3rem .8rem rgba(0, 0, 0, .4);
+}
+.r-main { flex: 1; min-width: 0; }
+.r-title {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: calc(1.1rem * var(--tsp));
+  font-weight: 600;
+  color: #fff;
+  overflow: hidden;
+}
+.r-title .r-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-hot {
+  flex: none;
+  font-size: calc(.72rem * var(--tsp));
+  font-weight: 700;
+  line-height: 1;
+  padding: .16rem .3rem;
+  border-radius: .22rem;
+  background: #ff3b30;
+  color: #fff;
+}
+.r-meta {
+  margin-top: .3rem;
+  font-size: calc(.86rem * var(--tsp));
+  color: rgba(255, 255, 255, .45);
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r-meta .r-heat { color: rgba(255, 255, 255, .32); }
+.r-chev { color: rgba(255, 255, 255, .28); flex: none; }
+.r-chev svg { width: 1.2rem; height: 1.2rem; }
+.result-row.is-focused .r-chev { color: rgba(255, 255, 255, .8); }
+
+/* 软键盘 */
+.kb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  padding: 1.15rem 1.25rem 1.25rem;
+  border-radius: 1.2rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .035));
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 1rem 2.4rem rgba(0, 0, 0, .26);
+  min-height: 0;
+}
+.kb-head {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  font-size: calc(.92rem * var(--tsp));
+  color: rgba(255, 255, 255, .44);
+  padding: 0 .1rem .2rem;
+}
+.kb-head .kb-hint { display: flex; align-items: center; gap: .4rem; }
+.kb-rows { display: flex; flex-direction: column; gap: .55rem; flex: 1; justify-content: center; }
+.kb-row { display: flex; gap: .55rem; justify-content: center; }
+/* 拼音键盘最上面那排数字：键盘上方本来就空，压成半高塞进去，
+   打年份/序号不用再切二级面板，字母区高度一点没动 */
+.kb-row.is-num-row .kb-key { height: 2.4rem; border-radius: .5rem; font-size: calc(.82rem * var(--tsp)); }
+.kb-key {
+  flex: 1;
+  max-width: 4.4rem;
+  height: 3.5rem;
+  border-radius: .62rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, .085);
+  color: rgba(255, 255, 255, .9);
+  font-size: calc(1.15rem * var(--tsp));
+  font-weight: 500;
+}
+.kb-key.wide { max-width: none; }
+.kb-key.is-wide-2 { flex: 2; }
+.kb-key.is-wide-3 { flex: 3; }
+/* 韵母块键（ANG / IAO…）比单字母长一截，字号收一点才不撑出格子 */
+.kb-key.is-chunk { font-size: calc(.82rem * var(--tsp)); font-weight: 600; letter-spacing: .02em; }
+/* 键盘头上的「系统键盘」小按钮：给系统输入法好用的机器留的门 */
+.kb-key.is-mini {
+  flex: none;
+  max-width: none;
+  height: 2.4rem;
+  padding: 0 .8rem;
+  margin-left: auto;
+  font-size: calc(.82rem * var(--tsp));
+  background: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .62);
+}
+.kb-key.is-mini.is-focused { background: #fff; color: #101013; }
+.kb-key.is-focused {
+  background: #fff;
+  color: #101013;
+  transform: scale(1.05);
+  box-shadow: 0 .8rem 1.8rem rgba(0, 0, 0, .38);
+}
+.kb-key.is-accent { background: rgba(255, 255, 255, .16); }
+.kb-key.is-accent.is-focused { background: #fff; }
+/* 韵母块键：一个字格里塞三个字母，字号得让一让 */
+.kb-key svg { width: 1.35rem; height: 1.35rem; }
+
+.kb-tip {
+  font-size: calc(.85rem * var(--tsp));
+  color: rgba(255, 255, 255, .3);
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* ============================ 设置 ============================ */
+
+.settings-sheet {
+  width: 74vw;
+  max-width: 156rem;
+  height: 78vh;
+  max-height: 88rem;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem;
+  background: rgba(238, 238, 240, .94);
+  color: #1b1b1e;
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 4rem 10rem rgba(0, 0, 0, .6);
+  -webkit-backdrop-filter: blur(48px) saturate(1.3);
+  backdrop-filter: blur(48px) saturate(1.3);
+
+  /* ------------------------------------------------------------------------
+     「白纸皮肤」的作用域搭桥（2026-10-30）
+     ------------------------------------------------------------------------
+     设置页整体是一张浅色纸面（两套主题都是），但里面有大量子块是**跟着主题
+     变量走**的：源配置控制台（--console-bg）、页签（--card-bg）、带绿点/
+     红点的状态字等等。深色主题下这些变量是深色值 —— 于是在一张白纸上嵌进
+     一整块 #17171b 的黑板，就是用户截图里那块「黑白不搭」。
+     修法不是逐条改子块，而是在纸上重新声明一套浅色变量：
+       · 只在 .settings-sheet 这棵子树内生效（CSS 变量天然是继承的）；
+       · 数值 = 浅色主题那套（base.css 的 body[data-theme="light"]），
+         所以「深色主题里的设置页」与「浅色主题里的设置页」看起来是同一张纸，
+         两套主题不用再各写一份覆盖；
+       · 以后新增的、走变量的子块也会自动跟纸面走，不会再冒出一块黑板。
+     注意：--console-bg 用比纸面略沉一点的冷灰而不是纯白 —— 它要能托住里面的
+     一层层浅灰卡片，纯白会把 --card-bg 的 .045 灰压成看不见。
+     ------------------------------------------------------------------------ */
+  --t-1: #14151a;
+  --t-2: rgba(20, 21, 26, .80);
+  --t-3: rgba(20, 21, 26, .56);
+  --t-4: rgba(20, 21, 26, .38);
+  --t-img-1: #14151a;
+  --t-img-2: rgba(20, 21, 26, .80);
+  --t-img-3: rgba(20, 21, 26, .56);
+  --t-img-4: rgba(20, 21, 26, .38);
+  --t-shadow: none;
+  --t-shadow-soft: none;
+  --card-bg: rgba(20, 21, 26, .045);
+  --card-bg-strong: rgba(20, 21, 26, .075);
+  --card-line: rgba(20, 21, 26, .09);
+  --card-line-strong: rgba(20, 21, 26, .16);
+  --sel-bg: rgba(20, 21, 26, .10);
+  --sel-line: rgba(20, 21, 26, .22);
+  --console-bg: #ecedf1;
+  --invert-bg: #14151a;
+  --invert-ink: #ffffff;
+  --focus-ring: rgba(20, 21, 26, .40);
+  --focus-glow: 0 .5rem 1.6rem rgba(20, 21, 26, .18);
+}
+
+/* 纸面上的「可用 / 不可用」状态字：绿点保持不变，但字要压深一档 ——
+   深色主题那套 #7FE05A 在白底上只有 1.4:1 的对比度，三米外完全读不出来 */
+.settings-sheet .hub-row.is-ok .hub-state { color: #1f8a44; }
+.settings-sheet .hub-row.is-bad .hub-state,
+.settings-sheet .hub-row.is-crash .hub-state { color: #c0392f; }
+
+.sh-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .35rem .8rem 1.1rem;
+}
+.sh-user { display: flex; align-items: center; gap: .8rem; font-size: calc(1.08rem * var(--tsp)); font-weight: 600; }
+.sh-avatar {
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, .18);
+  background:
+    radial-gradient(circle at 32% 32%, #f7b6d2 0 40%, rgba(247, 182, 210, 0) 62%),
+    radial-gradient(circle at 72% 68%, #8be0c4 0 46%, rgba(139, 224, 196, 0) 70%),
+    #dcdcde;
+}
+.sh-close {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #85858b;
+}
+.sh-close.is-focused { background: rgba(0, 0, 0, .07); color: #1b1b1e; transform: scale(1.05); }
+.sh-close svg { width: 1.15rem; height: 1.15rem; }
+
+.sh-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: .4rem;
+}
+
+.set-side {
+  flex: none;
+  width: 16.4rem;
+  margin: 0 1rem 0 0;
+  padding: 1.5rem .9rem;
+  border-radius: 1.15rem;
+  background: rgba(255, 255, 255, .56);
+  overflow-y: auto;
+}
+.set-side-title {
+  font-size: calc(1.35rem * var(--tsp));
+  font-weight: 700;
+  padding: 0 1rem;
+  margin-bottom: 1.1rem;
+  letter-spacing: .02em;
+}
+/* 左侧导航的分组大标题（外观 / 源仓库 / 系统）：
+   不是按钮、不参与焦点，只是把小标题和导航项绑在一起，
+   遥控上下键会直接越过它落到下一项，不会卡在标题上。 */
+.set-side-group {
+  padding: 0 1rem;
+  margin: .9rem 0 .25rem;
+  font-size: calc(.88rem * var(--tsp));
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: rgba(0, 0, 0, .38);
+}
+.set-side-title + .set-side-group { margin-top: 0; }
+.set-nav {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  width: 100%;
+  height: 3.5rem;
+  padding: 0 1rem;
+  border-radius: .8rem;
+  font-size: calc(1.08rem * var(--tsp));
+  font-weight: 500;
+  color: #3f3f45;
+  text-align: left;
+}
+.set-nav svg { width: 1.2rem; height: 1.2rem; color: #6e6e74; flex: none; }
+.set-nav.is-current {
+  background: #fff;
+  color: #111;
+  font-weight: 600;
+  box-shadow: 0 .1rem .35rem rgba(0, 0, 0, .07);
+}
+.set-nav.is-current svg { color: #111; }
+.set-nav.is-focused {
+  background: #fff;
+  color: #111;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 .13rem #17171a, 0 .4rem 1.2rem rgba(0, 0, 0, .10);
+}
+.set-side-sep { height: 1px; background: rgba(0, 0, 0, .08); margin: 1rem .5rem 0; }
+
+.set-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: .1rem .2rem 1rem;
+  scroll-padding: 1rem;
+}
+
+.panel {
+  background: #fff;
+  border-radius: 1.1rem;
+  padding: 1.35rem 1.5rem 1rem;
+  margin-bottom: 1.2rem;
+  box-shadow: 0 .15rem .4rem rgba(0, 0, 0, .045);
+  border: 1px solid rgba(0, 0, 0, .035);
+}
+.panel-h {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  font-size: calc(1.1rem * var(--tsp));
+  font-weight: 600;
+  color: #17171a;
+  margin-bottom: .35rem;
+}
+.panel-h svg { width: 1.15rem; height: 1.15rem; color: #3c3c42; }
+
+/* 设置行：竖排两段 —— 上面「标题 + 控件」，下面说明整行铺开。
+   横排的老结构会把长说明压成 3~4 行，行高超过可视区，
+   聚焦跟到控件时下面的字永远看不到。 */
+.row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .5rem;
+  width: 100%;
+  padding: .82rem .1rem;
+  border-top: 1px solid rgba(0, 0, 0, .06);
+  text-align: left;
+  border-radius: .6rem;
+  transition: background .18s var(--ease-soft), box-shadow .18s var(--ease-soft);
+}
+.panel-h + .row, .row:first-child { border-top: 0; }
+.panel-h + .row { margin-top: .1rem; }
+.row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  min-width: 0;
+}
+.row-title {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: calc(1.02rem * var(--tsp));
+  font-weight: 600;
+  color: #1c1c1f;
+  min-width: 0;
+}
+.row-sub {
+  display: block;
+  font-size: calc(.84rem * var(--tsp));
+  color: #8d8d93;
+  line-height: 1.5;
+}
+.row-sub.is-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: calc(.8rem * var(--tsp));
+  word-break: break-all;
+}
+.row-chev { color: #c2c2c7; flex: none; display: flex; align-items: center; }
+.row-chev svg { width: 1.05rem; height: 1.05rem; }
+.row.is-focused {
+  background: #f4f4f6;
+  box-shadow: inset 0 0 0 .12rem #17171a;
+}
+.row.is-focused .row-chev { color: #1b1b1e; }
+
+/* 多仓列表 */
+.repo-row { border-top: 1px solid rgba(0, 0, 0, .06); }
+.repo-row.is-current .row-title { color: #0f7a34; }
+.repo-dot {
+  width: .62rem;
+  height: .62rem;
+  border-radius: 50%;
+  background: #d3d3d8;
+  flex: none;
+}
+.repo-dot.is-on { background: #34c759; box-shadow: 0 0 0 .16rem rgba(52, 199, 89, .18); }
+.repo-tag {
+  font-size: calc(.7rem * var(--tsp));
+  font-weight: 600;
+  color: #0f7a34;
+  background: rgba(52, 199, 89, .14);
+  border-radius: .35rem;
+  padding: .1rem .42rem;
+  margin-left: .2rem;
+}
+.repo-actions {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .9rem .1rem .2rem;
+  border-top: 1px solid rgba(0, 0, 0, .06);
+  margin-top: .3rem;
+}
+
+.row-right { display: flex; align-items: center; gap: .7rem; flex: none; }
+.row-value { font-size: calc(.92rem * var(--tsp)); color: #8d8d93; }
+.row-value.is-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(.82rem * var(--tsp)); }
+
+.chip-btn {
+  height: 2.2rem;
+  padding: 0 .95rem;
+  border-radius: .5rem;
+  background: #f4f4f5;
+  border: 1px solid #e3e3e5;
+  font-size: calc(.84rem * var(--tsp));
+  color: #4a4a50;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+.chip-btn svg { width: .85rem; height: .85rem; }
+.chip-btn.is-focused { background: #17171a; color: #fff; border-color: #17171a; transform: scale(1.04); }
+
+.switch {
+  position: relative;
+  width: 3rem;
+  height: 1.7rem;
+  border-radius: var(--r-pill);
+  background: #d8d8db;
+  flex: none;
+  transition: background .22s var(--ease-soft), box-shadow .2s var(--ease-soft);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: .17rem;
+  left: .17rem;
+  width: 1.36rem;
+  height: 1.36rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 .1rem .3rem rgba(0, 0, 0, .22);
+  transition: transform .26s var(--ease);
+}
+.switch.is-on { background: #34c759; }
+.switch.is-on::after { transform: translateX(1.3rem); }
+.switch.is-focused { box-shadow: 0 0 0 .13rem #17171a; }
+
+.seg {
+  display: inline-flex;
+  padding: .22rem;
+  border-radius: .65rem;
+  background: #f1f1f3;
+  flex: none;
+}
+.seg-item {
+  padding: .42rem .9rem;
+  border-radius: .48rem;
+  font-size: calc(.92rem * var(--tsp));
+  color: #6f6f75;
+}
+.seg-item.is-current {
+  background: #fff;
+  color: #17171a;
+  font-weight: 600;
+  box-shadow: 0 .12rem .3rem rgba(0, 0, 0, .10);
+}
+.seg-item.is-focused { box-shadow: inset 0 0 0 .11rem #17171a; }
+/* 6 档以上的分段控件收紧一点内边距，一行放得下 */
+.seg.is-tight .seg-item { padding: .42rem .62rem; font-size: calc(.86rem * var(--tsp)); }
+
+/* ==========================================================================
+   扫码推送源仓库
+   ========================================================================== */
+.qr-sheet {
+  width: 62vw;
+  max-width: 120rem;
+  padding: 1.6rem 1.8rem 1.8rem;
+  background: rgba(238, 238, 240, .95);
+  color: #1b1b1e;
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 4rem 10rem rgba(0, 0, 0, .6);
+  -webkit-backdrop-filter: blur(48px) saturate(1.3);
+  backdrop-filter: blur(48px) saturate(1.3);
+}
+.qr-title { font-size: calc(1.24rem * var(--tsp)); font-weight: 700; }
+.qr-body {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: .4rem .2rem .2rem;
+}
+.qr-box {
+  flex: none;
+  width: 23rem;
+  height: 23rem;
+  border-radius: 1rem;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, .08);
+  box-shadow: 0 .6rem 1.8rem rgba(0, 0, 0, .10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.qr-box canvas { display: block; width: 100%; height: 100%; }
+/* 二维码是 SVG（canvas 在真机 WebView 上合成不出来，见 app.js 的 qrSVG） */
+.qr-box .qr-svg { display: block; width: 100%; height: 100%; }
+.qr-box.is-empty { color: #a6a6ac; font-size: calc(.92rem * var(--tsp)); text-align: center; padding: 1.4rem; }
+.qr-side { flex: 1; min-width: 0; }
+.qr-steps {
+  margin: 0 0 1.1rem;
+  padding-left: 1.3rem;
+  font-size: calc(.92rem * var(--tsp));
+  line-height: 1.72;
+  color: #3f3f45;
+}
+.qr-steps b { color: #17171a; }
+.qr-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: calc(.92rem * var(--tsp));
+  color: #0f7a34;
+  background: rgba(52, 199, 89, .10);
+  border-radius: .6rem;
+  padding: .7rem .9rem;
+  word-break: break-all;
+}
+.qr-err {
+  margin-top: .8rem;
+  font-size: calc(.86rem * var(--tsp));
+  color: #b3261e;
+  line-height: 1.5;
+}
+.qr-state {
+  margin-top: .9rem;
+  font-size: calc(.86rem * var(--tsp));
+  color: #85858b;
+}
+.qr-state.is-done { color: #0f7a34; font-weight: 600; }
+.qr-foot { display: flex; justify-content: flex-end; gap: .7rem; padding-top: 1.2rem; }
+
+.version-block {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: .45rem;
+}
+.version-name { font-size: calc(.98rem * var(--tsp)); font-weight: 600; color: #17171a; }
+.version-no { font-size: calc(.84rem * var(--tsp)); color: #8d8d93; margin-top: .25rem; }
+.version-state { font-size: calc(.88rem * var(--tsp)); color: #8d8d93; }
+
+.panel-note {
+  font-size: calc(.85rem * var(--tsp));
+  color: #9a9aa0;
+  line-height: 1.55;
+  padding-top: .5rem;
+}
+.panel-note b { color: #4a4a50; font-weight: 600; }
+
+/* 设置页里的小图标按钮的行内布局 */
+.contact-line {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  flex-wrap: wrap;
+}
+
+/* ============================ 输入弹层（接口地址） ============================ */
+
+.prompt-sheet {
+  width: 54vw;
+  max-width: 122rem;
+  padding: 2.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  background: rgba(17, 17, 19, .84);
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: 0 4rem 10rem rgba(0, 0, 0, .6);
+  -webkit-backdrop-filter: blur(40px) saturate(1.4);
+  backdrop-filter: blur(40px) saturate(1.4);
+}
+/* prompt-sheet 本身没有底色，实际压在半透明遮罩上，一律按深色处理：
+   标题和副标题必须是浅色，否则深字压深底等于看不见 */
+.prompt-title { font-size: calc(1.5rem * var(--tsp)); font-weight: 700; letter-spacing: .02em; color: #fff; }
+.prompt-sub { margin-top: .35rem; font-size: calc(.95rem * var(--tsp)); color: rgba(255, 255, 255, .58); }
+.prompt-sheet .kb-panel { background: rgba(255, 255, 255, .04); }
+.prompt-actions { display: flex; justify-content: flex-end; gap: .8rem; }
+
+.sheet-btn {
+  height: 3.4rem;
+  padding: 0 2rem;
+  border-radius: .8rem;
+  background: rgba(255, 255, 255, .09);
+  border: 1px solid rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 500;
+}
+.sheet-btn.is-focused {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 .16rem rgba(255, 255, 255, .34);
+}
+.sheet-btn.is-primary {
+  background: #fff;
+  color: #101013;
+  border-color: #fff;
+  font-weight: 700;
+}
+.sheet-btn.is-primary.is-focused { box-shadow: 0 0 0 .18rem rgba(255, 255, 255, .5); }
+
+.kb-hint svg { width: .9rem; height: .9rem; opacity: .55; }
+.player-back svg { width: 1.25rem; height: 1.25rem; }
+.player-info .pi-hint svg { width: 1rem; height: 1rem; }
+.panel-h svg { width: 1.15rem; height: 1.15rem; }
+
+/* ============================ 源仓库 ============================ */
+
+.sources-sheet {
+  width: 62vw;
+  max-width: 144rem;
+  height: 80vh;
+  max-height: 92rem;
+  padding: 2rem 2.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  background: rgba(17, 17, 19, .82);
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: var(--r-sheet);
+  color: #fff;
+  box-shadow: 0 4rem 10rem rgba(0, 0, 0, .62);
+  -webkit-backdrop-filter: blur(40px) saturate(1.4);
+  backdrop-filter: blur(40px) saturate(1.4);
+}
+.sources-sheet .sh-head { padding: 0 0 .1rem; }
+.src-head-title { font-size: calc(1.62rem * var(--tsp)); font-weight: 700; letter-spacing: .01em; }
+.src-head-sub { margin-top: .4rem; font-size: calc(.92rem * var(--tsp)); color: rgba(255, 255, 255, .45); }
+.sources-sheet .sh-close { color: rgba(255, 255, 255, .55); }
+.sources-sheet .sh-close.is-focused {
+  background: #fff;
+  color: #101013;
+  box-shadow: 0 .6rem 1.6rem rgba(0, 0, 0, .4);
+}
+
+.src-tabs { flex: none; display: flex; gap: .7rem; }
+.src-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .25rem;
+  padding: .85rem 1.2rem;
+  border-radius: .85rem;
+  text-align: left;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .09);
+}
+.src-tab .st-name { font-size: calc(1.04rem * var(--tsp)); font-weight: 600; color: rgba(255, 255, 255, .85); }
+.src-tab .st-sub { font-size: calc(.83rem * var(--tsp)); color: rgba(255, 255, 255, .4); }
+.src-tab.is-current {
+  background: rgba(255, 255, 255, .13);
+  border-color: rgba(255, 255, 255, .22);
+}
+.src-tab.is-focused { background: #fff; border-color: #fff; transform: scale(1.01); }
+.src-tab.is-focused .st-name { color: #101013; }
+.src-tab.is-focused .st-sub { color: rgba(0, 0, 0, .5); }
+
+.src-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: 1.05rem;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(0, 0, 0, .3);
+  padding: .5rem;
+  scroll-padding: .5rem;
+}
+.src-body .rl-empty {
+  height: 100%;
+  min-height: 12rem;
+  color: rgba(255, 255, 255, .4);
+  font-size: calc(1.02rem * var(--tsp));
+  line-height: 1.7;
+}
+
+.src-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: .85rem 1rem;
+  border-radius: .8rem;
+  border-top: 1px solid rgba(255, 255, 255, .055);
+  text-align: left;
+}
+.src-row:first-child { border-top: 0; }
+.src-num {
+  width: 1.8rem;
+  flex: none;
+  font-size: calc(1rem * var(--tsp));
+  color: rgba(255, 255, 255, .4);
+  font-variant-numeric: tabular-nums;
+}
+.src-main { flex: 1; min-width: 0; }
+.src-name {
+  display: block;
+  font-size: calc(1.02rem * var(--tsp));
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.src-sub {
+  display: block;
+  margin-top: .22rem;
+  font-size: calc(.83rem * var(--tsp));
+  color: rgba(255, 255, 255, .42);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.src-tag {
+  flex: none;
+  padding: .22rem .6rem;
+  border-radius: var(--r-pill);
+  font-size: calc(.78rem * var(--tsp));
+  color: rgba(255, 255, 255, .7);
+  background: rgba(255, 255, 255, .1);
+}
+.src-tag.is-live { background: rgba(99, 222, 51, .16); color: #A8F73C; }
+.src-tag.is-off { background: rgba(255, 255, 255, .06); color: rgba(255, 255, 255, .35); }
+.src-tag.is-ok { background: rgba(99, 222, 51, .16); color: #A8F73C; }
+.src-row.is-builtin .src-name { color: #D8F8C6; }
+.src-note {
+  margin: .4rem .6rem .8rem;
+  padding: .75rem .9rem;
+  border-radius: .7rem;
+  background: rgba(255, 190, 90, .1);
+  border: .06rem solid rgba(255, 190, 90, .22);
+  font-size: calc(.82rem * var(--tsp));
+  line-height: 1.6;
+  color: rgba(255, 220, 170, .82);
+}
+.src-check { font-style: normal; margin-left: .45rem; font-size: calc(.9rem * var(--tsp)); color: #A8F73C; }
+.src-row.is-current { background: rgba(255, 255, 255, .1); }
+.src-row.is-focused {
+  background: #fff;
+  transform: scale(1.006);
+  box-shadow: 0 1rem 2.6rem rgba(0, 0, 0, .38);
+}
+.src-row.is-focused .src-name { color: #101013; }
+.src-row.is-focused .src-sub,
+.src-row.is-focused .src-num { color: rgba(0, 0, 0, .5); }
+.src-row.is-focused .src-tag { background: rgba(0, 0, 0, .07); color: #101013; }
+.src-row.is-focused .src-tag.is-live { background: rgba(12, 152, 70, .14); color: #0C9846; }
+.src-row.is-focused .src-tag.is-off { background: rgba(0, 0, 0, .04); color: rgba(0, 0, 0, .35); }
+.src-row.is-focused .src-check { color: #0C9846; }
+
+.src-error { padding: 1.4rem 1.1rem; }
+.src-error-title { font-size: calc(1.1rem * var(--tsp)); font-weight: 600; color: #ffb4a8; }
+.src-error-msg {
+  margin: .45rem 0 1rem;
+  font-size: calc(.9rem * var(--tsp));
+  line-height: 1.6;
+  color: rgba(255, 255, 255, .55);
+  word-break: break-all;
+}
+.src-body .chip-btn {
+  height: 2.3rem;
+  padding: 0 1rem;
+  border-radius: .55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: calc(.85rem * var(--tsp));
+  color: rgba(255, 255, 255, .85);
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .14);
+}
+.src-body .chip-btn.is-focused { background: #fff; border-color: #fff; color: #101013; }
+.src-cands-title { padding: 1rem 1rem .4rem; font-size: calc(.88rem * var(--tsp)); color: rgba(255, 255, 255, .5); }
+
+/* ============================ 品牌 / 版本 ============================ */
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .55rem .1rem .7rem;
+}
+.brand-mark {
+  width: 3.4rem;
+  height: 3.4rem;
+  flex: none;
+  border-radius: .9rem;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0A0A0C;
+  box-shadow: 0 .3rem .9rem rgba(0, 0, 0, .18);
+}
+.brand-mark img { width: 74%; height: 74%; }
+.brand-copy { flex: 1; min-width: 0; }
+.brand-name { font-size: calc(1.15rem * var(--tsp)); font-weight: 700; letter-spacing: .02em; color: #17171a; }
+.brand-slogan { margin-top: .15rem; font-size: calc(.85rem * var(--tsp)); letter-spacing: .22em; color: #8d8d93; }
+.brand-meta {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+  padding-top: .55rem;
+  border-top: 1px solid rgba(0, 0, 0, .06);
+  font-size: calc(.85rem * var(--tsp));
+  color: #9a9aa0;
+}
+.brand-meta .dot { opacity: .5; }
+.row-sub.is-wrap { white-space: normal; word-break: break-all; }
+.row-value.is-green { color: #0C9846; font-weight: 600; }
+.sh-avatar {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0A0A0C;
+  border-color: rgba(0, 0, 0, .2);
+}
+.sh-avatar img { width: 74%; height: 74%; }
+
+/* ==========================================================================
+   搜索：数据源列 + 海报结果网格 + 加宽软键盘（参考图 8 / 图 2 反馈）
+   ========================================================================== */
+.search-sheet {
+  width: 93vw;
+  max-width: 184rem;
+  height: 90vh;
+  max-height: 92rem;
+  padding: 1.4rem 2.1rem;
+  gap: 1.2rem;
+}
+.search-bar { height: 4rem; }
+/* 没搜索结果时左侧「数据源」列是空的，整列藏掉，把宽度让给海报 */
+.search-body {
+  /* 必须撑满剩余高度并允许收缩，否则网格会按内容高度溢出面板，
+     第二行海报被 sheet 的 overflow:hidden 直接切断 */
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) 46rem;
+  gap: 1.5rem;
+}
+.search-sheet:not(.is-multi) .search-sources { display: none; }
+/* 有结果时才是三栏：数据源 | 海报 | 键盘 */
+.search-sheet.is-multi .search-body { grid-template-columns: 13.4rem minmax(0, 1fr) 46rem; }
+
+/* 点过「搜索」之后：软键盘收起来，整片区域给海报。
+   两行海报铺满。 */
+.search-sheet.is-nokb .kb-panel { display: none; }
+/* 数据源列不能跟着藏：它是用户按「饭太硬里各个站点」筛选的唯一入口。
+   以前 is-nokb 直接 display:none，一按搜索就再也看不到源列表，
+   看起来就像配置里的站点根本没被读到。 */
+.search-sheet.is-nokb .search-sources { display: none; }
+.search-sheet.is-nokb.is-multi .search-sources { display: flex; }
+.search-sheet.is-nokb .search-body { grid-template-columns: minmax(0, 1fr); }
+.search-sheet.is-nokb.is-multi .search-body {
+  grid-template-columns: 13.4rem minmax(0, 1fr);
+  gap: 1.4rem;
+}
+.search-sheet.is-nokb .s-result-grid {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1.15rem 1.1rem;
+  /* 比别处多留一点边：聚焦放大 1.07 时最左/最右那张不能被 sheet 裁掉 */
+  padding: .7rem .72rem .95rem;
+}
+/* 键盘还在时的结果区（从全屏结果按返回回来）：3 列 3 行共 9 张。
+   这块区域被右侧键盘压到 ~330px，原来 4 列每张只有 70px 宽，
+   封面和片名挤成一团；改成 3 列后每张 ~94px，片名也放大一档。 */
+.s-result-grid.is-kb3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.2rem 1.1rem;
+  padding: .45rem .3rem .6rem;
+}
+.s-result-grid.is-kb3 .s-art { padding-top: var(--poster-pad, 145%); }
+.s-result-grid.is-kb3 .s-title { font-size: calc(.95rem * var(--tsp)); padding: .45rem .5rem .1rem; }
+.s-result-grid.is-kb3 .s-meta { font-size: calc(.8rem * var(--tsp)); padding: 0 .5rem .5rem; }
+
+/* 数据源列占位后每行 6 张，海报不至于被挤得太窄 */
+.search-sheet.is-nokb.is-multi .s-result-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.05rem 1rem;
+}
+.search-sheet.is-nokb .s-title { font-size: calc(.86rem * var(--tsp)); }
+.search-sheet.is-nokb .s-meta { font-size: calc(.72rem * var(--tsp)); }
+/* 底部留白收一点，正好让 8 张海报两行完整落在面板内 */
+.s-result-grid { padding: .35rem .2rem .5rem; }
+
+/* 搜索后全屏结果页：铺满整屏、完全不透明盖住首页，返回键先回键盘态 */
+.search-sheet.is-full {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  border-radius: 0;
+  border: 0;
+  background: #0d0d10;
+  box-shadow: none;
+}
+/* 全屏结果页固定 5 列：结果全量展示，往下滚动看更多。
+   间距 1.9rem、左右各留 2.3rem、海报比例 110%：这样每行压到约 206px，
+   一屏能看到「两整行海报 + 两整行片名 + 第三行海报露出一半」，
+   比单纯缩小间距更能提示「下面还有」。 */
+.search-sheet.is-full.is-nokb .s-result-grid,
+.search-sheet.is-full.is-nokb.is-multi .s-result-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* 海报按源封面真实比例（2:3，--poster-pad 由 adaptPosterRatio 量出来），
+     比例不再硬改，改的是左右间距：间距拉大 → 五列各窄一点 →
+     两整行竖版海报正好落在首屏，不用滚动。 */
+  gap: 2.8rem 2.8rem;
+  padding: .85rem 4rem 1rem 4rem;
+}
+.search-sheet.is-full .s-art {
+  /* 不写死比例：poster 真实尺寸由 adaptPosterRatio() 量出来后写进 --poster-pad，
+     这里只是显式声明父级变量，避免别处的固定值把这层盖掉 */
+  padding-top: var(--poster-pad, 145%);
+}
+.search-sheet.is-full .s-title {
+  /* 片名放大到跟导航栏同档（1.12rem），电视上三米外也读得出 */
+  font-size: calc(1.12rem * var(--tsp));
+  letter-spacing: .01em;
+  padding: .55rem .65rem .14rem;
+}
+.search-sheet.is-full .s-meta {
+  font-size: calc(.9rem * var(--tsp));
+  color: rgba(255, 255, 255, .52);
+  padding: 0 .65rem .6rem;
+}
+/* 全屏时数据源栏与海报区之间再留一点呼吸，别贴着 */
+.search-sheet.is-full .search-sources { padding-right: .6rem; }
+
+.search-sources {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: .3rem;
+}
+/* 搜索面板的背景是固定的深色玻璃（rgba(17,17,19,.78)），不跟主题走。
+   这里的文字也必须写死浅色 —— 用 --ink 系列的话，浅色主题下会变成深灰，
+   整列「数据源」看上去就是一片空白。 */
+.s-sources-title {
+  /* 与顶部导航栏同一档字号（实测导航 1.12rem ≈ 11.9px）：原来 .78rem 远看太虚 */
+  font-size: calc(1rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .1rem;
+  color: rgba(255, 255, 255, .62);
+  padding: .2rem .45rem .6rem;
+}
+.s-src-empty { font-size: calc(.76rem * var(--tsp)); color: rgba(255, 255, 255, .38); padding: .2rem .35rem; }
+.s-source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  height: 3.2rem;
+  padding: 0 1rem;
+  border-radius: .9rem;
+  color: rgba(255, 255, 255, .78);
+  font-size: calc(1.08rem * var(--tsp));
+  text-align: left;
+  transition: background .25s var(--ease), color .25s var(--ease), transform .25s var(--ease);
+}
+.s-source .s-src-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.s-src-count { font-size: calc(.9rem * var(--tsp)); color: rgba(255, 255, 255, .52); flex: none; }
+.s-source.is-current { background: rgba(255, 255, 255, .12); color: #fff; }
+.s-source.is-focused { background: #fff; color: #101013; transform: scale(1.02); }
+.s-source.is-focused .s-src-count { color: rgba(16, 16, 19, .55); }
+
+.s-result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .9rem;
+  align-content: start;
+  /* 滚动交给外层 .result-list，这里不再自建滚动容器 ——
+     两层都 overflow:auto 的话，放大后的卡片会被内层再裁一次 */
+  overflow: visible;
+  padding: .35rem .2rem .5rem;
+}
+.s-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border-radius: .8rem;
+  overflow: hidden;
+  background: var(--bg-soft);
+  box-shadow: 0 .5rem 1.1rem rgba(0, 0, 0, .3);
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease);
+}
+.s-art {
+  display: block;
+  width: 100%;
+  padding-top: var(--poster-pad, 145%);
+  background-size: cover;
+  background-position: center;
+  background-color: #171a20;
+}
+.s-title {
+  display: block;
+  padding: .5rem .55rem .1rem;
+  font-size: calc(.82rem * var(--tsp));
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.s-meta {
+  display: block;
+  padding: 0 .55rem .55rem;
+  font-size: calc(.7rem * var(--tsp));
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 聚焦只要缩放，不要那圈白框。倍率和首页 / 放映厅统一成 1.07 —— 1.05 在小卡上几乎看不出来 */
+.s-card.is-focused {
+  transform: scale(1.07);
+  box-shadow: 0 1rem 2rem rgba(0, 0, 0, .4);
+}
+
+/* ---------------------------- 搜索空态：两列竖排 ----------------------------
+   没输关键词时不再铺豆瓣热搜海报，改成两列竖排清单（热播 / 历史播放）。
+   每行 = 序号 + 小封面 + 片名(+HOT 标) + 一行 meta + 右箭头，整行一张圆角卡。 */
+.hot-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+  height: 100%;
+  min-height: 0;
+}
+.hot-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.hot-col-title {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  padding: .2rem .3rem .7rem;
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 700;
+  color: #fff;
+}
+.hot-col-sub {
+  font-size: calc(.74rem * var(--tsp));
+  font-weight: 400;
+  color: rgba(255, 255, 255, .42);
+  margin-left: .55rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hot-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  /* 聚焦放大 1.02 的溢出量要留在内边距里，否则被这个滚动容器切一圈 */
+  padding: .3rem .4rem .6rem;
+  scrollbar-width: none;
+}
+/* 行距用 margin 而不是 gap：极米那台旧内核的 flex 不支持 gap，
+   写了也不生效，行与行会糊成一坨 */
+.hot-list > * + * { margin-top: .5rem; }
+.hot-list::-webkit-scrollbar { display: none; }
+/* 行内不用 grid：旧内核的 <button> 不吃 display:grid，四个格子会竖着排成一列 */
+.hot-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: .45rem .7rem .45rem .45rem;
+  border-radius: .9rem;
+  text-align: left;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .06);
+  transition: background .25s var(--ease), transform .25s var(--ease);
+}
+.hot-row.is-focused {
+  background: #fff;
+  transform: scale(1.02);
+  box-shadow: 0 1rem 2rem rgba(0, 0, 0, .34);
+}
+.hot-idx {
+  flex: none;
+  width: 1.4rem;
+  margin-right: .6rem;
+  font-size: calc(.9rem * var(--tsp));
+  font-weight: 700;
+  color: rgba(255, 255, 255, .34);
+  text-align: center;
+}
+.hot-thumb {
+  display: block;
+  flex: none;
+  width: 3.8rem;
+  height: 5.2rem;
+  margin-right: .6rem;
+  border-radius: .5rem;
+  background-size: cover;
+  background-position: center;
+  background-color: #171a20;
+}
+/* 记录里没封面 / 网络图抓不到：退成片名首字的占位块，不留纯黑方块 */
+.hot-thumb.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-image: none !important;
+}
+.hot-thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: .5rem;
+  object-fit: cover;
+}
+.hot-thumb.is-empty .hot-thumb-img { display: none; }
+.hot-ph {
+  display: none;
+  font-style: normal;
+  font-size: calc(.95rem * var(--tsp));
+  font-weight: 700;
+  color: rgba(255, 255, 255, .42);
+}
+.hot-thumb.is-empty .hot-ph { display: block; }
+.hot-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: .6rem;
+}
+.hot-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.hot-title {
+  min-width: 0;
+  font-size: calc(.95rem * var(--tsp));
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hot-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 1.35rem;
+  margin-left: .45rem;
+  padding: 0 .38rem;
+  border-radius: .32rem;
+  background: #e5484d;
+  color: #fff;
+  font-style: normal;
+  font-size: calc(.68rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.hot-meta {
+  margin-top: .28rem;
+  font-size: calc(.78rem * var(--tsp));
+  color: rgba(255, 255, 255, .5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hot-chev {
+  flex: none;
+  width: 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, .28);
+}
+.hot-chev svg { width: 1.1rem; height: 1.1rem; }
+.hot-row.is-focused .hot-idx { color: rgba(16, 16, 19, .4); }
+.hot-row.is-focused .hot-title { color: #101013; }
+.hot-row.is-focused .hot-meta { color: rgba(16, 16, 19, .55); }
+.hot-row.is-focused .hot-chev { color: rgba(16, 16, 19, .45); }
+.hot-row.is-focused .hot-thumb { background-color: #eceef2; }
+.hot-row.is-focused .hot-ph { color: rgba(16, 16, 19, .45); }
+.hot-empty {
+  padding: 1.1rem .4rem;
+  font-size: calc(.82rem * var(--tsp));
+  color: rgba(255, 255, 255, .4);
+  line-height: 1.5;
+}
+
+/* 「你可能在找」suggest 条：钉在搜索栏正下方，不跟结果区一起滚。
+   触屏离手指最近；遥控从搜索框按一下下键就到。空的整条收掉，别留一条缝 */
+.s-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .05rem .25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.s-strip::-webkit-scrollbar { display: none; }
+.s-strip:empty { display: none; }
+
+/* 搜索页的候选条恒定占一行（2026-10-30）：
+   原来没候选时 :empty → display:none，打字过程中「无 ←→ 有」会让这张
+   93vw×90vh 的 flex 面板整块重排 —— .search-body 是 flex:1，行高一变，
+   里面的结果网格全部重新布局，还要重画带 160px 模糊的大投影；
+   极米上就是一按一个字母顿一下。
+   现在空着也占同一高度，打字期间布局完全不动（只换里面的胶囊节点）。
+   负 margin 把多出来的缝收掉大半，和原来的间距差 1rem 以内。
+   只作用于搜索页：音乐搜索那个 prompt 弹层（#prompt-strip）保持原样。 */
+#search-strip {
+  height: 2.6rem;
+  margin: -.5rem 0 -.3rem;
+}
+#search-strip:empty { display: flex; }
+.s-strip-t {
+  font-size: calc(.8rem * var(--tsp));
+  color: rgba(255, 255, 255, .5);
+  flex: none;
+}
+.s-cand {
+  max-width: 24rem;
+  height: 2.6rem;
+  padding: 0 1.05rem;
+  border-radius: .7rem;
+  font-size: calc(.92rem * var(--tsp));
+  flex: none;
+  color: rgba(255, 255, 255, .82);
+  background: rgba(255, 255, 255, .08);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background .25s var(--ease), color .25s var(--ease), transform .25s var(--ease);
+}
+.s-cand.is-on { background: rgba(35, 208, 122, .22); color: #6ff0ad; font-weight: 600; }
+.s-cand.is-focused { background: #fff; color: #101013; transform: scale(1.04); }
+
+/* 「FAN → 繁花 · 1/5」这行提示原来只有 .82rem（≈8.8px），比导航栏小一档半，
+   在电视上几乎看不见 —— 提到 1.08rem 与导航栏 / 片名同一档 */
+.sb-predict { font-size: calc(1.08rem * var(--tsp)); color: #23d07a; margin-left: 1rem; flex: none; }
+/* 没有拼音提示时整块收掉，否则 flex 的 gap 会白留一段空 */
+.sb-predict:empty { display: none; }
+.sb-predict.is-on { font-weight: 600; }
+/* 搜索框里的可聚焦输入区：里面是一只真实的 <input>（.sb-real），
+   焦点停在这里按确认键 = 调出系统输入法 */
+.sb-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 3.1rem;
+  padding: 0 .55rem;
+  margin: 0 -.55rem;
+  border-radius: .78rem;
+  /* 平时完全看不出是个框，聚焦后才浮出一圈深色柔光 —— 电视上远看也认得出「光标在这」 */
+  background: transparent;
+  box-shadow: inset 0 0 0 0 rgba(16, 16, 19, 0);
+  transition: background .25s var(--ease), box-shadow .25s var(--ease);
+}
+.sb-field.is-focused {
+  background: rgba(16, 16, 19, .06);
+  box-shadow: inset 0 0 0 .14rem rgba(16, 16, 19, .55);
+}
+/* 搜索框就是一只真实的 <input>：样式抹成和原来那行文字一模一样。
+   触屏点它 = 原生拉起输入法（最可靠的路径）；遥控确认键 = ime-open 走 JS focus + 原生 showIme */
+.sb-real {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  margin: 0;
+  background: transparent;
+  font: inherit;
+  font-size: calc(1.22rem * var(--tsp));
+  color: #1a1a1c;
+  caret-color: #1a1a1c;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.sb-real::placeholder { color: #9a9aa0; }
+.sb-real::-webkit-search-cancel-button { display: none; }
+/* 系统输入法顶上来的时候，我们自己那块屏幕键盘先让位：两块键盘叠一起没法点 */
+body.is-ime .kb-panel { display: none; }
+body.is-ime .search-sheet .search-body { grid-template-columns: minmax(0, 1fr); }
+body.is-ime .search-sheet.is-multi .search-body { grid-template-columns: 13.4rem minmax(0, 1fr); }
+
+.rl-empty-col { flex-direction: column; gap: .5rem; }
+.rl-hint { font-size: calc(.76rem * var(--tsp)); color: var(--ink-4); }
+
+/* 软键盘加宽（原来太窄，每键 48px 遥控器点不中） */
+.kb-panel { padding: 1.2rem 1.3rem; }
+.kb-key { max-width: 6.4rem; height: 4.4rem; font-size: calc(.95rem * var(--tsp)); }
+.kb-row { gap: .46rem; }
+
+/* ==========================================================================
+   影片详情（全屏海报 + 评分 + 简介 + 选集）
+   ========================================================================== */
+.detail-overlay {
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
+.detail-bg {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  background-size: cover;
+  background-position: center top;
+  filter: saturate(1.05);
+}
+/* 换成 96px 缩图后（app.js frostDetailBg 会加 .is-thumb），
+   放大插值本身就是磨砂效果，不再需要整屏 filter，
+   竖版海报也不会因为放大 6 倍而满屏锯齿。 */
+.detail-bg.is-thumb {
+  filter: saturate(1.25) brightness(.72);
+  background-size: cover;
+}
+.detail-scrim {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  background:
+    linear-gradient(to right, rgba(6, 7, 9, .70) 0%, rgba(6, 7, 9, .48) 46%, rgba(6, 7, 9, .30) 100%),
+    linear-gradient(to top, rgba(6, 7, 9, .86) 0%, rgba(6, 7, 9, .10) 46%, rgba(6, 7, 9, .02) 100%);
+}
+.detail-close { position: absolute; right: 2rem; top: 1.8rem; z-index: 4; }
+.detail-body {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 5.4rem var(--safe-x) 2.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}
+/* 两栏「顶对齐」：右边标题/简介/演员/按钮这一列通常比 16:9 预览窗高
+   （实测高 22px），用 end 底对齐会把预览窗整体往下压，导致海报上沿比标题
+   低一截 —— 就是「左上角预览框和右边文字不平齐」。改成 start 后两栏的
+   上沿严格对齐；多出来的高度落在按钮行下方，视觉上不抢眼。 */
+/* 详情页两栏：上下都要齐（预览画面下沿 == 播放按钮下沿）。
+   做法不是「挑一个刚好等高的列宽」就完事 —— 简介长短会变，等高只在
+   这一部片上成立。所以两条一起用：
+     1. 左列按「右栏典型高度 262.6px 反推的 16:9 宽度」定成 43.8rem
+        （=实测量出来的平衡点：40rem 时右栏高 22.6px，43.7rem 正好等高）；
+     2. 行用 stretch + 右侧 flex 列，多出来的/不够的高度自动吸收
+        （预览框拉满行高，播放按钮用 margin-top:auto 顶到底）。
+   这样不管简介两行还是四行，两栏的上沿和下沿都是同一条线。 */
+.detail-row { display: grid; grid-template-columns: 43.8rem minmax(0, 1fr); gap: 2.2rem; align-items: stretch; }
+.detail-info { display: flex; flex-direction: column; }
+/* 16:9 视频预览窗（原来是 15rem×22rem 的竖版封面）
+   height:100% 让它拉满行高 —— 右栏多高它就多高，下沿自然对齐；
+   padding-top 留着只是当「最小高度」兜底（简介很短时也不会被压扁）。 */
+.detail-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding-top: 56.25%;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .06);
+  box-shadow: 0 1.6rem 3.4rem rgba(0, 0, 0, .5), 0 0 0 .1rem rgba(255, 255, 255, .14);
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease);
+}
+.detail-preview.is-focused {
+  transform: scale(1.02);
+  box-shadow: 0 0 0 .2rem #fff, 0 1.8rem 3.6rem rgba(0, 0, 0, .6);
+}
+.dp-art {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  background-size: cover;
+  background-position: center 28%;
+}
+.dp-veil {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  background: radial-gradient(60% 60% at 50% 50%, rgba(0, 0, 0, .10) 0%, rgba(0, 0, 0, .44) 100%);
+}
+.dp-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5rem;
+  height: 5rem;
+  margin: -2.5rem 0 0 -2.5rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .92);
+  color: #101013;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .3s var(--ease);
+}
+.dp-play svg { width: 1.9rem; height: 1.9rem; }
+.detail-preview.is-focused .dp-play { transform: scale(1.12); }
+.detail-cover {
+  width: 15rem;
+  padding-top: 22rem;
+  border-radius: 1rem;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 2rem 4rem rgba(0, 0, 0, .55), 0 0 0 .1rem rgba(255, 255, 255, .16);
+}
+.detail-title {
+  font-size: calc(2.5rem * var(--tsp));
+  font-weight: 900;
+  letter-spacing: -.04rem;
+  line-height: 1.1;
+  color: #fff;
+}
+/* 详情页字号整体 +1 档（电视观看距离），标题与「播放」按钮不在此列 */
+.detail-meta { margin-top: .7rem; font-size: calc(1rem * var(--tsp)); color: rgba(255, 255, 255, .78); }
+.detail-tags { display: flex; gap: .5rem; margin-top: .7rem; flex-wrap: wrap; }
+.detail-tag {
+  font-size: calc(.78rem * var(--tsp));
+  padding: .22rem .6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+}
+.detail-desc {
+  margin-top: .9rem;
+  font-size: calc(.94rem * var(--tsp));
+  line-height: 1.6;
+  color: rgba(255, 255, 255, .78);
+  max-width: 56rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.detail-loading, .detail-error { margin-top: .8rem; font-size: calc(.82rem * var(--tsp)); color: rgba(255, 255, 255, .7); }
+.detail-error { color: #ff8b8b; }
+/* 点海报后先等详情数据回来再出画面：这一步只显示海报底 + 一行提示 */
+.detail-gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 68vh;
+}
+.detail-gate .detail-loading {
+  margin: 0;
+  font-size: calc(1.05rem * var(--tsp));
+  padding: 1.1rem 1.9rem;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, .86);
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .14);
+  backdrop-filter: blur(12px);
+}
+/* 详情不再整页转圈：同步状态只占影片信息下面一行，旁边挂可聚焦的「重试」 */
+.detail-syncing {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin-top: .7rem;
+  font-size: calc(.8rem * var(--tsp));
+  color: rgba(255, 255, 255, .55);
+}
+.detail-syncing.is-stale { color: rgba(255, 255, 255, .72); }
+.detail-retry {
+  display: inline-flex;
+  align-items: center;
+  height: 1.9rem;
+  padding: 0 .95rem;
+  margin-left: .3rem;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: calc(.78rem * var(--tsp));
+  border: none;
+  cursor: pointer;
+}
+.detail-retry.is-focused {
+  background: #fff;
+  color: #101012;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .45), 0 .5rem 1.6rem rgba(0, 0, 0, .38);
+}
+/* margin-top:auto —— 按钮行永远贴在右栏底部，与预览窗下沿对齐；
+   padding-top 保留原来的 1.3rem 间距（简介占满时不会贴住演员表） */
+.detail-actions { display: flex; align-items: center; gap: .8rem; margin-top: auto; padding-top: 1.3rem; }
+.detail-eps-title {
+  font-size: calc(.92rem * var(--tsp));
+  color: rgba(255, 255, 255, .78);
+  margin-bottom: .7rem;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.detail-eps-from {
+  font-size: calc(.78rem * var(--tsp));
+  padding: .16rem .5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+}
+.detail-eps-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.ep-chip { font-size: calc(.86rem * var(--tsp)); }
+
+/* 设置面板字号加大（电视观看距离） */
+.settings-sheet .row-title { font-size: calc(1.16rem * var(--tsp)); font-weight: 600; }
+.settings-sheet .row-sub { font-size: calc(.95rem * var(--tsp)); color: #7c7c83; }
+.settings-sheet .panel-h { font-size: calc(1.06rem * var(--tsp)); }
+.settings-sheet .panel-h svg { width: 1.2rem; height: 1.2rem; }
+.settings-sheet .seg-item { font-size: calc(.95rem * var(--tsp)); height: 2.85rem; padding: 0 1.15rem; }
+.settings-sheet .chip-btn { font-size: calc(.92rem * var(--tsp)); height: 2.7rem; padding: 0 1.15rem; }
+.settings-sheet .set-nav { font-size: calc(1.02rem * var(--tsp)); }
+.settings-sheet .set-nav svg { width: 1.25rem; height: 1.25rem; }
+.settings-sheet .panel-note { font-size: calc(.92rem * var(--tsp)); }
+.settings-sheet .row { min-height: 3.7rem; }
+.sh-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 设置：邮箱行内头像 */
+.settings-sheet .row-avatar { flex: none; margin-right: .2rem; }
+.settings-sheet .row-avatar img {
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  box-shadow: 0 0 0 .1rem rgba(0, 0, 0, .08);
+}
+
+/* 详情页：选集卡片 / 演职人员 / 影片信息 */
+.detail-eps-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .8rem;
+  max-height: none;
+  overflow: visible;
+}
+.detail-ep {
+  text-align: left;
+  border-radius: .8rem;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .07);
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease);
+}
+.dep-art {
+  display: block;
+  width: 100%;
+  padding-top: 54%;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(.72) saturate(1.05);
+}
+.dep-name {
+  display: block;
+  padding: .45rem .6rem .6rem;
+  font-size: calc(.86rem * var(--tsp));
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* ---- 集数名字滚动播放 ----
+   有些源给的集名特别长（「繁花 第01集 4K修复版」之类），卡片只有一百来像素，
+   以前是 slice(0,12) 直接砍断。现在名字原样输出，由 markEpsMarquee() 量出
+   溢出宽度后写进 --dep-dist / --dep-dur，这里只负责按这两个变量来回滚。
+   用 alternate 而不是循环跳回起点：到头再往回滑，中途不会「闪一下重来」，
+   读长名字时眼睛不用重新定位。 */
+.dep-name .dep-text { display: inline-block; }
+@keyframes dep-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--dep-dist, 0px)); }
+}
+/* 聚焦的那一张一定滚；其余溢出的也跟着慢慢滚（一页最多 30 张，
+   transform 动画在合成层上跑，代价很小）—— 静止卡片上也能看出「这名字
+   没显示完」。真要同时挂几百条动画时才退回只滚聚焦的那一张。 */
+.detail-ep.is-focused .dep-name.is-overflow .dep-text,
+.detail-eps.is-marquee .dep-name.is-overflow .dep-text {
+  animation: dep-marquee var(--dep-dur, 7s) linear infinite alternate;
+}
+
+/* ---- 选集分页条 ----
+   216 集 = 4 页，页号跟在「选集 · 216 集」右边（margin-left:auto 顶到最右，
+   不跟线路标签挤在一起）。‹ › 只在大页数时出现。 */
+.detail-eps-pager {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+.dep-page {
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 .65rem;
+  border: 0;
+  border-radius: .7rem;
+  background: rgba(255, 255, 255, .09);
+  color: rgba(255, 255, 255, .8);
+  font-family: inherit;
+  font-size: calc(.92rem * var(--tsp));
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .2s var(--ease), color .2s var(--ease), transform .2s var(--ease);
+}
+.dep-page.is-step { font-size: calc(1.15rem * var(--tsp)); font-weight: 500; }
+.dep-page.is-on {
+  background: rgba(255, 255, 255, .22);
+  color: #fff;
+}
+.dep-page.is-focused {
+  background: #fff;
+  color: #101012;
+  transform: scale(1.06);
+  box-shadow: 0 .7rem 1.6rem rgba(0, 0, 0, .45);
+}
+.dep-page-num {
+  padding: 0 .2rem;
+  font-size: calc(.92rem * var(--tsp));
+  color: rgba(255, 255, 255, .72);
+  white-space: nowrap;
+}
+.detail-ep.is-focused {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 .14rem #fff, 0 1rem 1.8rem rgba(0, 0, 0, .45);
+}
+.detail-block-title {
+  font-size: calc(1rem * var(--tsp));
+  font-weight: 700;
+  color: #fff;
+  margin: 1.5rem 0 .8rem;
+}
+/* 演职人员：简介下面、播放按钮上面，只占一行，多出来的直接裁掉不换行 */
+.detail-cast { margin-top: 1.1rem; }
+.detail-cast-label {
+  font-size: calc(.86rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: rgba(255, 255, 255, .52);
+  margin-bottom: .55rem;
+}
+.cast-row {
+  display: flex;
+  /* 右栏为了和预览框对齐收窄到 ~48rem 后，原来 8 个人 × 5.4rem + 7 × 1.1rem
+     的间距是 50.9rem，第 8 个头像会被切掉一半。
+     收紧成 5.1rem / .85rem 后 8 个 = 46.75rem，一行正好放得下 8 个（渲染上限也是 8）。 */
+  gap: .85rem;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+.cast-row::-webkit-scrollbar { display: none; }
+.cast-item { width: 5.1rem; text-align: center; flex: none; }
+.cast-avatar {
+  display: grid;
+  place-items: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font-size: calc(1.25rem * var(--tsp));
+  font-weight: 800;
+}
+.cast-name {
+  display: block;
+  margin-top: .5rem;
+  font-size: calc(.82rem * var(--tsp));
+  color: rgba(255, 255, 255, .72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .7rem 1.4rem;
+  padding: 1.1rem 1.3rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, .07);
+}
+.media-cell { display: flex; gap: .6rem; font-size: calc(.88rem * var(--tsp)); min-width: 0; }
+.mc-k { color: rgba(255, 255, 255, .48); flex: none; min-width: 4.6rem; }
+.mc-v { color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 关于板块在浅色设置卡里必须用深色字（之前用了主题变量，暗色主题下白字白底看不见） */
+.settings-sheet .about-name { color: #14151a; }
+.settings-sheet .about-desc { color: #6d6d74; }
+.settings-sheet .about-item { color: #3b3b42; }
+.settings-sheet .about-item b { color: #14151a; }
+.settings-sheet .about-hero { background: rgba(20, 21, 26, .05); }
+
+/* ==========================================================================
+   无 backdrop-filter 的内核兜底（极米投影仪 WebView Chrome 62 不支持）
+   这些面板原本靠「半透明底色 + 背景模糊」营造磨砂玻璃；模糊一旦失效，
+   背后页面的海报会直接透出来，文字被压得看不清。这里把底色加实。
+   ========================================================================== */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .search-sheet  { background: rgba(15, 15, 17, .96); }
+  .sources-sheet { background: rgba(15, 15, 17, .96); }
+  .prompt-sheet  { background: rgba(15, 15, 17, .96); }
+  .prompt-sheet .prompt-title { color: #fff; }
+  .prompt-sheet .prompt-sub { color: rgba(255, 255, 255, .58); }
+  .player-controls { background: rgba(14, 14, 16, .72); }
+}
+
+
+/* ==========================================================================
+   设置 V2：一行一个设置 + 二级菜单
+   参考 macOS 设置：左边一列导航，右边一张白卡，每行只有「标题 …… 当前值 ›」，
+   选项和说明都收进点开的下拉里 —— 一屏能放下八个设置，不用滚。
+   ========================================================================== */
+
+.settings-sheet {
+  width: 70vw;
+  max-width: 146rem;
+  /* 88vh + 下面那套紧凑间距，是为了让「高级」页 4 组 20 条一屏放完。
+     滚动条在电视端是隐藏的（base.css 里 scrollbar-width:none），
+     内容一旦超出一屏，用户根本不知道还能往下按 —— 所以宁可挤一点也要塞下。 */
+  height: 88vh;
+  max-height: 94rem;
+  padding: 1.15rem 1.25rem 1.2rem;
+}
+.settings-sheet .sh-head { padding: .2rem .55rem .75rem; }
+.settings-sheet .sh-user { font-size: calc(1.02rem * var(--tsp)); }
+.settings-sheet .sh-avatar { width: 2.3rem; height: 2.3rem; }
+.settings-sheet .sh-close { width: 2.2rem; height: 2.2rem; }
+
+/* 侧栏和正文之间的间距：现代内核吃 gap，老内核吃 gap-compat 补的 margin，
+   这里只用 margin 补差额，两边都是 1.05rem */
+.settings-sheet .set-side {
+  width: 14.2rem;
+  margin: 0 .65rem 0 0;
+  padding: 1.2rem .7rem;
+  border-radius: 1.2rem;
+}
+.settings-sheet .set-side-title { font-size: calc(1.2rem * var(--tsp)); padding: 0 .8rem; margin-bottom: .8rem; }
+.settings-sheet .set-side-group { padding: 0 .8rem; margin: .8rem 0 .2rem; font-size: calc(.82rem * var(--tsp)); }
+.settings-sheet .set-nav { height: 3rem; font-size: calc(.98rem * var(--tsp)); padding: 0 .8rem; border-radius: .7rem; }
+.settings-sheet .set-nav svg { width: 1.1rem; height: 1.1rem; }
+.settings-sheet .set-side-sep { margin: .9rem .4rem 0; }
+
+.settings-sheet .set-main { padding: 0 0 .5rem; }
+.settings-sheet .panel {
+  padding: .75rem 1.1rem .4rem;
+  margin-bottom: .7rem;
+  border-radius: 1.1rem;
+}
+.settings-sheet .panel-h { font-size: calc(1rem * var(--tsp)); margin-bottom: .2rem; }
+.settings-sheet .panel-h svg { width: 1.1rem; height: 1.1rem; }
+
+/* 两列：每行只占一半宽，分隔线用 border-bottom 所以中间不会断 */
+.set-grid { display: flex; flex-wrap: wrap; }
+.set-grid > .srow { width: 50%; }
+.set-grid > .srow:nth-child(odd) { padding-right: 1.4rem; }
+.set-grid > .srow:nth-child(even) { padding-left: 1.4rem; }
+
+.srow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 3.05rem;
+  padding: 0 .5rem;
+  border-radius: .5rem;
+  text-align: left;
+  color: #1c1c1f;
+  transition: background .16s var(--ease-soft), box-shadow .16s var(--ease-soft);
+}
+/* 分隔线用伪元素画：直接给 .srow 挂 border-bottom 的话，
+   圆角会把线的两端往上带出一个钩，两列之间还接不上 */
+.srow::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: rgba(0, 0, 0, .07);
+}
+.srow-t {
+  font-size: calc(1rem * var(--tsp));
+  font-weight: 500;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.srow-r { display: flex; align-items: center; flex: none; margin-left: .8rem; }
+.srow-v {
+  font-size: calc(.95rem * var(--tsp));
+  color: #8b8b91;
+  max-width: 11rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.srow-chev {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: .9rem;
+  height: .9rem;
+  margin-left: .4rem;
+  color: #c4c4c9;
+  flex: none;
+}
+.srow-chev svg { width: .9rem; height: .9rem; }
+.srow.is-focused {
+  background: #f3f3f5;
+  box-shadow: inset 0 0 0 .11rem #17171a;
+}
+.srow.is-focused .srow-v { color: #3a3a40; }
+.srow.is-focused .srow-chev { color: #17171a; }
+.srow.is-info { pointer-events: none; }
+.srow.is-info .srow-t { color: #5c5c63; font-weight: 400; }
+.srow.is-info .srow-v { color: #5c5c63; }
+
+/* ---------- 二级菜单 ---------- */
+
+.set-menu-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.set-menu {
+  position: absolute;
+  width: 20.5rem;
+  max-height: 30rem;
+  overflow-y: auto;
+  padding: .4rem;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, .06);
+  border-radius: .95rem;
+  box-shadow: 0 1.4rem 3rem rgba(0, 0, 0, .26), 0 .2rem .5rem rgba(0, 0, 0, .07);
+  pointer-events: auto;
+}
+.sm-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  padding: .58rem .7rem;
+  border-radius: .62rem;
+  text-align: left;
+}
+.sm-body { display: block; min-width: 0; }
+.sm-t { display: block; font-size: calc(.97rem * var(--tsp)); font-weight: 500; color: #1b1b1e; }
+.sm-d { display: block; margin-top: .18rem; font-size: calc(.82rem * var(--tsp)); color: #8d8d93; line-height: 1.45; }
+.sm-check {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-left: .6rem;
+  margin-top: .12rem;
+  color: #17171a;
+  opacity: 0;
+}
+.sm-check svg { width: 1rem; height: 1rem; }
+.sm-item.is-checked { background: #f2f2f4; }
+.sm-item.is-checked .sm-check { opacity: 1; }
+.sm-item.is-focused { background: #17171a; }
+.sm-item.is-focused .sm-t { color: #fff; }
+.sm-item.is-focused .sm-d { color: rgba(255, 255, 255, .6); }
+.sm-item.is-focused .sm-check { color: #fff; }
+.sm-sep { height: 1px; background: rgba(0, 0, 0, .08); margin: .32rem .5rem; }
+
+
+/* ==========================================================================
+   缓存管理 / 问题反馈 / 引导页 / 法务文档
+   都是独立浮层，沿用设置面板那套浅色卡片语言：浅灰底、白卡、黑字，
+   聚焦态统一「黑底白字」或「黑色内描边」，跟侧栏 / 菜单保持一致。
+   ========================================================================== */
+
+/* ---------- 缓存管理 ---------- */
+
+.cache-sheet {
+  width: 44rem;
+  max-width: 92vw;
+  padding: 1.1rem 1.35rem 1.3rem;
+  background: #f4f4f6;
+  color: #1b1b1e;
+  box-shadow: 0 3rem 7rem rgba(0, 0, 0, .55);
+}
+.cache-title {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-size: calc(1.12rem * var(--tsp));
+  font-weight: 600;
+}
+.cache-title svg { width: 1.25rem; height: 1.25rem; }
+.cache-body { padding: 0 .1rem; }
+.cache-total {
+  display: flex;
+  align-items: baseline;
+  gap: .75rem;
+  padding: .2rem .15rem .85rem;
+}
+.cache-total b { font-size: calc(2.05rem * var(--tsp)); font-weight: 700; letter-spacing: -.02em; }
+.cache-total span { font-size: calc(.88rem * var(--tsp)); color: #8b8b91; }
+.cache-rows {
+  background: #fff;
+  border-radius: .9rem;
+  padding: .2rem .95rem;
+}
+.cache-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 2.85rem;
+  font-size: calc(.95rem * var(--tsp));
+  border-bottom: 1px solid rgba(0, 0, 0, .06);
+}
+.cache-row:last-child { border-bottom: 0; }
+.cache-k { color: #6e6e74; flex: none; }
+.cache-v {
+  color: #1b1b1e;
+  max-width: 27rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+}
+.cache-actions { display: flex; gap: .7rem; margin-top: 1rem; }
+.cache-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  height: 3rem;
+  border-radius: .75rem;
+  font-size: calc(.96rem * var(--tsp));
+  font-weight: 500;
+  background: #fff;
+  color: #1b1b1e;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+.cache-btn svg { width: 1.05rem; height: 1.05rem; }
+.cache-btn.is-main { background: #17171a; color: #fff; box-shadow: none; }
+.cache-btn.is-focused { box-shadow: inset 0 0 0 .13rem #17171a; }
+.cache-btn.is-main.is-focused { box-shadow: inset 0 0 0 .13rem rgba(255, 255, 255, .92), 0 0 0 .16rem rgba(23, 23, 26, .38); }
+.cache-note {
+  margin-top: .85rem;
+  font-size: calc(.82rem * var(--tsp));
+  line-height: 1.55;
+  color: #8b8b91;
+}
+
+/* ---------- 问题反馈 ---------- */
+
+.fb-sheet {
+  width: 52rem;
+  max-width: 92vw;
+  padding: 1.1rem 1.35rem 1.3rem;
+  background: #f4f4f6;
+  color: #1b1b1e;
+  box-shadow: 0 3rem 7rem rgba(0, 0, 0, .55);
+}
+.fb-title {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-size: calc(1.12rem * var(--tsp));
+  font-weight: 600;
+}
+.fb-title svg { width: 1.25rem; height: 1.25rem; }
+.fb-body { padding: 0 .1rem; }
+.fb-lead {
+  font-size: calc(.9rem * var(--tsp));
+  line-height: 1.65;
+  color: #5c5c63;
+  margin-bottom: .8rem;
+}
+.fb-pre {
+  max-height: 21rem;
+  overflow-y: auto;
+  margin: 0 0 1rem;
+  padding: .9rem 1rem;
+  background: #fff;
+  border-radius: .9rem;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: calc(.8rem * var(--tsp));
+  line-height: 1.75;
+  color: #2a2a30;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.fb-actions { display: flex; gap: .7rem; }
+.fb-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  height: 3rem;
+  border-radius: .75rem;
+  font-size: calc(.96rem * var(--tsp));
+  font-weight: 500;
+  background: #fff;
+  color: #1b1b1e;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+.fb-btn svg { width: 1.05rem; height: 1.05rem; }
+.fb-btn.is-main { background: #17171a; color: #fff; box-shadow: none; }
+.fb-btn.is-focused { box-shadow: inset 0 0 0 .13rem #17171a; }
+.fb-btn.is-main.is-focused { box-shadow: inset 0 0 0 .13rem rgba(255, 255, 255, .92), 0 0 0 .16rem rgba(23, 23, 26, .38); }
+.fb-mail {
+  margin-top: .8rem;
+  font-size: calc(.82rem * var(--tsp));
+  color: #8b8b91;
+  text-align: center;
+}
+
+/* ---------- 引导页 ---------- */
+
+.guide-sheet {
+  width: 62rem;
+  max-width: 92vw;
+  /* 六步教程比原来的三步长得多：锁住上限，让右侧内容自己滚，别把窗口撑出屏幕 */
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: #f4f4f6;
+  color: #1b1b1e;
+  box-shadow: 0 3rem 7rem rgba(0, 0, 0, .55);
+}
+.guide-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.35rem 1.6rem .9rem;
+}
+.guide-title { font-size: calc(1.32rem * var(--tsp)); font-weight: 700; letter-spacing: -.01em; }
+.guide-count { font-size: calc(.85rem * var(--tsp)); color: #8b8b91; }
+.guide-body {
+  flex: 1;
+  /* 固定一个下限：三步内容长度不一样，不锁高度的话切步骤时窗口会一跳一跳 */
+  min-height: 19rem;
+  display: flex;
+  gap: 1.2rem;
+  padding: 0 1.6rem;
+}
+.guide-side { flex: none; width: 13rem; padding-top: .2rem; }
+.guide-step-item {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  height: 2.6rem;
+  font-size: calc(.92rem * var(--tsp));
+  color: #9a9aa0;
+}
+.guide-step-item.is-current { color: #1b1b1e; font-weight: 600; }
+.guide-dot {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(.76rem * var(--tsp));
+  font-weight: 600;
+  background: rgba(0, 0, 0, .07);
+  color: #6e6e74;
+}
+.guide-step-item.is-current .guide-dot { background: #17171a; color: #fff; }
+.guide-dot svg { width: .82rem; height: .82rem; }
+.guide-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: .2rem 0 1rem;
+}
+.guide-lead {
+  font-size: calc(1rem * var(--tsp));
+  line-height: 1.65;
+  color: #2a2a30;
+  margin-bottom: .95rem;
+}
+.guide-block {
+  background: #fff;
+  border-radius: .9rem;
+  padding: .85rem 1rem;
+  margin-bottom: .65rem;
+}
+.guide-block-h { font-size: calc(.94rem * var(--tsp)); font-weight: 600; margin-bottom: .28rem; }
+.guide-block-p { font-size: calc(.87rem * var(--tsp)); line-height: 1.68; color: #5c5c63; }
+.guide-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.6rem 1.3rem;
+}
+.guide-nav { display: flex; gap: .7rem; }
+.guide-btn {
+  height: 2.9rem;
+  padding: 0 1.55rem;
+  border-radius: .7rem;
+  font-size: calc(.94rem * var(--tsp));
+  font-weight: 500;
+  background: #fff;
+  color: #1b1b1e;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+.guide-btn.is-ghost { background: transparent; box-shadow: none; color: #8b8b91; }
+.guide-btn.is-main { background: #17171a; color: #fff; box-shadow: none; }
+.guide-btn.is-focused { box-shadow: inset 0 0 0 .13rem #17171a; }
+.guide-btn.is-main.is-focused { box-shadow: inset 0 0 0 .13rem rgba(255, 255, 255, .92), 0 0 0 .16rem rgba(23, 23, 26, .38); }
+.guide-btn.is-ghost.is-focused { box-shadow: inset 0 0 0 .13rem rgba(0, 0, 0, .18); color: #1b1b1e; }
+
+/* ---------- 法务文档（设置内二级页） ---------- */
+
+/* 文档页跟普通面板不一样：标题和版本固定，只有正文滚动。
+   不然按两下方向键就把「返回」一起滚没了。 */
+.set-main.is-doc {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.set-main.is-doc .doc-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+  padding-bottom: .6rem;
+}
+.doc-panel { padding: .95rem 1.3rem 1.4rem; }
+.doc-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  margin-bottom: .15rem;
+}
+.doc-back {
+  display: flex;
+  align-items: center;
+  gap: .28rem;
+  height: 2.2rem;
+  padding: 0 .85rem 0 .55rem;
+  border-radius: .6rem;
+  font-size: calc(.9rem * var(--tsp));
+  color: #1b1b1e;
+  background: rgba(0, 0, 0, .05);
+}
+.doc-back svg { width: .95rem; height: .95rem; }
+.doc-back.is-focused { background: #17171a; color: #fff; }
+.doc-title {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: calc(1.14rem * var(--tsp));
+  font-weight: 600;
+}
+.doc-title svg { width: 1.18rem; height: 1.18rem; }
+.doc-ver { font-size: calc(.82rem * var(--tsp)); color: #8b8b91; margin: .15rem 0 .95rem .12rem; }
+/* 正文整块可聚焦：上下键在这里是翻页，所以聚焦态要轻，不能像按钮那样黑底 */
+.doc-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: .7rem;
+  padding: .12rem .2rem .2rem;
+}
+.doc-body.is-focused { box-shadow: inset 0 0 0 .1rem rgba(0, 0, 0, .16); }
+.doc-lead {
+  background: rgba(0, 0, 0, .045);
+  border-radius: .8rem;
+  padding: .8rem .95rem;
+  margin-bottom: .65rem;
+  font-size: calc(.9rem * var(--tsp));
+  line-height: 1.72;
+  color: #2a2a30;
+}
+.doc-h { font-size: calc(1rem * var(--tsp)); font-weight: 600; margin: 1.05rem 0 .4rem; }
+.doc-p { font-size: calc(.88rem * var(--tsp)); line-height: 1.75; color: #4a4a52; margin: 0 0 .32rem; }
+.doc-foot { text-align: center; font-size: calc(.8rem * var(--tsp)); color: #b0b0b6; margin: 1.3rem 0 .2rem; }
+
+
+
+
+/* ============================ 详情 · 线路切换 ============================
+   蜘蛛（玩偶哥哥这类）一次返回好几条线路：夸父 / 优西 / 量子 …
+   每条线路的集数各自独立，所以要给一排 chip 让用户选。
+   和选集一样避开 flex gap（Chrome 62），用 margin。
+   ========================================================================== */
+
+.detail-lines { width: 100%; min-width: 0; }
+.detail-lines .detail-block-title { margin-bottom: .75rem; }
+.detail-lines-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.dl-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 2.6rem;
+  padding: 0 1.1rem;
+  margin: 0 .6rem .6rem 0;
+  border-radius: .65rem;
+  background: rgba(255, 255, 255, .1);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: rgba(255, 255, 255, .86);
+  font-size: calc(1rem * var(--tsp));
+  transition: background .18s var(--ease-soft), transform .18s var(--ease-soft);
+}
+.dl-chip .dl-name { font-weight: 600; }
+.dl-chip .dl-count {
+  margin-left: .55rem;
+  font-size: calc(.86rem * var(--tsp));
+  color: rgba(255, 255, 255, .5);
+  font-variant-numeric: tabular-nums;
+}
+.dl-chip.is-on {
+  background: #fff;
+  border-color: #fff;
+  color: #101013;
+}
+.dl-chip.is-on .dl-count { color: rgba(16, 16, 19, .55); }
+.dl-chip.is-focused {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 .13rem rgba(255, 255, 255, .9);
+}
+
+/* ==========================================================================
+   音源管理（洛雪音源脚本）
+   面板沿用 qr-sheet 的浅色底，列表要能滚 —— 用户一次可能导入几十个源
+   ========================================================================== */
+
+.lx-sheet {
+  width: 66vw;
+  max-width: 128rem;
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 1.7rem 1.4rem;
+  background: rgba(238, 238, 240, .96);
+  color: #1b1b1e;
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 4rem 10rem rgba(0, 0, 0, .6);
+  -webkit-backdrop-filter: blur(48px) saturate(1.3);
+  backdrop-filter: blur(48px) saturate(1.3);
+}
+
+.lx-title {
+  font-size: calc(1.32rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+
+.lx-sub {
+  margin-top: .28rem;
+  font-size: calc(.82rem * var(--tsp));
+  color: rgba(27, 27, 30, .55);
+  /* 出错信息可能很长，别把标题挤变形 */
+  max-width: 46rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-tools {
+  display: flex;
+  gap: .5rem;
+  margin: 1rem 0 .85rem;
+}
+
+.lx-tool {
+  height: 2.4rem;
+  padding: 0 1.05rem;
+  border-radius: .62rem;
+  border: 1px solid rgba(27, 27, 30, .12);
+  background: rgba(255, 255, 255, .72);
+  color: #2a2a30;
+  font-size: calc(.86rem * var(--tsp));
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  transition: transform .18s var(--ease), background .18s var(--ease);
+}
+
+.lx-tool svg { width: .9rem; height: .9rem; }
+
+.lx-tool.is-primary {
+  background: #1b1b1e;
+  color: #f4f4f5;
+  border-color: #1b1b1e;
+}
+
+.lx-tool.is-focused {
+  transform: scale(1.05);
+  box-shadow: 0 0 0 .14rem rgba(27, 27, 30, .35);
+}
+
+.lx-tool.is-primary.is-focused {
+  box-shadow: 0 0 0 .14rem rgba(255, 255, 255, .95), 0 .6rem 1.6rem rgba(0, 0, 0, .3);
+}
+
+.lx-list {
+  flex: 1 1 auto;
+  min-height: 6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 给焦点框留出放大空间，否则第一行和最后一行会被切 */
+  padding: .18rem .1rem;
+  margin: 0 -.1rem;
+}
+
+.lx-list::-webkit-scrollbar { width: .3rem; }
+.lx-list::-webkit-scrollbar-thumb {
+  background: rgba(27, 27, 30, .18);
+  border-radius: .3rem;
+}
+
+.lx-row {
+  display: flex;
+  align-items: stretch;
+  gap: .4rem;
+  margin-bottom: .38rem;
+}
+
+.lx-hit {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .62rem .85rem;
+  border-radius: .68rem;
+  border: 1px solid rgba(27, 27, 30, .09);
+  background: rgba(255, 255, 255, .66);
+  color: inherit;
+  text-align: left;
+  transition: transform .18s var(--ease), background .18s var(--ease);
+}
+
+.lx-hit.is-focused {
+  background: #fff;
+  transform: scale(1.012);
+  box-shadow: 0 0 0 .13rem rgba(27, 27, 30, .55), 0 .5rem 1.4rem rgba(0, 0, 0, .12);
+}
+
+.lx-dot {
+  flex: 0 0 auto;
+  width: .56rem;
+  height: .56rem;
+  border-radius: 50%;
+  background: #b9b9bf;
+  box-shadow: 0 0 0 .16rem rgba(185, 185, 191, .18);
+}
+
+.lx-row.is-ok .lx-dot { background: #2fae5a; box-shadow: 0 0 0 .16rem rgba(47, 174, 90, .2); }
+.lx-row.is-bad .lx-dot { background: #d9453d; box-shadow: 0 0 0 .16rem rgba(217, 69, 61, .18); }
+.lx-row.is-crash .lx-dot { background: #e08a1e; box-shadow: 0 0 0 .16rem rgba(224, 138, 30, .2); }
+.lx-row.is-off .lx-dot { background: #c2c2c8; box-shadow: none; }
+
+.lx-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .16rem;
+}
+
+.lx-name {
+  font-size: calc(.95rem * var(--tsp));
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-meta {
+  font-size: calc(.76rem * var(--tsp));
+  color: rgba(27, 27, 30, .5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-row.is-bad .lx-meta,
+.lx-row.is-crash .lx-meta { color: #c0392f; }
+
+.lx-state {
+  flex: 0 0 auto;
+  font-size: calc(.78rem * var(--tsp));
+  font-weight: 600;
+  color: rgba(27, 27, 30, .45);
+}
+
+.lx-row.is-ok .lx-state { color: #248a49; }
+.lx-row.is-bad .lx-state { color: #c0392f; }
+.lx-row.is-crash .lx-state { color: #b06f11; }
+
+.lx-del {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  border-radius: .68rem;
+  border: 1px solid rgba(27, 27, 30, .09);
+  background: rgba(255, 255, 255, .5);
+  color: rgba(27, 27, 30, .4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .18s var(--ease), color .18s var(--ease), background .18s var(--ease);
+}
+
+.lx-del svg { width: .9rem; height: .9rem; }
+
+.lx-del.is-focused {
+  background: #d9453d;
+  border-color: #d9453d;
+  color: #fff;
+  transform: scale(1.06);
+  box-shadow: 0 0 0 .13rem rgba(217, 69, 61, .35);
+}
+
+.lx-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: 3.2rem 1rem;
+  color: rgba(27, 27, 30, .45);
+  text-align: center;
+}
+
+.lx-empty svg { width: 2.4rem; height: 2.4rem; opacity: .35; }
+.lx-empty b { font-size: calc(1rem * var(--tsp)); color: rgba(27, 27, 30, .7); font-weight: 650; }
+.lx-empty span { font-size: calc(.82rem * var(--tsp)); }
+
+.lx-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: .9rem;
+  padding-top: .85rem;
+  border-top: 1px solid rgba(27, 27, 30, .08);
+}
+
+.lx-tip {
+  font-size: calc(.76rem * var(--tsp));
+  color: rgba(27, 27, 30, .42);
+}
+
+/* 音乐页里的「音源」chip：有源时淡绿底，载入中带呼吸 */
+.chip-btn.chip-lx.is-on-soft {
+  background: rgba(47, 174, 90, .12);
+  border-color: rgba(47, 174, 90, .3);
+  color: #248a49;
+}
+
+.chip-btn.chip-lx.is-busy {
+  opacity: .6;
+  animation: lx-breath 1.4s ease-in-out infinite;
+}
+
+@keyframes lx-breath {
+  0%, 100% { opacity: .45; }
+  50% { opacity: .9; }
+}
+
+/* ==========================================================================
+   搜索浮层 · 浅色主题（白版）
+   上面所有搜索相关的颜色都是写死的深色（深色玻璃 + 白色描边 + 白字），
+   因为早期只有暗色一套。这里把同一套版式整套换成白色：
+   面板白底、字反色、键盘键白底深字、聚焦键反白（深底白字）。
+   暗色主题不写任何覆盖 —— 保持上面那套原样，即「截图里那一版」。
+   ========================================================================== */
+body[data-theme="light"] .overlay {
+  /* 浅色主题的幕布要「薄」：浮层本身已经是白玻璃，背后再压一层 62% 白，
+     整块背景就糊成一片白墙（用户报「很多页面背后一层白遮罩」）。
+     降到 .22 只做轻微退焦，背后的剧照/海报仍然看得出来。 */
+  background: rgba(238, 239, 242, .22);
+}
+body[data-theme="light"] .search-sheet {
+  background: rgba(250, 250, 252, .95);
+  border-color: rgba(20, 21, 26, .10);
+  box-shadow: 0 3rem 8rem rgba(20, 21, 26, .16);
+}
+body[data-theme="light"] .search-sheet.is-full {
+  background: #f3f4f6;
+  border: 0;
+}
+body[data-theme="light"] .search-bar {
+  background: #fff;
+  color: #14151a;
+  box-shadow: 0 .2rem .6rem rgba(20, 21, 26, .07), 0 0 0 1px rgba(20, 21, 26, .07);
+}
+body[data-theme="light"] .search-bar .sb-icon { color: #6a6a70; }
+
+/* 结果区 */
+body[data-theme="light"] .result-list {
+  background: rgba(20, 21, 26, .035);
+  border-color: rgba(20, 21, 26, .08);
+}
+body[data-theme="light"] .result-list .rl-empty {
+  background: rgba(20, 21, 26, .04);
+  border-color: rgba(20, 21, 26, .08);
+}
+body[data-theme="light"] .s-card {
+  background: #fff;
+  box-shadow: 0 .45rem .9rem rgba(20, 21, 26, .10);
+}
+body[data-theme="light"] .s-card.is-focused {
+  box-shadow: 0 1.1rem 2rem rgba(20, 21, 26, .2), 0 0 0 .12rem #14151a;
+}
+body[data-theme="light"] .s-art { background-color: #e6e7eb; }
+body[data-theme="light"] .search-sheet.is-full .s-meta { color: rgba(20, 21, 26, .5); }
+
+/* 左侧数据源列 */
+body[data-theme="light"] .s-sources-title { color: rgba(20, 21, 26, .55); }
+body[data-theme="light"] .s-source { color: rgba(20, 21, 26, .8); }
+body[data-theme="light"] .s-src-count { color: rgba(20, 21, 26, .45); }
+body[data-theme="light"] .s-source.is-current { background: rgba(20, 21, 26, .09); color: #14151a; }
+body[data-theme="light"] .s-source.is-focused { background: #14151a; color: #fff; }
+body[data-theme="light"] .s-source.is-focused .s-src-count { color: rgba(255, 255, 255, .62); }
+body[data-theme="light"] .s-src-empty { color: rgba(20, 21, 26, .42); }
+
+/* 搜索空态两列竖排（浅色） */
+body[data-theme="light"] .hot-col-title { color: rgba(20, 21, 26, .88); }
+body[data-theme="light"] .hot-col-sub { color: rgba(20, 21, 26, .42); }
+body[data-theme="light"] .hot-row {
+  background: rgba(20, 21, 26, .045);
+  border-color: rgba(20, 21, 26, .07);
+}
+body[data-theme="light"] .hot-row.is-focused {
+  background: #14151a;
+  box-shadow: 0 1rem 2rem rgba(20, 21, 26, .22);
+}
+body[data-theme="light"] .hot-idx { color: rgba(20, 21, 26, .38); }
+body[data-theme="light"] .hot-thumb { background-color: #e6e7eb; }
+body[data-theme="light"] .hot-ph { color: rgba(20, 21, 26, .42); }
+body[data-theme="light"] .hot-title { color: #14151a; }
+body[data-theme="light"] .hot-meta { color: rgba(20, 21, 26, .5); }
+body[data-theme="light"] .hot-chev { color: rgba(20, 21, 26, .3); }
+body[data-theme="light"] .hot-row.is-focused .hot-idx { color: rgba(255, 255, 255, .45); }
+body[data-theme="light"] .hot-row.is-focused .hot-title { color: #fff; }
+body[data-theme="light"] .hot-row.is-focused .hot-meta { color: rgba(255, 255, 255, .58); }
+body[data-theme="light"] .hot-row.is-focused .hot-chev { color: rgba(255, 255, 255, .4); }
+body[data-theme="light"] .hot-empty { color: rgba(20, 21, 26, .42); }
+
+/* 候选胶囊 */
+body[data-theme="light"] .s-strip-t { color: rgba(20, 21, 26, .5); }
+body[data-theme="light"] .s-cand { color: rgba(20, 21, 26, .82); background: rgba(20, 21, 26, .07); }
+body[data-theme="light"] .s-cand.is-on { background: rgba(20, 168, 96, .16); color: #10794a; }
+body[data-theme="light"] .s-cand.is-focused { background: #14151a; color: #fff; }
+body[data-theme="light"] .sb-predict { color: #10894f; }
+
+/* 内置拼音键盘 */
+body[data-theme="light"] .kb-panel {
+  background: rgba(20, 21, 26, .045);
+  border-color: rgba(20, 21, 26, .08);
+}
+body[data-theme="light"] .kb-head { color: rgba(20, 21, 26, .55); }
+body[data-theme="light"] .kb-tip { color: rgba(20, 21, 26, .45); }
+body[data-theme="light"] .kb-key {
+  background: #fff;
+  color: #14151a;
+  box-shadow: 0 .12rem .3rem rgba(20, 21, 26, .08);
+}
+body[data-theme="light"] .kb-key.is-accent { background: rgba(20, 21, 26, .1); }
+body[data-theme="light"] .kb-key.is-focused { background: #14151a; color: #fff; }
+body[data-theme="light"] .kb-key.is-accent.is-focused { background: #14151a; color: #fff; }
+body[data-theme="light"] .kb-key.is-mini { background: rgba(20, 21, 26, .07); color: rgba(20, 21, 26, .6); box-shadow: none; }
+body[data-theme="light"] .kb-key.is-mini.is-focused { background: #14151a; color: #fff; }
+
+/* --------------------------------------------------------------------------
+   搜索空状态 / 源仓库浮层 / 音乐搜索浮层 · 浅色
+   上面那套浅色只覆盖了搜索页的主体。这三块是同一个家族的「弹层」，
+   但它们的文字颜色是写死的白（rgba(255,255,255,x)），浅色底上等于隐形，
+   或者面板本身写死深色（源仓库 rgba(17,17,19,.82)、音乐搜索 .84）。
+   这里把它们一并翻成白底深字，暗色主题不受影响（选择器都带 data-theme）。
+   -------------------------------------------------------------------------- */
+body[data-theme="light"] .result-list .rl-empty,
+body[data-theme="light"] .src-body .rl-empty {
+  color: rgba(20, 21, 26, .45);
+}
+
+/* 源仓库 / 站点列表 */
+body[data-theme="light"] .sources-sheet {
+  background: rgba(250, 250, 252, .97);
+  border-color: rgba(20, 21, 26, .1);
+  color: #14151a;
+  box-shadow: 0 3rem 8rem rgba(20, 21, 26, .18);
+}
+body[data-theme="light"] .src-head-title { color: #14151a; }
+body[data-theme="light"] .src-head-sub { color: rgba(20, 21, 26, .52); }
+body[data-theme="light"] .sources-sheet .sh-close { color: rgba(20, 21, 26, .5); }
+body[data-theme="light"] .sources-sheet .sh-close.is-focused {
+  background: #14151a;
+  color: #fff;
+  box-shadow: 0 .6rem 1.6rem rgba(20, 21, 26, .26);
+}
+body[data-theme="light"] .src-tab {
+  background: rgba(20, 21, 26, .04);
+  border-color: rgba(20, 21, 26, .08);
+}
+body[data-theme="light"] .src-tab .st-name { color: rgba(20, 21, 26, .86); }
+body[data-theme="light"] .src-tab .st-sub { color: rgba(20, 21, 26, .45); }
+body[data-theme="light"] .src-tab.is-current {
+  background: rgba(20, 21, 26, .1);
+  border-color: rgba(20, 21, 26, .16);
+}
+body[data-theme="light"] .src-tab.is-focused {
+  background: #14151a;
+  border-color: #14151a;
+}
+body[data-theme="light"] .src-tab.is-focused .st-name,
+body[data-theme="light"] .src-tab.is-focused .st-sub { color: #fff; }
+body[data-theme="light"] .src-body {
+  background: rgba(20, 21, 26, .035);
+  border-color: rgba(20, 21, 26, .08);
+}
+body[data-theme="light"] .src-num { color: rgba(20, 21, 26, .42); }
+body[data-theme="light"] .src-name { color: #14151a; }
+body[data-theme="light"] .src-sub { color: rgba(20, 21, 26, .45); }
+body[data-theme="light"] .src-tag { background: rgba(20, 21, 26, .07); color: rgba(20, 21, 26, .72); }
+body[data-theme="light"] .src-tag.is-off { background: rgba(20, 21, 26, .05); color: rgba(20, 21, 26, .4); }
+body[data-theme="light"] .src-row.is-current { background: rgba(20, 21, 26, .06); }
+body[data-theme="light"] .src-row.is-focused {
+  background: #14151a;
+  box-shadow: 0 1rem 2.6rem rgba(20, 21, 26, .22);
+}
+body[data-theme="light"] .src-row.is-focused .src-name,
+body[data-theme="light"] .src-row.is-focused .src-sub,
+body[data-theme="light"] .src-row.is-focused .src-num { color: #fff; }
+body[data-theme="light"] .src-error-msg { color: rgba(20, 21, 26, .6); }
+body[data-theme="light"] .src-cands-title { color: rgba(20, 21, 26, .55); }
+body[data-theme="light"] .src-body .chip-btn {
+  background: rgba(20, 21, 26, .05);
+  border-color: rgba(20, 21, 26, .1);
+  color: #14151a;
+}
+body[data-theme="light"] .src-body .chip-btn.is-focused {
+  background: #14151a;
+  border-color: #14151a;
+  color: #fff;
+}
+
+/* --------------------------------------------------------------------------
+   设置页里的同一份源配置 · 恒浅色（2026-10-30）
+   --------------------------------------------------------------------------
+   .src-tabs / .src-body / .src-row 这一套是「源配置浮层」的皮肤，颜色是**写死
+   的白色系**（浮层底下永远是深色幕布）。设置页把同一份 DOM 嵌进白纸里时，
+   它们不会跟着纸面走：rgba(0,0,0,.3) 的列表底在白纸上成了一块脏灰，白字
+   压在上面基本读不出来 —— 用户截图里那块「黑白不搭」的灰块就是它。
+   这里把上面那套 body[data-theme="light"] 的数值原样复制给 .settings-sheet
+   子树：设置页两套主题都是白纸，所以不需要再区分主题。
+   （.hub-* 那一套已经把颜色写成 var(--t-*) / var(--card-*)，跟着上面声明的
+     浅色变量自动成立，不用在这里重复。）
+   -------------------------------------------------------------------------- */
+body .settings-sheet .src-tab {
+  background: rgba(255, 255, 255, .92);
+  border-color: rgba(20, 21, 26, .07);
+}
+body .settings-sheet .src-tab .st-name { color: rgba(20, 21, 26, .86); }
+body .settings-sheet .src-tab .st-sub { color: rgba(20, 21, 26, .45); }
+body .settings-sheet .src-tab.is-current {
+  background: rgba(20, 21, 26, .07);
+  border-color: rgba(20, 21, 26, .14);
+}
+body .settings-sheet .src-tab.is-focused {
+  background: #14151a;
+  border-color: #14151a;
+}
+body .settings-sheet .src-tab.is-focused .st-name,
+body .settings-sheet .src-tab.is-focused .st-sub { color: #fff; }
+body .settings-sheet .src-body {
+  background: rgba(255, 255, 255, .92);
+  border-color: rgba(20, 21, 26, .07);
+}
+body .settings-sheet .src-body .rl-empty { color: rgba(20, 21, 26, .45); }
+body .settings-sheet .src-num { color: rgba(20, 21, 26, .42); }
+body .settings-sheet .src-name { color: #14151a; }
+body .settings-sheet .src-sub { color: rgba(20, 21, 26, .45); }
+body .settings-sheet .src-tag { background: rgba(20, 21, 26, .07); color: rgba(20, 21, 26, .72); }
+body .settings-sheet .src-tag.is-off { background: rgba(20, 21, 26, .05); color: rgba(20, 21, 26, .40); }
+body .settings-sheet .src-row.is-current { background: rgba(20, 21, 26, .06); }
+body .settings-sheet .src-row.is-focused {
+  background: #14151a;
+  box-shadow: 0 1rem 2.6rem rgba(20, 21, 26, .22);
+}
+body .settings-sheet .src-row.is-focused .src-name,
+body .settings-sheet .src-row.is-focused .src-sub,
+body .settings-sheet .src-row.is-focused .src-num { color: #fff; }
+body .settings-sheet .src-error-msg { color: rgba(20, 21, 26, .60); }
+body .settings-sheet .src-cands-title { color: rgba(20, 21, 26, .55); }
+body .settings-sheet .src-body .chip-btn {
+  background: rgba(20, 21, 26, .05);
+  border-color: rgba(20, 21, 26, .10);
+  color: #14151a;
+}
+body .settings-sheet .src-body .chip-btn.is-focused {
+  background: #14151a;
+  border-color: #14151a;
+  color: #fff;
+}
+/* 行分隔线 / 状态色：白纸上要换成深线深字，不然分隔线不见了、亮绿字看不见 */
+body .settings-sheet .src-row { border-top-color: rgba(20, 21, 26, .06); }
+body .settings-sheet .src-row.is-builtin .src-name { color: #1d7a35; }
+body .settings-sheet .src-check { color: #0C9846; }
+body .settings-sheet .src-tag.is-live,
+body .settings-sheet .src-tag.is-ok { background: rgba(12, 152, 70, .12); color: #0C9846; }
+body .settings-sheet .src-note {
+  background: rgba(180, 120, 10, .08);
+  border-color: rgba(180, 120, 10, .20);
+  color: #7a5410;
+}
+body .settings-sheet .src-error-title { color: #c0392f; }
+
+/* 音乐搜索 / 添加地址（.prompt-sheet） */
+body[data-theme="light"] .prompt-sheet {
+  background: rgba(250, 250, 252, .97);
+  border-color: rgba(20, 21, 26, .1);
+  box-shadow: 0 3rem 8rem rgba(20, 21, 26, .18);
+}
+body[data-theme="light"] .prompt-title { color: #14151a; }
+body[data-theme="light"] .prompt-sub { color: rgba(20, 21, 26, .55); }
+body[data-theme="light"] .prompt-sheet .kb-panel { background: rgba(20, 21, 26, .045); }
+body[data-theme="light"] .prompt-sheet .sheet-btn {
+  background: #fff;
+  border-color: rgba(20, 21, 26, .12);
+  color: #14151a;
+  box-shadow: 0 .1rem .3rem rgba(20, 21, 26, .08);
+}
+body[data-theme="light"] .prompt-sheet .sheet-btn.is-focused {
+  background: #14151a;
+  border-color: #14151a;
+  color: #fff;
+}
+body[data-theme="light"] .prompt-sheet .sheet-btn.is-primary {
+  background: #14151a;
+  border-color: #14151a;
+  color: #fff;
+}
+body[data-theme="light"] .prompt-sheet .sheet-btn.is-primary.is-focused {
+  box-shadow: 0 0 0 .18rem rgba(20, 21, 26, .3);
+}
+
+/* ==========================================================================
+   源配置中心（视频源 / 音乐源）
+   --------------------------------------------------------------------------
+   浮层（overlay-sources）和设置里的「源配置」页共用同一份 DOM：
+   .src-hub 负责纵向排布，内容多的那块（站点列表 / 音源列表）自己滚动。
+   ========================================================================== */
+.src-hub { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.05rem; }
+
+.hub-tabs { flex: none; display: flex; gap: .7rem; }
+.hub-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  padding: .82rem 1.05rem;
+  border-radius: .9rem;
+  text-align: left;
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+  transition: background .18s var(--ease-soft), border-color .18s var(--ease-soft);
+}
+.hub-tab-ic {
+  flex: none;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: .7rem;
+  display: grid;
+  place-items: center;
+  background: var(--card-bg-strong);
+  color: var(--t-2);
+}
+.hub-tab-ic svg { width: 1.22rem; height: 1.22rem; }
+.hub-tab-main { display: flex; flex-direction: column; gap: .16rem; min-width: 0; }
+.hub-tab-name { font-size: calc(1.04rem * var(--tsp)); font-weight: 600; color: var(--t-1); }
+.hub-tab-sub {
+  font-size: calc(.8rem * var(--tsp));
+  color: var(--t-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hub-tab.is-current { background: var(--sel-bg); border-color: var(--sel-line); }
+.hub-tab.is-current .hub-tab-name { color: var(--t-1); }
+.hub-tab.is-focused { background: var(--invert-bg); border-color: var(--invert-bg); }
+.hub-tab.is-focused .hub-tab-name { color: var(--invert-ink); }
+.hub-tab.is-focused .hub-tab-sub { color: rgba(140, 140, 148, .9); }
+.hub-tab.is-focused .hub-tab-ic { background: var(--card-bg); color: var(--invert-ink); }
+
+.hub-sec { flex: none; display: flex; flex-direction: column; gap: .65rem; }
+/* 音源页签没有站点列表那种滚动区，自己撑满并滚动 */
+.hub-fill { flex: 1; min-height: 0; overflow-y: auto; padding-right: .2rem; }
+.hub-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0 .25rem; }
+.hub-sec-h > span:first-child { font-size: calc(.96rem * var(--tsp)); font-weight: 600; color: var(--t-2); }
+.hub-sec-sub { font-size: calc(.8rem * var(--tsp)); color: var(--t-4); }
+
+.hub-repos { display: flex; flex-direction: column; gap: .45rem; }
+.hub-empty {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  padding: 1.3rem 1.1rem;
+  border-radius: .9rem;
+  border: 1px dashed var(--card-line-strong);
+  color: var(--t-3);
+  font-size: calc(.92rem * var(--tsp));
+  line-height: 1.6;
+}
+.hub-empty span { font-size: calc(.8rem * var(--tsp)); color: var(--t-4); }
+
+.hub-row {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .18rem .3rem;
+  border-radius: .85rem;
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+}
+.hub-row.is-on { background: rgba(99, 222, 51, .1); border-color: rgba(99, 222, 51, .26); }
+.hub-hit {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .68rem .75rem;
+  border-radius: .7rem;
+  text-align: left;
+}
+.hub-name {
+  flex: none;
+  max-width: 46%;
+  font-size: calc(.94rem * var(--tsp));
+  font-weight: 600;
+  color: var(--t-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hub-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(.78rem * var(--tsp));
+  color: var(--t-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hub-on {
+  font-style: normal;
+  font-size: calc(.7rem * var(--tsp));
+  font-weight: 600;
+  color: #8BE86A;
+  margin-left: .5rem;
+  padding: .08rem .42rem;
+  border-radius: .4rem;
+  background: rgba(99, 222, 51, .16);
+}
+.hub-state { flex: none; font-size: calc(.76rem * var(--tsp)); color: var(--t-3); }
+.hub-row.is-ok .hub-state { color: #7FE05A; }
+.hub-row.is-bad .hub-state, .hub-row.is-crash .hub-state { color: #ff9a8f; }
+
+.hub-x {
+  flex: none;
+  width: 2.05rem;
+  height: 2.05rem;
+  display: grid;
+  place-items: center;
+  border-radius: .62rem;
+  color: var(--t-4);
+}
+.hub-x svg { width: 1rem; height: 1rem; }
+
+.hub-hit.is-focused, .hub-x.is-focused { background: var(--invert-bg); color: var(--invert-ink); }
+.hub-hit.is-focused .hub-name { color: var(--invert-ink); }
+.hub-hit.is-focused .hub-sub { color: rgba(140, 140, 148, .9); }
+.hub-hit.is-focused .hub-on { color: #1d7a35; background: rgba(29, 122, 53, .14); }
+
+/* 音源圆点的状态色（.lx-dot 的状态规则只认 .lx-row，这里补一套） */
+.hub-row.is-ok .lx-dot { background: #2fae5a; box-shadow: 0 0 0 .16rem rgba(47, 174, 90, .2); }
+.hub-row.is-bad .lx-dot { background: #d9453d; box-shadow: 0 0 0 .16rem rgba(217, 69, 61, .18); }
+.hub-row.is-crash .lx-dot { background: #e08a1e; box-shadow: 0 0 0 .16rem rgba(224, 138, 30, .2); }
+.hub-row.is-off .lx-dot { background: #c2c2c8; box-shadow: none; }
+
+.hub-btns { display: flex; gap: .55rem; }
+.hub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .58rem 1rem;
+  border-radius: var(--r-pill);
+  font-size: calc(.84rem * var(--tsp));
+  color: var(--t-2);
+  background: var(--card-bg-strong);
+  border: 1px solid var(--card-line);
+}
+.hub-btn svg { width: 1.02rem; height: 1.02rem; }
+.hub-btn.is-main { background: var(--sel-bg); color: var(--t-1); }
+.hub-btn.is-focused {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+  border-color: var(--invert-bg);
+  box-shadow: var(--focus-glow);
+}
+
+.hub-note { padding: .1rem .3rem; font-size: calc(.78rem * var(--tsp)); line-height: 1.75; color: var(--t-4); }
+
+/* 设置页里的同一套内容：跟着面板往下排，不抢高度。
+   这里整块是一张「控制台卡片」：--console-bg 在深色主题是 #17171b、
+   浅色主题是 #f6f7fa。卡片里的页签 / 列表 / 按钮全部走 --t-* / --card-*，
+   所以两套主题各自成立，不需要再写一份浅色覆盖。 */
+.hub-in-settings {
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+  padding: 1.1rem;
+  border-radius: 1rem;
+  background: var(--console-bg);
+  border: 1px solid var(--card-line);
+  /* 兜底：任何一块算错高度都不许溢出卡片、压到上面的页签上 */
+  overflow: hidden;
+}
+.hub-in-settings .src-hub { flex: none; }
+.hub-in-settings .src-body { max-height: 44vh; }
+.hub-in-settings .hub-fill { max-height: 44vh; flex: none; }
+/* 关键一行：.hub-sec 是竖向 flex，给了 max-height 之后子项会按 flex-shrink 被压扁
+   —— 音乐源那 21 条音源会缩成每行几像素、全部挤到页签上。
+   这里禁掉收缩，让超出部分走 .hub-fill 自己的滚动。 */
+.hub-in-settings .hub-fill > * { flex: none; }
+
+
+/* 音源页签：标题与「扫码导入 / 重新载入」常驻，只有列表滚动
+   （21 个音源时按钮在列表下方会被滚走，用户找不到扫码入口） */
+.hub-fill { display: flex; flex-direction: column; gap: .65rem; overflow: hidden; }
+.hub-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.hub-scroll .hub-repos { gap: .45rem; }
+.hub-sec-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-sec-h > span:first-child { flex: none; }
+.hub-repos { flex: none; }
+.hub-row { flex: none; }
+
+/* ==========================================================================
+   软键盘重排（2026-10-30）
+   数字排与字母排等高铺满，键盘整体重描：圆角、渐变键面、统一间距。
+   浅色主题的覆盖规则优先级更高，这里只管深色基准与几何尺寸。
+   ========================================================================== */
+.kb-panel {
+  gap: .6rem;
+  padding: 1.15rem 1.25rem 1.25rem;
+  border-radius: 1.2rem;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: none;
+}
+.kb-head { gap: .7rem; color: rgba(255, 255, 255, .44); padding: 0 .1rem .2rem; }
+.kb-head > span:first-child { font-weight: 600; }
+.kb-head .kb-hint { font-size: calc(.84rem * var(--tsp)); }
+.kb-rows { gap: .5rem; }
+.kb-row { gap: .5rem; }
+
+/* 所有键统一高度：数字 / 字母 / 韵母 / 动作行一条水平线，不再高矮不一 */
+.kb-key,
+.kb-row.is-num-row .kb-key {
+  height: 4.2rem;
+  max-width: 6.4rem;
+  border-radius: .8rem;
+  color: rgba(255, 255, 255, .92);
+  font-size: calc(1.02rem * var(--tsp));
+  font-weight: 600;
+  letter-spacing: .01em;
+  border: 0;
+  background: rgba(255, 255, 255, .085);
+  box-shadow: none;
+  transition: background .12s ease, color .12s ease;
+}
+.kb-row.is-num-row .kb-key { letter-spacing: .04em; }
+.kb-key.wide { max-width: none; font-size: calc(.96rem * var(--tsp)); }
+/* 韵母块只收字号，颜色交给主题，免得浅色主题下白字压白底 */
+.kb-key.is-chunk { font-size: calc(.8rem * var(--tsp)); letter-spacing: .03em; }
+.kb-key.is-mini {
+  height: 2.3rem;
+  padding: 0 .9rem;
+  border-radius: .65rem;
+  font-size: calc(.8rem * var(--tsp));
+  font-weight: 600;
+  background: rgba(255, 255, 255, .08);
+  box-shadow: none;
+}
+.kb-key.is-focused { background: #fff; color: #101013; }
+/* 主按钮（搜索 / 保存）反白，焦点落上去一眼就能看到 */
+.kb-key.is-accent { background: #f5f5f7; color: #101013; border-color: transparent; }
+.kb-key.is-accent.is-focused { background: #fff; }
+.kb-key svg { width: 1.35rem; height: 1.35rem; }
+
+/* 键盘顶栏：布局名靠左，提示贴右，系统键盘按钮再贴右一格 */
+.kb-head .kb-hint { margin-left: auto; }
+.kb-key.is-mini { margin-left: .1rem; }

@@ -1,0 +1,14 @@
+/* 仅供 tools/web-shot.ps1 使用，不要放进 web/（会被 sync-web.ps1 一起打包进 APK）。
+
+   为什么需要它：web-shot.ps1 用 --virtual-time-budget 冻结虚拟时间，截图会落在
+   过渡动画的起点帧 —— 焦点态、选中态截出来还是「上一帧」的颜色，很容易被误判成
+   CSS 写错了（排查「菜单选中项白字浅底」时就被骗过一次，真机完全正常）。
+
+   用法：tools\web-shot.ps1 -Out shots\x.png -Query "?nosplash=1&open=settings" -ExtraCss "../tools/shot-noanim.css"
+   链接是插到 web/_shot.html 里的，所以路径要相对 web/ 写。 */
+*,
+*::before,
+*::after {
+  transition: none !important;
+  animation: none !important;
+}

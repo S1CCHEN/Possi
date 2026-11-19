@@ -1,0 +1,90 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.possi.tvbox'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.possi.tvbox"
+        minSdk 23
+        targetSdk 34
+        versionCode 2
+        versionName "2.2.1"
+        vectorDrawables.useSupportLibrary = false
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // 前端资源在 assets/web 下，运行时以 file:///android_asset/web/index.html 加载
+    sourceSets {
+        main {
+            assets.srcDirs = ['src/main/assets']
+        }
+    }
+
+    /* 模拟器验证专用打包：./gradlew assembleDebug -PemuX86
+       MuMu(x86_64) 的 abilist 里没有 armeabi-v7a，带 arm so 的包会 INSTALL_FAILED_NO_MATCHING_ABIS。
+       这里把 ABI 收窄到 x86_64，IJK 的 arm so 被过滤掉 →
+       运行时 IjkPlayerCore.available() 返回 false，PlayerActivity 自动回退 EXO。
+       不加 -PemuX86 时行为不变，真机包仍是 armeabi-v7a + IJK。 */
+    if (project.hasProperty('emuX86')) {
+        defaultConfig {
+            ndk { abiFilters 'x86_64' }
+        }
+    }
+
+    /* 分包（2026-10-31）：默认一次打出 armv7 + arm64（36MB，哪台都能装）。
+       单独给某台设备打小包时：
+         gradlew assembleDebug -PabiV7   只留 armeabi-v7a（TV / 投影仪，32 位 ARM，IJK 用的是 10.2MB 全编解码器版）
+         gradlew assembleDebug -PabiV8   只留 arm64-v8a（手机，64 位）
+       纯 64 位 Android 装不了只带 32 位 so 的包（INSTALL_FAILED_NO_MATCHING_ABIS），
+       所以手机包必须只带 arm64。 */
+    if (project.hasProperty('abiV7')) {
+        defaultConfig {
+            ndk { abiFilters 'armeabi-v7a' }
+        }
+    }
+    if (project.hasProperty('abiV8')) {
+        defaultConfig {
+            ndk { abiFilters 'arm64-v8a' }
+        }
+    }
+}
+
+dependencies {
+    // Media3 ExoPlayer 1.11.1：最新稳定版，HLS / DASH / MKV / FLV，硬解优先 + 自动回退
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer-dash:1.11.1'
+    implementation 'androidx.media3:media3-ui:1.11.1'
+    /* FileProvider：把应用内本地文件以 content:// 交给外部播放器（Kodi 等），
+       Android 7 起 file:// 会抛 FileUriExposedException */
+    implementation 'androidx.core:core:1.7.0'
+
+    /* spider 内核依赖：饭太硬/影视仓的加固包里只有业务代码，
+       okhttp / jsoup / gson 这些基础库被剥掉了，指望宿主提供。
+       缺了直接 NoClassDefFoundError 并且是在它自己的线程里抛的 —— 整个 App 会跟着崩。
+       okhttp 用 3.x（纯 Java，API 23 能跑；4.x 是 Kotlin 且改了 MediaType 那套 API）。 */
+    implementation 'com.squareup.okhttp3:okhttp:3.12.13'
+    implementation 'org.jsoup:jsoup:1.15.4'
+    implementation 'com.google.code.gson:gson:2.10.1'
+
+    /* IJK 播放内核（bilibili ijkplayer 0.8.8 系）：
+       - ijkplayer-java.aar：Java 层 API
+       - native 库放 src/main/jniLibs/armeabi-v7a/：
+         libijkffmpeg.so 用影视仓那套 10.2MB 全编解码器增强版，
+         Maven 上 4.8MB 精简版在极米（Android 8.0 / 32 位 ARM）上 prepareAsync 会 native 崩溃。 */
+    implementation files('libs/ijkplayer-java.aar')
+}

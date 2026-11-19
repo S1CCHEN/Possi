@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- debug only: makes PlayerActivity exported so acceptance scripts can
+     `adb shell am start -n com.possi.tvbox/.PlayerActivity ...` directly.
+     The release build keeps exported=false. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <activity
+            android:name=".PlayerActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+
+</manifest>

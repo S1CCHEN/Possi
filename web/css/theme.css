@@ -1,0 +1,1052 @@
+/* ==========================================================================
+   Polaris Player · theme.css
+   主题「接入层」（最后加载，压在 fx.css 之后）
+   --------------------------------------------------------------------------
+   为什么单独一层：
+     fx.css 里有若干 !important 级的性能开关（首页遮罩 background:none、
+     磨砂墙 filter:none），必须在 fx.css 之后再写一遍，否则会被压掉。
+
+   2026-10-30 定稿的分工（见下面 §0）：
+     画布 / 磨砂墙 / 遮罩 / 导航栏 / 音乐页     两套主题共用深色那套
+                                                （token 只有 :root 一份）；
+     浮窗（设置 / 搜索 / 源配置 / 输入 / 缓存 /
+           反馈 / 引导 / 二维码 / 音源 / 二级菜单）
+                                               浅色主题 = 白透玻璃，见 §20。
+   颜色值仍然只活在 base.css 的 :root 里，这里只负责「哪些盒子跟着谁走」。
+   ========================================================================== */
+
+/* ==========================================================================
+   0. 2026-10-30 方向调整：底色层不再分主题
+   --------------------------------------------------------------------------
+   用户原话：「首页底部海报墙的、放映厅、云盘背景、搜索页背景、音乐页这些，
+   不管深浅主题都按深色的来，导航栏也一样和深色通用。浮窗类窗口按白透玻璃来，
+   透明度高点，不要纯白色。」
+   所以本文件里原来的 §1（首页白墙）、§2（7% 白收边）、§7（音乐页冷白底）、
+   §8（白顶栏）、§10（低档浅色色晕）、§12（浅色页面底）、§13（浅色厚玻璃顶栏）
+   全部删除 —— 浅色主题直接沿用深色那套墙 / 遮罩 / 顶栏 / 色晕。
+   只剩浮窗（设置 / 搜索 / 源配置 / 输入 / 缓存 / 反馈 / 引导 / 二维码 / 音源）
+   在浅色主题下换成白透玻璃，见文件末尾 §20。
+   ========================================================================== */
+
+/* ==========================================================================
+   3. 首页 · 文字
+   --------------------------------------------------------------------------
+   海报行（压在磨砂墙上）走 --t-*：浅色 = 近黑；投影在浅色下关掉。
+   hero 区（压在剧照上）走 --t-img-*：两套都是浅色，只换投影强度。
+   ========================================================================== */
+#screen-home .rail-title,
+#screen-home .rail .poster-info strong {
+  text-shadow: var(--t-shadow);
+}
+#screen-home .rail .poster-info span {
+  text-shadow: var(--t-shadow-soft);
+}
+#screen-home .rail .poster-idx {
+  text-shadow: var(--t-shadow-soft);
+}
+/* 白雾下移到 86% 之后，标题（y≈515）和片名（y≈690）底下都是剧照/淡雾，
+   不再是白纸 —— 深色字在这里读不出来，所以跟随 --t-img（恒浅）+ 投影。
+   这一条是「遮罩减薄」的连带项：遮罩让到哪，字色就跟到哪。 */
+body[data-theme="light"] #screen-home .rail-title,
+body[data-theme="light"] #screen-home .rail .poster-info strong {
+  color: var(--t-img-1);
+  text-shadow: 0 .1rem .35rem rgba(0, 0, 0, .92), 0 .2rem 1.3rem rgba(0, 0, 0, .58);
+}
+body[data-theme="light"] #screen-home .rail .poster-info span {
+  color: var(--t-img-3);
+  text-shadow: 0 .08rem .3rem rgba(0, 0, 0, .9), 0 .16rem 1rem rgba(0, 0, 0, .5);
+}
+body[data-theme="light"] #screen-home .rail .poster-idx {
+  color: var(--t-img-4);
+  text-shadow: 0 .06rem .3rem rgba(0, 0, 0, .72);
+}
+/* hero 文案（年份 / 简介）压在剧照上：浅色主题没有白底托着，
+   投影按「亮剧照」这个最坏情况给 —— 四层：0 半径的实边勾轮廓、
+   两层近影压住笔画、一层大半径把字从背景里"抬"起来。
+   极米真机实测（玩具总动员那张几乎全亮的剧照）：两层时简介读不清，
+   加第一层 0 半径实影后立刻清晰；四层只有 3 个文本节点，不影响帧率。 */
+body[data-theme="light"] #screen-home .hero-meta { color: rgba(255, 255, 255, .92); }
+body[data-theme="light"] #screen-home .hero-desc { color: rgba(255, 255, 255, .96); }
+body[data-theme="light"] #screen-home .hero-meta,
+body[data-theme="light"] #screen-home .hero-desc,
+body[data-theme="light"] #screen-home .hero-badge {
+  text-shadow:
+    0 0 .14rem rgba(0, 0, 0, .95),
+    0 .1rem .36rem rgba(0, 0, 0, .92),
+    0 .26rem 1.4rem rgba(0, 0, 0, .72),
+    0 .5rem 2.6rem rgba(0, 0, 0, .50);
+}
+/* 片名 logo 也是「贴在剧照上的图」，亮背景上只靠原来那层 .55 投影会发飘 */
+body[data-theme="light"] #screen-home .hero-logo {
+  filter: drop-shadow(0 0 .35rem rgba(0, 0, 0, .8)) drop-shadow(0 .55rem 1.8rem rgba(0, 0, 0, .62));
+}
+
+/* ==========================================================================
+   4. 已删除（2026-10-30 方向调整）
+   --------------------------------------------------------------------------
+   原来浅色主题把首页轮播指示条翻成近黑（rgba(20,21,26,.22) / #14151a）。
+   但 hero 区在浅色主题下也是「剧照 + 深色 vignette」，深色指示条压在上面
+   等于消失 —— 现在两套主题共用深色底，指示条也共用原来那套白系。
+   ========================================================================== */
+
+/* ==========================================================================
+   5. 首页 · 「继续观看」卡片名（压在封面图上，恒浅）
+   ========================================================================== */
+body[data-theme="light"] #screen-home .resume-name {
+  color: var(--t-img-2);
+}
+
+/* ==========================================================================
+   6. 放映厅 · 深浅两套共用同一面磨砂墙
+   --------------------------------------------------------------------------
+   原来浅色主题把 hall-wall 提亮到 1.86、降饱和到 .52，再盖 40% 白雾，
+   片名也跟着翻成近黑。按 2026-10-30 的调整，放映厅背景就是深色那套：
+   墙不压白、片名白字 + 投影、筛选胶囊用深色 token。这里不再写任何覆盖。
+   ========================================================================== */
+
+/* ==========================================================================
+   7. 音乐 · 页面底：深浅两套共用同一层深色光晕
+   --------------------------------------------------------------------------
+   原来浅色主题换成冷白渐变，音乐面板那层磨砂就没有东西可透 —— 看着像一块
+   不透明的奶白塑料。按 2026-10-30 的调整，音乐页整页（底 + 面板）走深色那套，
+   只有面板的雾度必须保留。这里不再覆盖 #screen-music::before。
+   ========================================================================== */
+
+/* ==========================================================================
+   8 / 9 / 10. 已删除（2026-10-30 方向调整）
+   --------------------------------------------------------------------------
+   原来的 §8（浅色顶栏改白字/白玻璃）、§9（浅色浮层抢回白底 #fafafc）、
+   §10（低档特效下放映厅/首页的浅色色晕）全部作废：
+   顶栏、低档色晕、海报墙都跟深色主题共用同一套；浮层白底改由 §20 的白透
+   玻璃统一接管（不再是近不透明的 #fafafc）。
+   ========================================================================== */
+
+/* ==========================================================================
+   11. 详情页 · 两套主题都走深色幕布
+   --------------------------------------------------------------------------
+   overlays.css 有一条 body[data-theme="light"] .overlay 把浮层幕布刷成
+   rgba(238,239,242,.62)（搜索面板要白幕）。详情页的内容永远是「海报图 +
+   深色 scrim + 白字」，幕布一浅，白字全糊在灰底上。这里单独把它拉回近黑。
+   ========================================================================== */
+body[data-theme="light"] .overlay.detail-overlay {
+  background: #0b0b0f;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ==========================================================================
+   12. 已删除（2026-10-30 方向调整）
+   --------------------------------------------------------------------------
+   原来这里给浅色主题单写了一层冷灰页面底（radial-gradient #f8f9fb…）。
+   现在浅色主题的页面底就是 --bg（#07070a），和深色主题完全一样，
+   不需要任何覆盖。
+   ========================================================================== */
+
+/* ==========================================================================
+   13. 高特效档（data-fx="high"）· 搜索面板内的键帽
+   --------------------------------------------------------------------------
+   fx.css 的「完整特效」是照深色主题写的：键帽、结果列表都是 5~11% 的白，
+   在浅色主题的白透玻璃搜索面板上就是一块块灰板。
+   （原来的 .capsule 浅色玻璃已作废 —— 顶栏两套主题共用深玻璃。）
+   ========================================================================== */
+body[data-theme="light"][data-fx="high"] .kb-panel,
+body[data-theme="light"][data-fx="high"] .result-list {
+  background: rgba(20, 21, 26, .05);
+  border-color: rgba(20, 21, 26, .10);
+  box-shadow: inset 0 .1rem 0 rgba(255, 255, 255, .8);
+}
+body[data-theme="light"][data-fx="high"] .kb-key {
+  background: rgba(20, 21, 26, .07);
+  box-shadow: inset 0 .1rem 0 rgba(255, 255, 255, .8);
+}
+
+/* ==========================================================================
+   14. 文字清晰（设置 · 外观 → 文字清晰，body.crisp-text）
+   --------------------------------------------------------------------------
+   投影 / 老电视上「字糊」的主因不是字体，是小字号 + 两件叠加的东西：
+     1) 首页小字带了 text-shadow 模糊光晕 —— 光晕把笔画边缘晕开一圈；
+     2) 部分小字是半透明白（rgba(255,255,255,.5~.62）—— 半透明字在投影上
+        对比度更低，看着更虚。
+   这里只是把这些「清晰杀手」关掉/提实，不动字号不动字重（字重实验已证明
+   800/900 不糊、400 才糊，所以别降字重）。做成开关，默认关，保持原版观感。
+   ========================================================================== */
+body.crisp-text {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+/* 首页小字：去模糊光晕（hero 那两行大字留着，字号够大不糊） */
+body.crisp-text #screen-home .rail-title,
+body.crisp-text #screen-home .rail .poster-info strong,
+body.crisp-text #screen-home .rail .poster-info span,
+body.crisp-text #screen-home .rail .poster-idx {
+  text-shadow: none !important;
+}
+/* 半透明白提实：投影上最糊的那一档就是 50% 白的小字 */
+body.crisp-text #screen-home .rail .poster-info span {
+  color: rgba(255, 255, 255, .90);
+}
+body.crisp-text #screen-home .rail .poster-idx {
+  color: rgba(255, 255, 255, .55);
+}
+/* 搜索结果列表的副标题同样提一档（列表长、字号小，一样容易被光晕糊住） */
+body.crisp-text .result-row .r-meta {
+  color: rgba(255, 255, 255, .62);
+}
+
+/* ==========================================================================
+   15. 深色主题 · 纸面弹层 → 深色玻璃
+   --------------------------------------------------------------------------
+   设置 / 缓存 / 反馈 / 引导 / 扫码 / 音源 / 音乐面板这一组，早期是按「浅色纸面」
+   设计的（白底黑字），两套主题长得一样。深色主题下就成了屏幕中央一大块白纸
+   —— 用户截图里最刺眼的那几块。
+   这一节只做「同一张纸换成深色」：版式、尺寸、圆角、阴影结构、磨砂参数
+   （blur / saturate / brightness）一个都不动，只把底色、描边、文字色翻过来。
+   所有选择器都带 body[data-theme="dark"]，浅色主题完全不受影响（浅色纸面
+   本来就是它该有的样子）。
+   ========================================================================== */
+
+/* ---------- 15.1 外壳：同一族的六张纸 ---------- */
+body[data-theme="dark"] .settings-sheet,
+body[data-theme="dark"] .cache-sheet,
+body[data-theme="dark"] .fb-sheet,
+body[data-theme="dark"] .guide-sheet,
+body[data-theme="dark"] .lx-sheet {
+  background: rgba(24, 25, 31, .88);
+  color: rgba(255, 255, 255, .92);
+  border-color: rgba(255, 255, 255, .10);
+  box-shadow: 0 4rem 10rem rgba(0, 0, 0, .66);
+}
+body[data-theme="dark"] .qr-sheet {
+  background: rgba(24, 25, 31, .90);
+  color: rgba(255, 255, 255, .92);
+  border-color: rgba(255, 255, 255, .10);
+  box-shadow: 0 4rem 10rem rgba(0, 0, 0, .66);
+}
+
+/* ---------- 15.2 设置 · 纸面变量回滚 ----------
+   overlays.css 在 .settings-sheet 上硬塞了一套「浅色纸」的局部变量（为了让
+   深色主题里的白纸内部不出现黑板）。纸面本身翻成深色之后，这套变量必须原地
+   翻回来，否则卡片、页签、控制台会全是白纸上才成立的低透明度黑。 */
+body[data-theme="dark"] .settings-sheet {
+  --t-1: rgba(255, 255, 255, .92);
+  --t-2: rgba(255, 255, 255, .66);
+  --t-3: rgba(255, 255, 255, .50);
+  --t-4: rgba(255, 255, 255, .34);
+  --t-img-1: rgba(255, 255, 255, .92);
+  --t-img-2: rgba(255, 255, 255, .66);
+  --t-img-3: rgba(255, 255, 255, .50);
+  --t-img-4: rgba(255, 255, 255, .34);
+  --t-shadow: 0 .1rem .7rem rgba(0, 0, 0, .72);
+  --t-shadow-soft: 0 .08rem .4rem rgba(0, 0, 0, .55);
+  --card-bg: rgba(255, 255, 255, .055);
+  --card-bg-strong: rgba(255, 255, 255, .09);
+  --card-line: rgba(255, 255, 255, .10);
+  --card-line-strong: rgba(255, 255, 255, .18);
+  --sel-bg: rgba(255, 255, 255, .14);
+  --sel-line: rgba(255, 255, 255, .26);
+  --console-bg: rgba(255, 255, 255, .05);
+  --invert-bg: #ffffff;
+  --invert-ink: #14151a;
+  --focus-ring: rgba(255, 255, 255, .55);
+  --focus-glow: 0 .5rem 1.6rem rgba(0, 0, 0, .48);
+}
+
+/* 侧栏 */
+body[data-theme="dark"] .settings-sheet .sh-close { color: rgba(255, 255, 255, .55); }
+body[data-theme="dark"] .settings-sheet .sh-close.is-focused {
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+}
+body[data-theme="dark"] .settings-sheet .sh-avatar { border-color: rgba(255, 255, 255, .16); }
+body[data-theme="dark"] .settings-sheet .set-side { background: rgba(255, 255, 255, .055); }
+body[data-theme="dark"] .settings-sheet .set-side-group { color: rgba(255, 255, 255, .40); }
+body[data-theme="dark"] .settings-sheet .set-nav { color: rgba(255, 255, 255, .80); }
+body[data-theme="dark"] .settings-sheet .set-nav svg { color: rgba(255, 255, 255, .48); }
+body[data-theme="dark"] .settings-sheet .set-nav.is-current {
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  box-shadow: none;
+}
+body[data-theme="dark"] .settings-sheet .set-nav.is-current svg { color: #fff; }
+body[data-theme="dark"] .settings-sheet .set-nav.is-focused {
+  background: #fff;
+  color: #14151a;
+  box-shadow: inset 0 0 0 .13rem rgba(255, 255, 255, .92), 0 .4rem 1.2rem rgba(0, 0, 0, .40);
+}
+body[data-theme="dark"] .settings-sheet .set-nav.is-focused svg { color: #14151a; }
+body[data-theme="dark"] .settings-sheet .set-side-sep { background: rgba(255, 255, 255, .10); }
+
+/* ---------- 15.3 设置 · 白卡与行 ---------- */
+body[data-theme="dark"] .settings-sheet .panel {
+  background: rgba(255, 255, 255, .06);
+  border-color: rgba(255, 255, 255, .08);
+  box-shadow: none;
+}
+body[data-theme="dark"] .settings-sheet .panel-h { color: rgba(255, 255, 255, .92); }
+body[data-theme="dark"] .settings-sheet .panel-h svg { color: rgba(255, 255, 255, .62); }
+body[data-theme="dark"] .settings-sheet .row { border-top-color: rgba(255, 255, 255, .07); }
+body[data-theme="dark"] .settings-sheet .row-title { color: rgba(255, 255, 255, .92); }
+body[data-theme="dark"] .settings-sheet .row-sub { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .settings-sheet .row-chev { color: rgba(255, 255, 255, .30); }
+body[data-theme="dark"] .settings-sheet .row.is-focused {
+  background: rgba(255, 255, 255, .09);
+  box-shadow: inset 0 0 0 .12rem rgba(255, 255, 255, .55);
+}
+body[data-theme="dark"] .settings-sheet .row.is-focused .row-chev { color: #fff; }
+body[data-theme="dark"] .settings-sheet .row-value { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .settings-sheet .row-value.is-green { color: #7BE59A; }
+
+body[data-theme="dark"] .settings-sheet .repo-row { border-top-color: rgba(255, 255, 255, .07); }
+body[data-theme="dark"] .settings-sheet .repo-row.is-current .row-title { color: #8BE86A; }
+body[data-theme="dark"] .settings-sheet .repo-dot { background: rgba(255, 255, 255, .28); }
+body[data-theme="dark"] .settings-sheet .repo-tag {
+  color: #8BE86A;
+  background: rgba(99, 222, 51, .16);
+}
+body[data-theme="dark"] .settings-sheet .repo-actions { border-top-color: rgba(255, 255, 255, .07); }
+
+/* 版本 / 品牌 / 注释 */
+body[data-theme="dark"] .settings-sheet .version-name { color: rgba(255, 255, 255, .92); }
+body[data-theme="dark"] .settings-sheet .version-no,
+body[data-theme="dark"] .settings-sheet .version-state { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .settings-sheet .brand-name { color: #fff; }
+body[data-theme="dark"] .settings-sheet .brand-slogan { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .settings-sheet .brand-meta {
+  color: rgba(255, 255, 255, .46);
+  border-top-color: rgba(255, 255, 255, .07);
+}
+body[data-theme="dark"] .settings-sheet .panel-note { color: rgba(255, 255, 255, .44); }
+body[data-theme="dark"] .settings-sheet .panel-note b { color: rgba(255, 255, 255, .78); }
+
+/* 关于板块 */
+body[data-theme="dark"] .settings-sheet .about-name { color: #fff; }
+body[data-theme="dark"] .settings-sheet .about-desc { color: rgba(255, 255, 255, .55); }
+body[data-theme="dark"] .settings-sheet .about-item { color: rgba(255, 255, 255, .75); }
+body[data-theme="dark"] .settings-sheet .about-item b { color: #fff; }
+body[data-theme="dark"] .settings-sheet .about-hero { background: rgba(255, 255, 255, .06); }
+
+/* 法务文档（设置内的二级页） */
+body[data-theme="dark"] .settings-sheet .doc-back {
+  background: rgba(255, 255, 255, .08);
+  color: rgba(255, 255, 255, .85);
+}
+body[data-theme="dark"] .settings-sheet .doc-back.is-focused {
+  background: #fff;
+  color: #14151a;
+}
+body[data-theme="dark"] .settings-sheet .doc-ver { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .settings-sheet .doc-body.is-focused { box-shadow: inset 0 0 0 .1rem rgba(255, 255, 255, .18); }
+body[data-theme="dark"] .settings-sheet .doc-lead {
+  background: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .82);
+}
+body[data-theme="dark"] .settings-sheet .doc-p { color: rgba(255, 255, 255, .66); }
+body[data-theme="dark"] .settings-sheet .doc-foot { color: rgba(255, 255, 255, .34); }
+
+/* ---------- 15.4 设置 · 控件 ---------- */
+body[data-theme="dark"] .settings-sheet .chip-btn {
+  background: rgba(255, 255, 255, .08);
+  border-color: rgba(255, 255, 255, .12);
+  color: rgba(255, 255, 255, .82);
+}
+body[data-theme="dark"] .settings-sheet .chip-btn.is-focused {
+  background: #fff;
+  border-color: #fff;
+  color: #14151a;
+}
+/* 只在「关」的时候托成深灰；「开」要不要变绿由 .switch.is-on 决定，
+   写在下面一条里 —— 上面这条的选择器比 .switch.is-on 多一层祖先，
+   不加 :not(.is-on) 就会把开着的开关也刷成灰的（用户看到的「灰色按钮」） */
+body[data-theme="dark"] .settings-sheet .switch:not(.is-on) { background: rgba(255, 255, 255, .22); }
+body[data-theme="dark"] .settings-sheet .switch.is-on { background: #34c759; }
+body[data-theme="dark"] .settings-sheet .switch.is-focused { box-shadow: 0 0 0 .13rem rgba(255, 255, 255, .55); }
+body[data-theme="dark"] .settings-sheet .seg { background: rgba(255, 255, 255, .07); }
+body[data-theme="dark"] .settings-sheet .seg-item { color: rgba(255, 255, 255, .62); }
+body[data-theme="dark"] .settings-sheet .seg-item.is-current {
+  background: #fff;
+  color: #14151a;
+  box-shadow: 0 .12rem .3rem rgba(0, 0, 0, .40);
+}
+body[data-theme="dark"] .settings-sheet .seg-item.is-focused { box-shadow: inset 0 0 0 .11rem rgba(255, 255, 255, .55); }
+
+/* 一行一个设置（V2 的 .srow） */
+body[data-theme="dark"] .settings-sheet .srow { color: rgba(255, 255, 255, .92); }
+body[data-theme="dark"] .settings-sheet .srow::after { background: rgba(255, 255, 255, .07); }
+body[data-theme="dark"] .settings-sheet .srow-v { color: rgba(255, 255, 255, .48); }
+body[data-theme="dark"] .settings-sheet .srow-chev { color: rgba(255, 255, 255, .30); }
+body[data-theme="dark"] .settings-sheet .srow.is-focused {
+  background: rgba(255, 255, 255, .09);
+  box-shadow: inset 0 0 0 .11rem rgba(255, 255, 255, .55);
+}
+body[data-theme="dark"] .settings-sheet .srow.is-focused .srow-v { color: rgba(255, 255, 255, .78); }
+body[data-theme="dark"] .settings-sheet .srow.is-focused .srow-chev { color: #fff; }
+body[data-theme="dark"] .settings-sheet .srow.is-info .srow-t,
+body[data-theme="dark"] .settings-sheet .srow.is-info .srow-v { color: rgba(255, 255, 255, .45); }
+
+/* ---------- 15.5 设置 · 二级菜单 ---------- */
+body[data-theme="dark"] .set-menu {
+  background: rgba(30, 32, 40, .97);
+  border-color: rgba(255, 255, 255, .10);
+  box-shadow: 0 1.4rem 3rem rgba(0, 0, 0, .62), 0 .2rem .5rem rgba(0, 0, 0, .4);
+}
+body[data-theme="dark"] .set-menu .sm-t { color: rgba(255, 255, 255, .92); }
+body[data-theme="dark"] .set-menu .sm-d { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .set-menu .sm-check { color: rgba(255, 255, 255, .80); }
+body[data-theme="dark"] .set-menu .sm-item.is-checked { background: rgba(255, 255, 255, .10); }
+body[data-theme="dark"] .set-menu .sm-item.is-focused {
+  background: #fff;
+  box-shadow: inset 0 0 0 .11rem rgba(255, 255, 255, .92);
+}
+body[data-theme="dark"] .set-menu .sm-item.is-focused .sm-t { color: #14151a; }
+body[data-theme="dark"] .set-menu .sm-item.is-focused .sm-d { color: rgba(20, 21, 26, .62); }
+body[data-theme="dark"] .set-menu .sm-item.is-focused .sm-check { color: #14151a; }
+body[data-theme="dark"] .set-menu .sm-sep { background: rgba(255, 255, 255, .10); }
+
+/* ---------- 15.6 设置 · 源配置（嵌在纸面里的控制台）----------
+   overlays.css 末尾用 `body .settings-sheet .src-*`（不带主题）把这套写成恒浅色，
+   现在纸面翻深，这里提高一层特异度把同一批盒子翻回来。 */
+body[data-theme="dark"] .settings-sheet .src-tab {
+  background: rgba(255, 255, 255, .06);
+  border-color: rgba(255, 255, 255, .10);
+}
+body[data-theme="dark"] .settings-sheet .src-tab .st-name { color: rgba(255, 255, 255, .88); }
+body[data-theme="dark"] .settings-sheet .src-tab .st-sub { color: rgba(255, 255, 255, .48); }
+body[data-theme="dark"] .settings-sheet .src-tab.is-current {
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .20);
+}
+body[data-theme="dark"] .settings-sheet .src-tab.is-focused {
+  background: #fff;
+  border-color: #fff;
+}
+body[data-theme="dark"] .settings-sheet .src-tab.is-focused .st-name { color: #14151a; }
+body[data-theme="dark"] .settings-sheet .src-tab.is-focused .st-sub { color: rgba(20, 21, 26, .58); }
+body[data-theme="dark"] .settings-sheet .src-body {
+  background: rgba(0, 0, 0, .22);
+  border-color: rgba(255, 255, 255, .09);
+}
+body[data-theme="dark"] .settings-sheet .src-body .rl-empty { color: rgba(255, 255, 255, .45); }
+body[data-theme="dark"] .settings-sheet .src-row { border-top-color: rgba(255, 255, 255, .07); }
+body[data-theme="dark"] .settings-sheet .src-num { color: rgba(255, 255, 255, .42); }
+body[data-theme="dark"] .settings-sheet .src-name { color: #fff; }
+body[data-theme="dark"] .settings-sheet .src-sub { color: rgba(255, 255, 255, .46); }
+body[data-theme="dark"] .settings-sheet .src-row.is-builtin .src-name { color: #D8F8C6; }
+body[data-theme="dark"] .settings-sheet .src-tag { background: rgba(255, 255, 255, .10); color: rgba(255, 255, 255, .72); }
+body[data-theme="dark"] .settings-sheet .src-tag.is-off { background: rgba(255, 255, 255, .06); color: rgba(255, 255, 255, .38); }
+body[data-theme="dark"] .settings-sheet .src-tag.is-live,
+body[data-theme="dark"] .settings-sheet .src-tag.is-ok { background: rgba(99, 222, 51, .16); color: #A8F73C; }
+body[data-theme="dark"] .settings-sheet .src-row.is-current { background: rgba(255, 255, 255, .08); }
+body[data-theme="dark"] .settings-sheet .src-row.is-focused {
+  background: #fff;
+  box-shadow: 0 1rem 2.6rem rgba(0, 0, 0, .5);
+}
+body[data-theme="dark"] .settings-sheet .src-row.is-focused .src-name { color: #14151a; }
+body[data-theme="dark"] .settings-sheet .src-row.is-focused .src-sub,
+body[data-theme="dark"] .settings-sheet .src-row.is-focused .src-num { color: rgba(20, 21, 26, .55); }
+body[data-theme="dark"] .settings-sheet .src-row.is-focused .src-tag { background: rgba(20, 21, 26, .07); color: #14151a; }
+body[data-theme="dark"] .settings-sheet .src-row.is-focused .src-tag.is-live { background: rgba(12, 152, 70, .14); color: #0C9846; }
+body[data-theme="dark"] .settings-sheet .src-row.is-focused .src-tag.is-off { background: rgba(20, 21, 26, .04); color: rgba(20, 21, 26, .40); }
+body[data-theme="dark"] .settings-sheet .src-check { color: #A8F73C; }
+body[data-theme="dark"] .settings-sheet .src-row.is-focused .src-check { color: #0C9846; }
+body[data-theme="dark"] .settings-sheet .src-error-msg { color: rgba(255, 255, 255, .58); }
+body[data-theme="dark"] .settings-sheet .src-error-title { color: #ffb4a8; }
+body[data-theme="dark"] .settings-sheet .src-cands-title { color: rgba(255, 255, 255, .52); }
+body[data-theme="dark"] .settings-sheet .src-note {
+  background: rgba(255, 190, 90, .10);
+  border-color: rgba(255, 190, 90, .22);
+  color: rgba(255, 220, 170, .82);
+}
+body[data-theme="dark"] .settings-sheet .src-body .chip-btn {
+  background: rgba(255, 255, 255, .08);
+  border-color: rgba(255, 255, 255, .14);
+  color: rgba(255, 255, 255, .85);
+}
+body[data-theme="dark"] .settings-sheet .src-body .chip-btn.is-focused {
+  background: #fff;
+  border-color: #fff;
+  color: #14151a;
+}
+
+/* 纸面上的「可用 / 不可用」：overlays.css 那条无条件深绿/深红在深色纸上读不出，
+   这里提高一层特异度换回深色主题的亮色（与浮层里的源配置一致） */
+body[data-theme="dark"] .settings-sheet .hub-row.is-ok .hub-state { color: #7FE05A; }
+body[data-theme="dark"] .settings-sheet .hub-row.is-bad .hub-state,
+body[data-theme="dark"] .settings-sheet .hub-row.is-crash .hub-state { color: #ff9a8f; }
+
+/* ---------- 15.7 缓存 / 反馈 / 引导 ---------- */
+body[data-theme="dark"] .cache-sheet .cache-total span { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .cache-sheet .cache-rows {
+  background: rgba(255, 255, 255, .06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+body[data-theme="dark"] .cache-sheet .cache-row { border-bottom-color: rgba(255, 255, 255, .07); }
+body[data-theme="dark"] .cache-sheet .cache-k { color: rgba(255, 255, 255, .52); }
+body[data-theme="dark"] .cache-sheet .cache-v { color: #fff; }
+body[data-theme="dark"] .cache-sheet .cache-note { color: rgba(255, 255, 255, .48); }
+body[data-theme="dark"] .cache-btn,
+body[data-theme="dark"] .fb-btn,
+body[data-theme="dark"] .guide-btn {
+  background: rgba(255, 255, 255, .08);
+  color: rgba(255, 255, 255, .90);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+}
+body[data-theme="dark"] .cache-btn.is-focused,
+body[data-theme="dark"] .fb-btn.is-focused,
+body[data-theme="dark"] .guide-btn.is-focused { box-shadow: inset 0 0 0 .13rem rgba(255, 255, 255, .60); }
+body[data-theme="dark"] .cache-btn.is-main,
+body[data-theme="dark"] .fb-btn.is-main,
+body[data-theme="dark"] .guide-btn.is-main {
+  background: #fff;
+  color: #14151a;
+  box-shadow: none;
+}
+body[data-theme="dark"] .cache-btn.is-main.is-focused,
+body[data-theme="dark"] .fb-btn.is-main.is-focused,
+body[data-theme="dark"] .guide-btn.is-main.is-focused {
+  box-shadow: inset 0 0 0 .13rem rgba(20, 21, 26, .92), 0 0 0 .16rem rgba(255, 255, 255, .35);
+}
+
+body[data-theme="dark"] .fb-sheet .fb-lead { color: rgba(255, 255, 255, .68); }
+body[data-theme="dark"] .fb-sheet .fb-pre {
+  background: rgba(0, 0, 0, .30);
+  color: rgba(255, 255, 255, .82);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+body[data-theme="dark"] .fb-sheet .fb-mail { color: rgba(255, 255, 255, .46); }
+
+body[data-theme="dark"] .guide-sheet .guide-count { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .guide-sheet .guide-step-item { color: rgba(255, 255, 255, .44); }
+body[data-theme="dark"] .guide-sheet .guide-step-item.is-current { color: #fff; }
+body[data-theme="dark"] .guide-sheet .guide-dot {
+  background: rgba(255, 255, 255, .10);
+  color: rgba(255, 255, 255, .55);
+}
+body[data-theme="dark"] .guide-sheet .guide-step-item.is-current .guide-dot {
+  background: #fff;
+  color: #14151a;
+}
+body[data-theme="dark"] .guide-sheet .guide-lead { color: rgba(255, 255, 255, .80); }
+body[data-theme="dark"] .guide-sheet .guide-block { background: rgba(255, 255, 255, .06); }
+body[data-theme="dark"] .guide-sheet .guide-block-p { color: rgba(255, 255, 255, .60); }
+body[data-theme="dark"] .guide-sheet .guide-btn.is-ghost {
+  background: transparent;
+  box-shadow: none;
+  color: rgba(255, 255, 255, .55);
+}
+body[data-theme="dark"] .guide-sheet .guide-btn.is-ghost.is-focused {
+  box-shadow: inset 0 0 0 .13rem rgba(255, 255, 255, .30);
+  color: #fff;
+}
+
+/* ---------- 15.8 扫码（二维码本体保持白底：扫码必须靠黑白） ---------- */
+body[data-theme="dark"] .qr-sheet .qr-steps { color: rgba(255, 255, 255, .78); }
+body[data-theme="dark"] .qr-sheet .qr-steps b { color: #fff; }
+body[data-theme="dark"] .qr-sheet .qr-url {
+  background: rgba(99, 222, 51, .14);
+  color: #A8F73C;
+}
+body[data-theme="dark"] .qr-sheet .qr-err { color: #ffb4a8; }
+body[data-theme="dark"] .qr-sheet .qr-state { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .qr-sheet .qr-state.is-done { color: #8BE86A; }
+
+/* ---------- 15.9 音源管理 ---------- */
+body[data-theme="dark"] .lx-sheet .lx-sub { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .lx-sheet .lx-tool {
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .12);
+  color: rgba(255, 255, 255, .85);
+}
+body[data-theme="dark"] .lx-sheet .lx-tool.is-primary {
+  background: #fff;
+  border-color: #fff;
+  color: #14151a;
+}
+body[data-theme="dark"] .lx-sheet .lx-tool.is-focused { box-shadow: 0 0 0 .14rem rgba(255, 255, 255, .35); }
+body[data-theme="dark"] .lx-sheet .lx-tool.is-primary.is-focused {
+  box-shadow: 0 0 0 .14rem rgba(20, 21, 26, .92), 0 .6rem 1.6rem rgba(0, 0, 0, .5);
+}
+body[data-theme="dark"] .lx-sheet .lx-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .18); }
+body[data-theme="dark"] .lx-sheet .lx-hit {
+  border-color: rgba(255, 255, 255, .09);
+  background: rgba(255, 255, 255, .06);
+}
+body[data-theme="dark"] .lx-sheet .lx-hit.is-focused {
+  background: rgba(255, 255, 255, .13);
+  box-shadow: 0 0 0 .13rem rgba(255, 255, 255, .55), 0 .5rem 1.4rem rgba(0, 0, 0, .4);
+}
+body[data-theme="dark"] .lx-sheet .lx-dot { background: rgba(255, 255, 255, .32); }
+body[data-theme="dark"] .lx-sheet .lx-row.is-off .lx-dot { background: rgba(255, 255, 255, .22); }
+body[data-theme="dark"] .lx-sheet .lx-meta { color: rgba(255, 255, 255, .50); }
+body[data-theme="dark"] .lx-sheet .lx-row.is-bad .lx-meta,
+body[data-theme="dark"] .lx-sheet .lx-row.is-crash .lx-meta { color: #ff9a8f; }
+body[data-theme="dark"] .lx-sheet .lx-state { color: rgba(255, 255, 255, .45); }
+body[data-theme="dark"] .lx-sheet .lx-row.is-ok .lx-state { color: #7BE59A; }
+body[data-theme="dark"] .lx-sheet .lx-row.is-bad .lx-state { color: #ff9a8f; }
+body[data-theme="dark"] .lx-sheet .lx-row.is-crash .lx-state { color: #ffb480; }
+body[data-theme="dark"] .lx-sheet .lx-del {
+  border-color: rgba(255, 255, 255, .09);
+  background: rgba(255, 255, 255, .05);
+  color: rgba(255, 255, 255, .42);
+}
+body[data-theme="dark"] .lx-sheet .lx-empty { color: rgba(255, 255, 255, .45); }
+body[data-theme="dark"] .lx-sheet .lx-empty b { color: rgba(255, 255, 255, .72); }
+body[data-theme="dark"] .lx-sheet .lx-foot { border-top-color: rgba(255, 255, 255, .08); }
+body[data-theme="dark"] .lx-sheet .lx-tip { color: rgba(255, 255, 255, .42); }
+
+/* ---------- 15.10 搜索输入框 ----------
+   .search-bar 在深色玻璃上是纯白一块（整屏最亮的盒子，也是用户点名的「浅色
+   的东西」）。改成同一族深玻璃：底色 = 面板的一半白、字色 = 白、描边用内阴影
+   代替白底上的柔投影。键盘键、结果卡、数据源列本来就是深色，不动。 */
+body[data-theme="dark"] .search-bar {
+  background: rgba(255, 255, 255, .09);
+  color: rgba(255, 255, 255, .92);
+  box-shadow:
+    inset 0 .1rem .2rem rgba(0, 0, 0, .28),
+    0 0 0 1px rgba(255, 255, 255, .10);
+}
+body[data-theme="dark"] .search-bar .sb-icon { color: rgba(255, 255, 255, .52); }
+body[data-theme="dark"] .sb-real { color: rgba(255, 255, 255, .92); caret-color: rgba(255, 255, 255, .92); }
+body[data-theme="dark"] .sb-real::placeholder { color: rgba(255, 255, 255, .40); }
+body[data-theme="dark"] .sb-field.is-focused {
+  background: rgba(255, 255, 255, .06);
+  box-shadow: inset 0 0 0 .14rem rgba(255, 255, 255, .45);
+}
+body[data-theme="dark"] .sb-clear {
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+}
+body[data-theme="dark"] .sb-clear.is-focused {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 .16rem rgba(255, 255, 255, .28);
+}
+
+/* ==========================================================================
+   16. 音乐面板 · 两套主题共用同一块深色玻璃
+   --------------------------------------------------------------------------
+   2026-10-30 调整：音乐页（页面底 + 面板）不管深浅主题都是深色那套。
+   原写法是「深色页面 + 奶白玻璃面板」，深色主题下等于屏幕中间放一张亮白纸，
+   这里把面板整块翻成深色玻璃。
+   玻璃参数（blur 46px / saturate 1.6 / brightness 1.5）、圆角、内高光、
+   双层投影全部保留，所以「磨砂的厚度」观感不变。
+   文字走 --ink-*：在 .screen.music 上把那套浅色 token 换回白色系即可，
+   .mz-name / .mz-sub / .mz-dur 这些跟着变量走的行不用逐条改。
+   --------------------------------------------------------------------------
+   注：本节的 41 条选择器都写成 `body[data-theme]`（不带 dark / light），
+   深色、浅色两套主题都命中 —— 音乐面板不再分主题。
+   ========================================================================== */
+
+body[data-theme] .screen.music {
+  --ink-1: rgba(255, 255, 255, .92);
+  --ink-2: rgba(255, 255, 255, .62);
+  --ink-3: rgba(255, 255, 255, .48);
+  --line: rgba(255, 255, 255, .10);
+  --focus: #ffffff;
+  --warn: #FF9A8F;
+}
+
+body[data-theme] .mz {
+  background:
+    linear-gradient(132deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, .03) 26%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(178deg, rgba(32, 35, 45, .80) 0%, rgba(18, 20, 27, .74) 100%);
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow:
+    inset 0 .1rem 0 rgba(255, 255, 255, .12),
+    inset 0 -.1rem 0 rgba(255, 255, 255, .04),
+    0 3.6rem 9rem rgba(0, 0, 0, .62),
+    0 1rem 2.4rem rgba(0, 0, 0, .40);
+}
+
+/* 搜索框 / 音源 / 分类胶囊：深色内凹玻璃 */
+body[data-theme] .mz-search {
+  background: rgba(255, 255, 255, .08);
+  box-shadow:
+    inset 0 .1rem .2rem rgba(0, 0, 0, .30),
+    0 0 0 1px rgba(255, 255, 255, .10);
+}
+body[data-theme] .mz-search.is-focused {
+  background: rgba(255, 255, 255, .13);
+  box-shadow:
+    inset 0 0 0 .16rem rgba(255, 255, 255, .60),
+    0 .8rem 2rem rgba(0, 0, 0, .34);
+}
+body[data-theme] .mz-chip {
+  background: rgba(255, 255, 255, .08);
+  color: rgba(255, 255, 255, .74);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .10);
+}
+body[data-theme] .mz-chip em { color: rgba(255, 255, 255, .48); }
+body[data-theme] .mz-chip.is-on {
+  background: #fff;
+  color: #14151a;
+  border-color: #fff;
+  box-shadow: 0 .4rem 1.4rem rgba(0, 0, 0, .42);
+}
+body[data-theme] .mz-chip.is-on em { color: rgba(20, 21, 26, .55); }
+body[data-theme] .mz-chip.is-focused {
+  box-shadow:
+    inset 0 0 0 .14rem rgba(255, 255, 255, .60),
+    0 .4rem 1.2rem rgba(0, 0, 0, .30);
+}
+body[data-theme] .mz-chip.is-on.is-focused {
+  box-shadow:
+    inset 0 0 0 .14rem rgba(255, 255, 255, .92),
+    0 .4rem 1.6rem rgba(0, 0, 0, .50);
+}
+body[data-theme] .mz-src {
+  border-color: rgba(255, 255, 255, .10);
+  background: rgba(255, 255, 255, .04);
+}
+body[data-theme] .mz-src.is-focused {
+  box-shadow:
+    inset 0 0 0 .14rem rgba(255, 255, 255, .60),
+    0 .4rem 1.2rem rgba(0, 0, 0, .30);
+}
+body[data-theme] .mz-src-caret { color: rgba(255, 255, 255, .42); }
+body[data-theme] .mz-divider { background: rgba(255, 255, 255, .14); }
+
+/* 歌曲行 / 歌手 / 歌单 / 封面占位 */
+body[data-theme] .mz-song.is-focused {
+  background: rgba(255, 255, 255, .11);
+  box-shadow:
+    inset 0 0 0 .14rem rgba(255, 255, 255, .85),
+    inset 0 0 0 .3rem rgba(255, 255, 255, .10),
+    0 .6rem 1.8rem rgba(0, 0, 0, .40);
+}
+body[data-theme] .mz-cov {
+  box-shadow:
+    0 .2rem .6rem rgba(0, 0, 0, .42),
+    inset 0 0 0 1px rgba(255, 255, 255, .10);
+}
+body[data-theme] .mz-ar-face,
+body[data-theme] .mz-al-cov {
+  border-color: rgba(255, 255, 255, .10);
+  background-color: rgba(255, 255, 255, .07);
+}
+body[data-theme] .mz-ar.is-focused .mz-ar-face,
+body[data-theme] .mz-al.is-focused .mz-al-cov {
+  box-shadow: 0 0 0 .16rem rgba(255, 255, 255, .60);
+}
+body[data-theme] .mz-dur:empty::after { color: rgba(255, 255, 255, .22); }
+body[data-theme] .mz-src-tag.is-dim { color: rgba(255, 255, 255, .40); }
+
+/* 骨架屏 / 到底 / 重试 */
+body[data-theme] .mz-sk-cov { background: rgba(255, 255, 255, .09); }
+body[data-theme] .mz-sk-meta i { background: rgba(255, 255, 255, .09); }
+body[data-theme] .mz-sk-l2 { background: rgba(255, 255, 255, .07) !important; }
+body[data-theme] .mz-end { color: rgba(255, 255, 255, .45); }
+
+/* 空态按钮 / 历史行（默认是黑底白字，深色面板上要反过来） */
+body[data-theme] .mz-btn {
+  background: #fff;
+  color: #14151a;
+}
+body[data-theme] .mz-btn.is-focused {
+  box-shadow: 0 0 0 .14rem rgba(255, 255, 255, .92), 0 0 0 .32rem rgba(0, 0, 0, .55);
+}
+body[data-theme] .mz-hist-row.is-focused {
+  background: rgba(255, 255, 255, .11);
+  box-shadow: 0 0 0 .16rem rgba(255, 255, 255, .60);
+}
+
+/* 行操作抽屉 */
+body[data-theme] .mz-menu {
+  background: rgba(30, 32, 40, .97);
+  border-top-color: rgba(255, 255, 255, .10);
+  box-shadow:
+    0 2.6rem 7rem rgba(0, 0, 0, .62),
+    0 0 0 1px rgba(255, 255, 255, .10),
+    inset 0 .1rem 0 rgba(255, 255, 255, .10);
+}
+body[data-theme] .mz-menu-item.is-focused {
+  background: rgba(255, 255, 255, .13);
+  box-shadow: inset 0 0 0 .16rem rgba(255, 255, 255, .60);
+}
+body[data-theme] .mz-menu-item.is-off { color: rgba(255, 255, 255, .40); }
+
+/* 播放条 */
+body[data-theme] .mz-dock {
+  background: rgba(255, 255, 255, .07);
+  box-shadow:
+    inset 0 .1rem 0 rgba(255, 255, 255, .10),
+    0 .2rem .8rem rgba(0, 0, 0, .35),
+    0 0 0 1px rgba(255, 255, 255, .05);
+}
+body[data-theme] .mb-progress { background: rgba(255, 255, 255, .16); }
+body[data-theme] .mb-progress i { background: rgba(255, 255, 255, .85); }
+body[data-theme] .mb-btn { color: rgba(255, 255, 255, .85); }
+body[data-theme] .mb-btn.is-main { background: rgba(255, 255, 255, .08); }
+body[data-theme] .mb-btn.is-focused { background: #fff; color: #14151a; }
+body[data-theme] .mb-full.is-focused { background: #fff; color: #14151a; }
+body[data-theme] .mb-time { color: rgba(255, 255, 255, .55); }
+
+/* 底部渐隐：跟着面板的深色走，不能还是奶白雾 */
+body[data-theme] .mz-fade {
+  background: linear-gradient(180deg,
+    rgba(24, 26, 33, 0) 0%,
+    rgba(24, 26, 33, 0) 42%,
+    rgba(22, 24, 31, .74) 100%);
+}
+
+/* ==========================================================================
+   17. 无磨砂内核（极米投影仪 WebView Chrome 62）下的深色实底兜底
+   --------------------------------------------------------------------------
+   真机不支持 backdrop-filter：深色玻璃只剩半透明底色，背后的海报/剧照会直接
+   透上来，字被压花。这里把这批盒子刷成接近不透明的深色 —— 与 overlays.css
+   对搜索/源仓库/输入框的兜底是同一套做法，只是多了这一批新翻的深色面。
+   ========================================================================== */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body[data-theme="dark"] .settings-sheet { background: rgba(23, 24, 30, .985); }
+  body[data-theme="dark"] .qr-sheet,
+  body[data-theme="dark"] .lx-sheet { background: rgba(23, 24, 30, .985); }
+  body[data-theme="dark"] .cache-sheet,
+  body[data-theme="dark"] .fb-sheet,
+  body[data-theme="dark"] .guide-sheet { background: #17181e; }
+  body[data-theme="dark"] .mz { background: #171a22; }
+  body[data-theme="dark"] .set-menu { background: #1e2028; }
+  body[data-theme="dark"] .mz-menu { background: #1e2028; }
+}
+
+/* ==========================================================================
+   18. 浅色主题 · 源配置浮层文字对比度
+   --------------------------------------------------------------------------
+   浅色主题的源仓库 / 搜索数据源列已经翻成白底，但副标题、序号、计数这一档
+   还停在 rgba(20,21,26,.42~.55) —— 白底 + 半透明深灰在三米外读起来像「灰雾」。
+   这里只把「必须读出来的信息」提深一档，标题本身已经是 #14151a，不动。
+   ========================================================================== */
+body[data-theme="light"] .src-head-sub { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .src-tab .st-sub { color: rgba(20, 21, 26, .58); }
+body[data-theme="light"] .src-num { color: rgba(20, 21, 26, .55); }
+body[data-theme="light"] .src-sub { color: rgba(20, 21, 26, .58); }
+body[data-theme="light"] .src-tag { color: rgba(20, 21, 26, .80); }
+body[data-theme="light"] .src-cands-title { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .s-sources-title { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .s-src-count { color: rgba(20, 21, 26, .55); }
+body[data-theme="light"] .search-sheet.is-full .s-meta { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .rl-sec-title .rl-sec-sub { color: rgba(20, 21, 26, .58); }
+
+/* ==========================================================================
+   19. 已删除（2026-10-30 方向调整）
+   --------------------------------------------------------------------------
+   原来这一节是「云盘页浅色主题的白磨砂墙」：把 .drive-wall 提亮到 1.86、
+   降饱和到 .52，再盖 40% 白雾，好让近黑的标题读得出来。
+   现在云盘背景跟放映厅一样走深色那套（深色剧照墙 + 白字 + 投影），
+   所以整节删掉，screens.css 里对应的浅色覆盖也一并清掉了。
+   ========================================================================== */
+
+/* ==========================================================================
+   20. 浅色主题 · 浮窗 = 白透玻璃
+   --------------------------------------------------------------------------
+   用户原话：「浮窗类窗口按白透玻璃来，透明度高点，不要纯白色 —— 太丑。」
+
+   所以浮窗不再用原来那档 rgba(250,250,252,.95~.98) 的近不透明奶白，改成：
+     · 底色 56% 白 —— 背后的剧照色块仍然透得出来，是「玻璃」不是「纸」；
+     · 磨砂层额外加一档 brightness(1.5)：把背后那层深色退焦抬亮，
+       玻璃才「白」得出来，否则 56% 白铺在深底上会变成一块灰塑料；
+     · 描边换成 55% 白的亮线 + 内侧 1px 高光 —— 白玻璃的边缘要有反光。
+   这一节只管「浮窗」（设置 / 搜索 / 源配置 / 输入 / 缓存 / 反馈 / 引导 /
+   二维码 / 音源 / 二级菜单）。页面背景与导航栏两套主题共用深色，不在这里。
+   ========================================================================== */
+
+/* ---------- 20.1 幕布：浅色也走深色退焦 ----------
+   overlays.css 那条浅色幕布是 rgba(238,239,242,.22)：浅色主题下整屏被刷成
+   一层白膜，浮窗再白就彻底糊在一起。直接沿用深色那套的深幕布。 */
+body[data-theme="light"] .overlay {
+  background: rgba(6, 7, 10, .42);
+}
+
+/* ---------- 20.2 浮窗本体 ---------- */
+body[data-theme="light"] .search-sheet,
+body[data-theme="light"] .sources-sheet,
+body[data-theme="light"] .prompt-sheet,
+body[data-theme="light"] .settings-sheet,
+body[data-theme="light"] .cache-sheet,
+body[data-theme="light"] .fb-sheet,
+body[data-theme="light"] .guide-sheet,
+body[data-theme="light"] .qr-sheet,
+body[data-theme="light"] .lx-sheet {
+  background: rgba(255, 255, 255, .70) !important;
+  border-color: rgba(255, 255, 255, .60) !important;
+  color: #14151a;
+  box-shadow: 0 3rem 8rem rgba(0, 0, 0, .40), inset 0 .1rem 0 rgba(255, 255, 255, .78);
+  -webkit-backdrop-filter: blur(44px) saturate(1.25) brightness(1.6);
+  backdrop-filter: blur(44px) saturate(1.25) brightness(1.6);
+}
+
+/* 搜索输入框原本是 #fff（玻璃里的第二块纯白）—— 改成同族的半透明白 */
+body[data-theme="light"] .search-bar {
+  background: rgba(255, 255, 255, .70);
+  box-shadow: 0 .2rem .6rem rgba(20, 21, 26, .10), 0 0 0 1px rgba(20, 21, 26, .10);
+}
+
+/* ---------- 20.3 二级菜单（小浮窗，阴影要收着）---------- */
+body[data-theme="light"] .set-menu {
+  background: rgba(255, 255, 255, .72);
+  border-color: rgba(255, 255, 255, .60);
+  box-shadow: 0 1.4rem 3rem rgba(0, 0, 0, .34), 0 .2rem .5rem rgba(0, 0, 0, .12);
+  -webkit-backdrop-filter: blur(26px) saturate(1.2) brightness(1.35);
+  backdrop-filter: blur(26px) saturate(1.2) brightness(1.35);
+}
+
+/* ---------- 20.4 兜底：没有磨砂内核 / 兼容模式 ----------
+   极米投影仪（Chrome 62）不支持 backdrop-filter，fx.css 的「兼容模式」也会
+   把 backdrop-filter 全局关掉。这时 56% 白只剩半透明，背后的海报会直接压花
+   文字，必须退到接近不透明的白 —— 但依然是白，不是原来那档 #fafafc 奶白。 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body[data-theme="light"] .search-sheet,
+  body[data-theme="light"] .sources-sheet,
+  body[data-theme="light"] .prompt-sheet,
+  body[data-theme="light"] .settings-sheet,
+  body[data-theme="light"] .cache-sheet,
+  body[data-theme="light"] .fb-sheet,
+  body[data-theme="light"] .guide-sheet,
+  body[data-theme="light"] .qr-sheet,
+  body[data-theme="light"] .lx-sheet { background: rgba(255, 255, 255, .95) !important; }
+  body[data-theme="light"] .set-menu { background: rgba(255, 255, 255, .97); }
+}
+body[data-theme="light"][data-fx="low"] .search-sheet,
+body[data-theme="light"][data-fx="low"] .sources-sheet,
+body[data-theme="light"][data-fx="low"] .prompt-sheet,
+body[data-theme="light"][data-fx="low"] .settings-sheet,
+body[data-theme="light"][data-fx="low"] .cache-sheet,
+body[data-theme="light"][data-fx="low"] .fb-sheet,
+body[data-theme="light"][data-fx="low"] .guide-sheet,
+body[data-theme="light"][data-fx="low"] .qr-sheet,
+body[data-theme="light"][data-fx="low"] .lx-sheet {
+  background: rgba(255, 255, 255, .95) !important;
+}
+body[data-theme="light"][data-fx="low"] .set-menu {
+  background: rgba(255, 255, 255, .97);
+}
+
+/* ---------- 20.5 浮窗内部的「白卡片」----------
+   缓存明细、反馈正文这两块在 overlays.css 里是 #fff（玻璃里又一块纯白），
+   跟着浮窗一起降到 72% 白 —— 还是白的，但透得出来底下的玻璃。 */
+body[data-theme="light"] .cache-rows,
+body[data-theme="light"] .fb-pre {
+  background: rgba(255, 255, 255, .72);
+}
+
+/* 源配置的报错标题：overlays.css 写的是 #ffb4a8（浅色主题下压在玻璃上几乎看不见） */
+body[data-theme="light"] .src-error-title { color: #c33a2c; }
+
+/* ==========================================================================
+   20.6 浮窗内部的「白纸 token 桥」
+   --------------------------------------------------------------------------
+   2026-10-30 的坑：全局 token 退回深色那套之后，**浮窗里跟着变量走的那些字
+   全变成了白的**。最典型的就是搜索面板「热门搜索」下面那排片名 ——
+   .s-title 写的是 color: var(--ink)，而 --ink 现在是 #fff，压在白玻璃上
+   等于直接消失（用户截图里那四张海报下面一整排空白）。
+   这里按作用域重新声明一套「白纸」变量，跟 .settings-sheet 里那份桥同一套
+   数值（overlays.css 352 行），一次性把这类问题收干净：
+     · 变量是继承的，只在这几类浮窗的子树里生效；
+     · 以后浮窗里新增的、跟着 --ink / --t-* / --card-* 走的子块会自动跟随；
+     · --t-img-* 不覆盖：那是「压在剧照上的字」，两套主题都必须是浅色。
+   ========================================================================== */
+body[data-theme="light"] .search-sheet,
+body[data-theme="light"] .sources-sheet,
+body[data-theme="light"] .prompt-sheet,
+body[data-theme="light"] .settings-sheet,
+body[data-theme="light"] .cache-sheet,
+body[data-theme="light"] .fb-sheet,
+body[data-theme="light"] .guide-sheet,
+body[data-theme="light"] .qr-sheet,
+body[data-theme="light"] .lx-sheet,
+body[data-theme="light"] .set-menu {
+  --ink: #14151a;
+  --ink-2: rgba(20, 21, 26, .80);
+  --ink-3: rgba(20, 21, 26, .64);
+  --ink-4: rgba(20, 21, 26, .48);
+  --bg: #eef0f4;
+  --bg-soft: #f7f8fa;
+  --line: rgba(20, 21, 26, .10);
+  --line-strong: rgba(20, 21, 26, .18);
+  --t-1: #14151a;
+  --t-2: rgba(20, 21, 26, .80);
+  --t-3: rgba(20, 21, 26, .56);
+  --t-4: rgba(20, 21, 26, .48);
+  --t-shadow: none;
+  --t-shadow-soft: none;
+  --card-bg: rgba(20, 21, 26, .045);
+  --card-bg-strong: rgba(20, 21, 26, .075);
+  --card-line: rgba(20, 21, 26, .09);
+  --card-line-strong: rgba(20, 21, 26, .16);
+  --sel-bg: rgba(20, 21, 26, .10);
+  --sel-line: rgba(20, 21, 26, .22);
+  --console-bg: #ecedf1;
+  --invert-bg: #14151a;
+  --invert-ink: #ffffff;
+  --focus-ring: rgba(20, 21, 26, .40);
+  --focus-glow: 0 .5rem 1.6rem rgba(20, 21, 26, .18);
+}
+
+/* ==========================================================================
+   20.7 搜索面板：overlays.css 里漏掉的几块浅色
+   --------------------------------------------------------------------------
+   搜索浮层那套浅色（overlays.css 2522 起的“白版”）覆盖了海报卡、数据源列、
+   键盘、输入框，但**漏了结果行**（.r-title / .r-meta / .r-chev / .r-idx）
+   和候选页签（.sugg-tab）：这些在 overlays.css 里是写死的
+   rgba(255,255,255,x)，浅色主题下就是白字压白玻璃。
+   （.s-title / .rl-sec-title 走变量，由 20.6 的桥接管，不用在这里重复。）
+   ========================================================================== */
+body[data-theme="light"] .sugg-tab { color: rgba(20, 21, 26, .55); }
+body[data-theme="light"] .sugg-tab.is-current { color: #14151a; }
+body[data-theme="light"] .sugg-tab.is-focused { background: #14151a; color: #fff; }
+
+body[data-theme="light"] .result-row { border-top-color: rgba(20, 21, 26, .07); }
+body[data-theme="light"] .result-row.is-focused {
+  background: rgba(20, 21, 26, .06);
+  box-shadow: inset 0 0 0 .07rem rgba(20, 21, 26, .14);
+}
+body[data-theme="light"] .r-idx { color: rgba(20, 21, 26, .42); }
+body[data-theme="light"] .r-title { color: #14151a; }
+body[data-theme="light"] .r-meta { color: rgba(20, 21, 26, .52); }
+body[data-theme="light"] .r-meta .r-heat { color: rgba(20, 21, 26, .38); }
+body[data-theme="light"] .r-chev { color: rgba(20, 21, 26, .30); }
+body[data-theme="light"] .result-row.is-focused .r-chev { color: rgba(20, 21, 26, .70); }
+
+/* 数字排的键位：overlays.css 末尾有个「软键盘重排」块，用
+   `.kb-row.is-num-row .kb-key`（3 个类）重刷了一遍白字，特异度比浅色那条
+   `body[data-theme="light"] .kb-key` 高 —— 结果字母是深字、1~9 是白字
+   （用户截图里数字整排消失）。这里用更高特异度把它按回来。 */
+body[data-theme="light"] .kb-row.is-num-row .kb-key {
+  color: #14151a;
+  background: #fff;
+}
+
+/* ==========================================================================
+   20.8 浅色浮窗里「压在玻璃上」的次级灰字
+   --------------------------------------------------------------------------
+   这批字原来都写死在一个浅灰上（#8b8b91 / #9a9aa0 / rgba(27,27,30,.55)）——
+   在 #fafafa 的实心纸面上对比度 3.5:1，够用；但浮窗现在是半透明玻璃，
+   纸面本身落在 #a0a0a4 这一档，同一批灰字就掉到 1.5:1，等于看不见
+   （引导页左侧步骤列表、底部「跳过」、缓存/反馈的脚注都是这个情况）。
+   这里只压深一档，不改写版式；等级仍然比正文浅，层次还在。
+   ========================================================================== */
+body[data-theme="light"] .guide-step-item { color: rgba(20, 21, 26, .70); }
+body[data-theme="light"] .guide-step-item.is-current { color: #14151a; }
+body[data-theme="light"] .guide-dot { color: rgba(20, 21, 26, .70); }
+body[data-theme="light"] .guide-count { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .guide-btn.is-ghost { color: rgba(20, 21, 26, .66); }
+
+body[data-theme="light"] .cache-note,
+body[data-theme="light"] .fb-mail { color: rgba(20, 21, 26, .66); }
+
+body[data-theme="light"] .lx-sub { color: rgba(20, 21, 26, .70); }
+body[data-theme="light"] .qr-box.is-empty { color: rgba(20, 21, 26, .62); }
+
+body[data-theme="light"] .kb-head { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .kb-tip { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .result-list .rl-empty { color: rgba(20, 21, 26, .62); }
+
+body[data-theme="light"] .s-meta { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .sugg-tab { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .src-sub { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .src-num { color: rgba(20, 21, 26, .50); }
+body[data-theme="light"] .src-tab .st-sub { color: rgba(20, 21, 26, .62); }
+body[data-theme="light"] .hub-sec-sub { color: rgba(20, 21, 26, .56); }
+body[data-theme="light"] .hub-note { color: rgba(20, 21, 26, .56); }
+/* 设置侧栏的分组名（源仓库 / 系统）写死 rgba(0,0,0,.38)，在玻璃上同样过淡 */
+body[data-theme="light"] .set-side-group { color: rgba(20, 21, 26, .62); }
+
+
+

@@ -1,0 +1,127 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Possi · 无限可能</title>
+<link rel="icon" type="image/png" href="img/logo-ribbon.png">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/overlays.css">
+<link rel="stylesheet" href="css/boot.css">
+<link rel="stylesheet" href="css/gap-compat.css">
+<link rel="stylesheet" href="css/fx.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/fontscale.css">
+<script>
+/* 16:9 舞台：整个 UI 永远锁在 16:9 的框里，居中显示，适配任何屏幕（多出的部分留黑边） */
+(function () {
+  function fit() {
+    var vv = window.visualViewport;
+    var vw = vv ? vv.width : window.innerWidth;
+    var vh = vv ? vv.height : window.innerHeight;
+    var stage = document.getElementById('stage');
+    if (!stage || !vw || !vh) return;
+    var W = Math.min(vw, vh * 16 / 9);
+    var H = W * 9 / 16;
+    stage.style.width = W + 'px';
+    stage.style.height = H + 'px';
+    stage.style.left = Math.round((vw - W) / 2) + 'px';
+    stage.style.top = Math.round((vh - H) / 2) + 'px';
+    document.documentElement.style.setProperty('--stage-w', W + 'px');
+    document.documentElement.style.setProperty('--stage-h', H + 'px');
+    /* 字号档位（标准 / 大 / 特大）：UI 整体倍率 1 / 1.04 / 1.08，字另外再放大（css/fontscale.css）。
+       这里在页面最早就读一遍 localStorage，避免启动页按「标准」画完再跳一次。 */
+    var f = '标准';
+    try {
+      var saved = JSON.parse(window.localStorage.getItem('possi.prefs.v1') || '{}');
+      if (saved && saved.fontScale) f = saved.fontScale;
+    } catch (e) { /* 没有存档就按标准 */ }
+    var ui = f === '特大' ? 1.08 : (f === '大' ? 1.04 : 1);
+    document.documentElement.setAttribute('data-font', f === '特大' ? 'xl' : (f === '大' ? 'lg' : 'std'));
+    document.documentElement.style.fontSize = (W / 100 * ui) + 'px';
+  }
+  window.__possiStageFit = fit;
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  document.addEventListener('DOMContentLoaded', fit);
+  setTimeout(fit, 60);
+})();
+</script>
+</head>
+<body class="is-booting" data-route="home">
+<div id="stage">
+  <div class="app" id="app">
+    <header class="topbar" id="topbar"></header>
+    <main class="screens" id="screens"></main>
+    <div class="page-meter" id="page-meter" aria-hidden="true"><span class="pm-fill" id="pm-fill"></span></div>
+    <div class="overlay-root" id="overlay-root"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="boot" id="boot" role="status" aria-label="Possi 正在启动">
+    <div class="boot-glow"></div>
+    <div class="boot-center">
+      <div class="boot-logo-wrap">
+        <span class="boot-halo"></span>
+        <img class="boot-logo" id="boot-logo" src="img/logo-ribbon.png" alt="">
+      </div>
+      <div class="boot-word">Possi</div>
+      <div class="boot-slogan">无限可能</div>
+    </div>
+    <div class="boot-foot">
+      <div class="boot-spinner">
+        <svg class="boot-ring" viewBox="0 0 2.94 2.94" aria-hidden="true">
+          <circle class="boot-ring-track" cx="1.47" cy="1.47" r="1.362"></circle>
+          <circle class="boot-ring-arc" cx="1.47" cy="1.47" r="1.362"></circle>
+          <circle class="boot-ring-dot" cx="2.832" cy="1.47" r=".205"></circle>
+        </svg>
+      </div>
+      <div class="boot-status" id="boot-status">正在加载组件…</div>
+    </div>
+  </div>
+</div>
+
+<script src="js/compat.js"></script>
+<script src="js/data.js"></script>
+<script src="js/focus.js"></script>
+<script src="js/api.js"></script>
+<script src="js/lx-crypto.js"></script>
+<script src="js/lx-runtime.js"></script>
+<script src="js/lx-manager.js"></script>
+<script src="js/music.js"></script>
+<script src="js/app.js"></script>
+<script>
+/* 冷启动只阻塞「开屏 + 首页」真正要用的脚本。
+   下面这四份加起来 340KB 源码，只在两种场景才用得上：
+     qrcode.js（59KB）          —— 设置里扫码推送源仓库 / 扫码导入音源
+     pinyin-index.js（262KB）   —— 搜索框打首字母时做本地前缀匹配
+     py-char.js / pinyin.js     —— 上面那张索引的运行时和汉字注音表
+   以前它们排在 <body> 末尾同步加载，等于开屏页还没画出来就要先把 340KB
+   解析 + 编译完（电视盒主线程解析成本是手机的好几倍）。
+   现在改成「开屏一出现就开始下载」，不再挡第一帧；同时把整条加载链挂到
+   window.__possiAssetsReady 上，app.js 的开屏 job 会等它 ——
+   等于「进去的时候已经全好了」，开屏该等的时间是本来就在等的网络时间，
+   这几份脚本在开屏期间早就下完解析完了。
+   两处降级兜底都还在：
+     · 索引没就绪时 PossiPY 为 undefined，搜索退回「原样交给接口」，不会白屏；
+     · 二维码没就绪时 app.js 的 ensureQR() 会按需补载一次，回来再画。 */
+(function () {
+  var FILES = ['js/qrcode.js', 'js/pinyin-index.js', 'js/py-char.js', 'js/pinyin.js'];
+  window.__possiAssetsReady = new Promise(function (resolve) {
+    function load(i) {
+      if (i >= FILES.length) { resolve(true); return; }
+      var s = document.createElement('script');
+      s.async = false;
+      s.onload = s.onerror = function () { load(i + 1); };
+      s.src = FILES[i];
+      document.body.appendChild(s);
+    }
+    load(0);
+  });
+})();
+</script>
+</body>
+</html>

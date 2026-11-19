@@ -1,0 +1,67 @@
+/* ==========================================================================
+   三档字号：标准 / 大 / 特大
+   --------------------------------------------------------------------------
+   两套倍率分开切，别混在一起：
+
+   · 整体 UI 缩放（根字号）：由 app.js 的 fitRoot() 按舞台宽度算——1 / 1.04 / 1.08。
+     它缩放的是「盒子」（rem 的 padding、卡片宽、间距、图标），也就是整个界面。
+
+   · 字体适配（--tsp）：只放大文字，不放大盒子——1 / 1.06 / 1.13。
+     全站 CSS 的 font-size 都写成 calc(Xrem * var(--tsp))，就是靠它。
+     字比盒子涨得快一点是对的：电视上看的是字，盒子只是容器；
+     盒子跟着涨 4%、字涨 10%，观感才是「字变大了」而不是「整张图变大」。
+
+   · 两档合起来，实际字高 = 根字号倍率 × --tsp：
+     标准 1.00 / 大 1.10 / 特大 1.22。
+
+   大字号的排版适配（不是简单等比放大）：
+     · 大字号下汉字墨迹更粗，行距要收一点，否则一屏看着「散」；
+     · 标题类字距收紧，避免大字号下拉得很长、撞到右侧；
+     · 正文行距略收，保证放大后固定高度的行（设置行 / 键盘键）不被撑破。
+   ========================================================================== */
+
+html { --tsp: 1; }
+html[data-font="lg"] { --tsp: 1.06; }
+html[data-font="xl"] { --tsp: 1.13; }
+
+/* 没有显式 font-size 的文字（默认继承 body 的那一批）也要跟着放大，
+   否则会出现「同一屏里有些字变大了、有些没变」的割裂感。 */
+body { font-size: calc(1rem * var(--tsp)); }
+
+/* 大字号：行距收一档（1.4 -> 1.37 / 1.34）。
+   字大了以后 1.4 倍行距读起来太空，而且会把固定高度的行撑高。 */
+html[data-font="lg"] body { line-height: 1.37; }
+html[data-font="xl"] body { line-height: 1.34; }
+
+/* 标题与按钮上的字：大字号时把字距收紧一点点，
+   避免「特大」下长片名 / 长按钮文案被挤成两行或顶出容器。 */
+html[data-font="lg"] .topbar,
+html[data-font="lg"] .rail-title,
+html[data-font="lg"] .panel-h,
+html[data-font="lg"] .detail-title,
+html[data-font="lg"] .set-menu-item { letter-spacing: -.004em; }
+html[data-font="xl"] .topbar,
+html[data-font="xl"] .rail-title,
+html[data-font="xl"] .panel-h,
+html[data-font="xl"] .detail-title,
+html[data-font="xl"] .set-menu-item { letter-spacing: -.012em; }
+
+/* 单行 / 双行的固定高度容器：大字号下把行高锁死，靠字号自己撑，
+   不让 line-height 把行盒撑破（多出来的高度会被 overflow 裁掉）。 */
+html[data-font="lg"] .nav-item,
+html[data-font="lg"] .srow-t,
+html[data-font="lg"] .srow-v,
+html[data-font="lg"] .kb-key,
+html[data-font="xl"] .nav-item,
+html[data-font="xl"] .srow-t,
+html[data-font="xl"] .srow-v,
+html[data-font="xl"] .kb-key { line-height: 1.2; }
+
+/* 固定 max-width 的简介块：字号变大后一行装的字少了，
+   最后一行容易只剩一两个字（「…旧案。」的「案。」单独一行）。
+   大字号下按比例放宽一点，让它回到 1~2 行完整句子。 */
+html[data-font="lg"] .hero-desc { max-width: 70rem; }
+html[data-font="xl"] .hero-desc { max-width: 76rem; }
+html[data-font="lg"] #screen-home .hero-desc { max-width: 47rem; }
+html[data-font="xl"] #screen-home .hero-desc { max-width: 51.5rem; }
+

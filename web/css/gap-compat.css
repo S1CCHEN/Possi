@@ -1,0 +1,161 @@
+/* 自动生成，请勿手改 —— 由 tools/gen-gap-compat.py 从 base/screens/overlays/boot.css 抽取 */
+/* 只在 <html class="no-flexgap">（Chrome < 84，如极米投影仪 Android 8.0）时生效 */
+/*
+ * 两条路线：
+ *   grid 容器 -> grid-gap（Chrome 57+ 就支持；子项 margin 在 grid 里不产生槽位，会压窄卡片）
+ *   flex 容器 -> 子项 margin（Chrome 84 才支持 flex gap）
+ */
+
+/* ---------- grid 容器：17 条 ---------- */
+.no-flexgap .live-grid { grid-gap: 1.4rem 1.2rem; }
+.no-flexgap .drive-grid { grid-gap: 1.6rem 1.6rem; }
+.no-flexgap .hall-grid { grid-gap: 2.4rem 2.6rem; }
+.no-flexgap .about-list { grid-gap: .45rem .45rem; }
+.no-flexgap .search-body { grid-gap: 1.7rem 1.7rem; }
+.no-flexgap .search-body { grid-gap: 1.5rem 1.5rem; }
+.no-flexgap .search-sheet.is-nokb.is-multi .search-body { grid-gap: 1.4rem 1.4rem; }
+.no-flexgap .search-sheet.is-nokb .s-result-grid { grid-gap: 1.15rem 1.1rem; }
+.no-flexgap .search-sheet.is-nokb.is-multi .s-result-grid { grid-gap: 1.05rem 1rem; }
+.no-flexgap .search-sheet.is-full.is-nokb .s-result-grid { grid-gap: 2.8rem 2.8rem; }
+.no-flexgap .search-sheet.is-full.is-nokb.is-multi .s-result-grid { grid-gap: 2.8rem 2.8rem; }
+.no-flexgap .s-result-grid { grid-gap: .9rem .9rem; }
+.no-flexgap .hot-cols { grid-gap: 1.1rem 1.1rem; }
+.no-flexgap .detail-row { grid-gap: 2.2rem 2.2rem; }
+.no-flexgap .detail-eps-row { grid-gap: .5rem .5rem; }
+.no-flexgap .detail-eps-row { grid-gap: .8rem .8rem; }
+.no-flexgap .media-grid { grid-gap: .7rem 1.4rem; }
+
+/* ---------- flex 容器：133 条 ---------- */
+.no-flexgap .topbar > *:not(:last-child) { margin-right: 2rem; }
+.no-flexgap .discover-pill > *:not(:last-child) { margin-right: .62rem; }
+.no-flexgap .capsule-wrap > *:not(:last-child) { margin-right: .85rem; }
+.no-flexgap .capsule > *:not(:last-child) { margin-right: .25rem; }
+.no-flexgap .topbar-right > *:not(:last-child) { margin-right: 1.1rem; }
+.no-flexgap .btn-play > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .hero-bars > *:not(:last-child) { margin-bottom: .5rem; }
+.no-flexgap .rail-track > *:not(:last-child) { margin-right: 1.15rem; }
+.no-flexgap .source-pill > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .topbar-right > *:not(:last-child) { margin-right: .8rem; }
+.no-flexgap .topbar-right > *:not(:last-child) { margin-right: .85rem; }
+.no-flexgap .capsule-wrap .topbar-right > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .discover-pill > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .capsule-wrap > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap #stage .topbar .topbar-right > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap #stage .topbar .topbar-right .hud-pill > *:not(:last-child) { margin-right: .56rem; }
+.no-flexgap .hero-meta > *:not(:last-child) { margin-right: .55rem; }
+.no-flexgap .hero-actions > *:not(:last-child) { margin-right: 1.05rem; }
+.no-flexgap .hero-side-dots > *:not(:last-child) { margin-bottom: .9rem; }
+.no-flexgap .rail-track > *:not(:last-child) { margin-right: 1.42rem; }
+.no-flexgap .poster-foot > *:not(:last-child) { margin-right: .72rem; }
+.no-flexgap .poster-info > *:not(:last-child) { margin-bottom: .16rem; }
+.no-flexgap .hall-filters > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .hall-head > *:not(:last-child) { margin-right: 2rem; }
+.no-flexgap .hall-tools > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .live-src-row > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .live-group-row > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .live-ch > *:not(:last-child) { margin-bottom: .5rem; }
+.no-flexgap .drive-card.drive-add > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .player-back > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .player-info .pi-hint > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .player-bar > *:not(:last-child) { margin-bottom: 1.4rem; }
+.no-flexgap .player-controls > *:not(:last-child) { margin-right: 1.5rem; }
+.no-flexgap .rl-empty > *:not(:last-child) { margin-bottom: .7rem; }
+.no-flexgap .music-actions .chip-btn > *:not(:last-child) { margin-right: .4rem; }
+.no-flexgap .music-actions > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .about-hero > *:not(:last-child) { margin-right: 1.1rem; }
+.no-flexgap #screen-home .rail-track > *:not(:last-child) { margin-right: 3.4rem; }
+.no-flexgap #screen-home .rail .poster-info > *:not(:last-child) { margin-right: .12rem; }
+.no-flexgap #screen-home .hero-actions > *:not(:last-child) { margin-right: .78rem; }
+.no-flexgap #screen-home .hero-actions .btn-play > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .mz-div > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .search-sheet > *:not(:last-child) { margin-bottom: 1.5rem; }
+.no-flexgap .search-bar > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .sugg-head > *:not(:last-child) { margin-right: .55rem; }
+.no-flexgap .sugg-tabs > *:not(:last-child) { margin-right: .4rem; }
+.no-flexgap .result-list .rl-empty > *:not(:last-child) { margin-bottom: .7rem; }
+.no-flexgap .rl-sec-title > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .result-row > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .r-title > *:not(:last-child) { margin-right: .45rem; }
+.no-flexgap .r-meta > *:not(:last-child) { margin-right: .4rem; }
+.no-flexgap .kb-panel > *:not(:last-child) { margin-bottom: .6rem; }
+.no-flexgap .kb-head > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .kb-head .kb-hint > *:not(:last-child) { margin-right: .4rem; }
+.no-flexgap .kb-rows > *:not(:last-child) { margin-bottom: .55rem; }
+.no-flexgap .kb-row > *:not(:last-child) { margin-right: .55rem; }
+.no-flexgap .sh-user > *:not(:last-child) { margin-right: .8rem; }
+.no-flexgap .sh-body > *:not(:last-child) { margin-right: .4rem; }
+.no-flexgap .set-nav > *:not(:last-child) { margin-right: .8rem; }
+.no-flexgap .panel-h > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .row > *:not(:last-child) { margin-bottom: .5rem; }
+.no-flexgap .row-head > *:not(:last-child) { margin-right: 1.2rem; }
+.no-flexgap .row-title > *:not(:last-child) { margin-right: .45rem; }
+.no-flexgap .repo-actions > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .row-right > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .chip-btn > *:not(:last-child) { margin-right: .35rem; }
+.no-flexgap .qr-body > *:not(:last-child) { margin-right: 2rem; }
+.no-flexgap .qr-foot > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .version-block > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .contact-line > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .prompt-sheet > *:not(:last-child) { margin-bottom: 1.4rem; }
+.no-flexgap .prompt-actions > *:not(:last-child) { margin-right: .8rem; }
+.no-flexgap .sources-sheet > *:not(:last-child) { margin-bottom: 1.2rem; }
+.no-flexgap .src-tabs > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .src-tab > *:not(:last-child) { margin-bottom: .25rem; }
+.no-flexgap .src-row > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .src-body .chip-btn > *:not(:last-child) { margin-right: .35rem; }
+.no-flexgap .brand-row > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .brand-meta > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .search-sheet > *:not(:last-child) { margin-right: 1.2rem; }
+.no-flexgap .s-result-grid.is-kb3 > *:not(:last-child) { margin-right: 1.1rem; }
+.no-flexgap .search-sources > *:not(:last-child) { margin-bottom: .4rem; }
+.no-flexgap .s-source > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .s-strip > *:not(:last-child) { margin-right: .55rem; }
+.no-flexgap .rl-empty-col > *:not(:last-child) { margin-bottom: .5rem; }
+.no-flexgap .kb-row > *:not(:last-child) { margin-right: .46rem; }
+.no-flexgap .detail-body > *:not(:last-child) { margin-bottom: 1.6rem; }
+.no-flexgap .detail-tags > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .detail-syncing > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .detail-actions > *:not(:last-child) { margin-right: .8rem; }
+.no-flexgap .detail-eps-title > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .detail-eps-pager > *:not(:last-child) { margin-right: .45rem; }
+.no-flexgap .cast-row > *:not(:last-child) { margin-right: .85rem; }
+.no-flexgap .media-cell > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .cache-title > *:not(:last-child) { margin-right: .55rem; }
+.no-flexgap .cache-total > *:not(:last-child) { margin-right: .75rem; }
+.no-flexgap .cache-actions > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .cache-btn > *:not(:last-child) { margin-right: .45rem; }
+.no-flexgap .fb-title > *:not(:last-child) { margin-right: .55rem; }
+.no-flexgap .fb-actions > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .fb-btn > *:not(:last-child) { margin-right: .45rem; }
+.no-flexgap .guide-body > *:not(:last-child) { margin-right: 1.2rem; }
+.no-flexgap .guide-step-item > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .guide-nav > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .doc-head > *:not(:last-child) { margin-right: .85rem; }
+.no-flexgap .doc-back > *:not(:last-child) { margin-right: .28rem; }
+.no-flexgap .doc-title > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .lx-tools > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .lx-tool > *:not(:last-child) { margin-right: .4rem; }
+.no-flexgap .lx-row > *:not(:last-child) { margin-right: .4rem; }
+.no-flexgap .lx-hit > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .lx-main > *:not(:last-child) { margin-bottom: .16rem; }
+.no-flexgap .lx-empty > *:not(:last-child) { margin-bottom: .5rem; }
+.no-flexgap .lx-foot > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .src-hub > *:not(:last-child) { margin-bottom: 1.05rem; }
+.no-flexgap .hub-tabs > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .hub-tab > *:not(:last-child) { margin-right: .9rem; }
+.no-flexgap .hub-tab-main > *:not(:last-child) { margin-bottom: .16rem; }
+.no-flexgap .hub-sec > *:not(:last-child) { margin-bottom: .65rem; }
+.no-flexgap .hub-sec-h > *:not(:last-child) { margin-right: 1rem; }
+.no-flexgap .hub-repos > *:not(:last-child) { margin-bottom: .45rem; }
+.no-flexgap .hub-empty > *:not(:last-child) { margin-bottom: .3rem; }
+.no-flexgap .hub-row > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .hub-hit > *:not(:last-child) { margin-right: .7rem; }
+.no-flexgap .hub-btns > *:not(:last-child) { margin-right: .55rem; }
+.no-flexgap .hub-btn > *:not(:last-child) { margin-right: .45rem; }
+.no-flexgap .hub-in-settings > *:not(:last-child) { margin-bottom: .9rem; }
+.no-flexgap .hub-fill > *:not(:last-child) { margin-bottom: .65rem; }
+.no-flexgap .hub-scroll .hub-repos > *:not(:last-child) { margin-right: .45rem; }
+.no-flexgap .kb-panel > *:not(:last-child) { margin-right: .6rem; }
+.no-flexgap .kb-rows > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .kb-row > *:not(:last-child) { margin-right: .5rem; }
+.no-flexgap .boot-foot > *:not(:last-child) { margin-bottom: 1.91em; }

@@ -1,0 +1,4512 @@
+/* ==========================================================================
+   Polaris Player · screens.css  （首页 / 放映厅 / 云盘 / 音乐 / 播放器）
+   ========================================================================== */
+
+/* ============================ 首页 Hero ============================ */
+
+.hero {
+  position: relative;
+  height: 88vh;
+  min-height: 42rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* 背景：日落城市玻璃幕墙（可被 --hero-img 覆盖为真实剧照） */
+.hero-art {
+  position: absolute;
+  top: -6%;
+  right: -3%;
+  bottom: -6%;
+  left: -3%;
+  background-image:
+    var(--hero-img, none),
+    radial-gradient(58% 62% at 63% 36%, rgba(255, 186, 96, .92) 0%, rgba(233, 137, 58, .45) 38%, rgba(30, 33, 40, 0) 72%),
+    radial-gradient(42% 55% at 30% 42%, rgba(90, 146, 224, .55) 0%, rgba(40, 62, 108, 0) 70%),
+    radial-gradient(80% 60% at 50% 105%, rgba(8, 8, 12, .95) 0%, rgba(8, 8, 12, 0) 70%),
+    linear-gradient(158deg, #4a3018 0%, #7a5228 26%, #5a442c 46%, #26303c 70%, #0a0c12 100%);
+  background-size: cover;
+  background-position: center;
+  filter: saturate(1.06) contrast(1.02);
+}
+/* 玻璃幕墙窗格纹理 */
+.hero-art::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .055) 0 1px, rgba(0, 0, 0, 0) 1px 5.4%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .045) 0 1px, rgba(0, 0, 0, 0) 1px 6.4%);
+  transform: perspective(60rem) rotateX(14deg) rotateZ(-7deg) scale(1.25);
+  transform-origin: 60% 30%;
+  mask-image: radial-gradient(78% 78% at 62% 42%, #000 38%, transparent 86%);
+  -webkit-mask-image: radial-gradient(78% 78% at 62% 42%, #000 38%, transparent 86%);
+  opacity: 1;
+}
+/* 斜向高光条，模拟玻璃反光 */
+.hero-art::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  right: -20%;
+  bottom: -20%;
+  left: -20%;
+  background:
+    linear-gradient(103deg, transparent 32%, rgba(255, 255, 255, .10) 36%, transparent 39%),
+    linear-gradient(103deg, transparent 55%, rgba(255, 214, 150, .12) 58%, transparent 61%);
+  filter: blur(.6rem);
+}
+
+.hero-vignette {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background:
+    radial-gradient(72% 92% at 50% 48%, rgba(6, 6, 9, .30) 0%, rgba(6, 6, 9, .58) 62%, rgba(6, 6, 9, .86) 100%),
+    linear-gradient(180deg, rgba(7, 7, 10, .62) 0%, rgba(7, 7, 10, 0) 26%, rgba(7, 7, 10, 0) 58%, rgba(7, 7, 10, .82) 100%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  width: 74rem;
+  max-width: 86vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-top: 40vh;
+  padding-top: 2vh;
+}
+
+.hero-badge {
+  font-size: calc(.78rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .62em;
+  text-indent: .62em;
+  color: rgba(255, 255, 255, .78);
+  margin-bottom: 1.5rem;
+}
+
+.hero-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: .98;
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-shadow: 0 .5rem 2.4rem rgba(0, 0, 0, .55);
+}
+.hero-logo .logo-main {
+  font-size: calc(5.6rem * var(--tsp));
+  background: linear-gradient(178deg, #ff5d5d 0%, #e11d48 42%, #2f6fd6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transform: scaleY(1.06);
+  letter-spacing: .1em;
+}
+.hero-logo .logo-sub {
+  margin-top: .7rem;
+  font-size: calc(2.55rem * var(--tsp));
+  font-weight: 800;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  color: #fff;
+}
+
+.hero-meta {
+  margin-top: 1.9rem;
+  font-size: calc(1.08rem * var(--tsp));
+  letter-spacing: .06em;
+  color: rgba(255, 255, 255, .66);
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hero-meta .dot { opacity: .5; }
+.hero-rating { color: rgba(255, 255, 255, .88); font-weight: 600; }
+
+.hero-desc {
+  margin-top: 1.1rem;
+  max-width: 62rem;
+  font-size: calc(1.16rem * var(--tsp));
+  line-height: 1.72;
+  color: rgba(255, 255, 255, .78);
+  /* 原来这里有一条左右两端渐隐的 mask：文字正好铺满时，
+     首尾各半个字被它化成透明，看着像「字只出现一半」。删掉。 */
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.05rem;
+  margin-top: 2.2rem;
+}
+
+/* 右侧纵向小圆点（截图右边缘） */
+.hero-side-dots {
+  position: absolute;
+  right: 3.2rem;
+  top: 42%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+}
+.hero-side-dots i {
+  width: .32rem;
+  height: .32rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .3);
+}
+.hero-side-dots i.on { background: #fff; }
+
+/* ============================ 首页内容行 ============================ */
+
+.rows {
+  position: relative;
+  z-index: 5;
+  margin-top: -9vh;
+  padding-top: 1rem;
+  padding-bottom: 7vh;
+  background: linear-gradient(180deg,
+    rgba(7, 7, 10, 0) 0%,
+    rgba(7, 7, 10, .50) 12%,
+    rgba(7, 7, 10, .90) 30%,
+    #07070a 48%,
+    #07070a 100%);
+}
+
+.rail { padding-bottom: 1.7rem; }
+
+.rail-title {
+  margin: .4rem var(--safe-x) .2rem;
+  font-size: calc(1.16rem * var(--tsp));
+  font-weight: 500;
+  letter-spacing: .02em;
+  color: rgba(255, 255, 255, .92);
+}
+
+.rail-track {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.42rem;
+  padding: 2.6rem var(--safe-x) 1.4rem;
+  /* 这里必须是 hidden，不能是 auto。
+     Android WebView 给可滚动元素画的是 overlay 滚动条（9-patch 左圆头 + 灰条），
+     它由合成器直接画，::-webkit-scrollbar 那套 CSS 对 overlay 完全无效，
+     所以在电视上会看到一条横线常驻在海报上（极米实测）。
+     overflow:hidden 的盒子按规范仍然是 scroll container，
+     scrollIntoView / scrollLeft 照样能用 —— 已实测 scrollLeft 能从 0 滚到 307。 */
+  overflow-x: hidden;
+  overflow-y: hidden;
+  /* 2026-10-29：删掉 scroll-behavior: smooth。
+     Chrome 61+ 对 `scrollLeft =` 赋值也遵守它，等于每帧 JS 写一次位置、
+     原生再起一个平滑动画，两边抢方向盘；focus.js 的「外部改动检测」
+     （位移差 >6px 就放弃动画）还会被它自己触发的动画误判，动画中途自杀。
+     真机实测：赋值 300 同步读回 0，之后 7 帧才爬到 296。平滑缓动交给
+     focus.js 的 animScroll 自己做。 */
+  scroll-padding-left: var(--safe-x);
+}
+/* 去掉首尾多余空隙，视觉上更接近截图（首卡紧贴左边距） */
+.rail-track > *:first-child { margin-left: 0; }
+
+/* ============================ 海报卡 ============================ */
+
+.poster-item {
+  flex: 0 0 15.2rem;
+  width: 15.2rem;
+}
+
+.poster-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: var(--r-card);
+  /* 不要在这里写 overflow: hidden。
+     「圆角 + 裁剪」会让 Chrome 给每一张卡单独开一个带圆角遮罩的离屏面，
+     放映厅一屏 80 张 = 80 个遮罩层，极米（Mali-G51）实测单帧
+     IssueDrawCommands 313ms（≈3fps），去掉后 10.5ms（≈60fps）。
+     圆角交给 .poster-art / .poster-shade 自己用 border-radius: inherit 画，
+     海报本来就是四边贴满卡片的，视觉完全一样。 */
+  overflow: visible;
+  background: #141418;
+  transform-origin: center bottom;
+  /* 千万不要在这里写 will-change: transform。
+     每张海报都提升为独立 GPU 图层后，一屏几十张卡片在 1080p 下会把
+     Chrome 62 的合成器压死（极米实测 28fps → 去掉后 110fps+）。
+     只有被遥控选中的那一张才需要提层，见 .is-focused。 */
+  /* 卡片阴影别开太大：阴影是每一帧跟着卡片重新栅格化的。
+     以前 0 .6rem 1.4rem(=56px 模糊)，首页一屏几十张卡就是几十层大模糊，
+     滚动实测 29.9fps；收到 .35/.8 后配合文字投影调优回到 55fps，肉眼几乎无差。 */
+  box-shadow: 0 .35rem .8rem rgba(0, 0, 0, .32);
+}
+/* 海报比例：默认 2:3，接入真实片源后按源仓库海报尺寸自动适配 */
+.poster-card::before {
+  content: "";
+  display: block;
+  padding-top: var(--poster-pad, 150%);
+}
+.poster-card.is-focused {
+  transform: scale(1.07);
+  /* 聚焦态用「和普通卡片同一档的阴影 + 细白描边」，别用 --shadow-card 那套 1.8rem/3.6rem：
+     提层之后整张卡片（含阴影）每帧都要重画一次，半径越大越贵。
+     极米实测（同样的遥控节奏）：大阴影 43.6fps / Janky 48%，换这档后 50.0fps / Janky 40%。 */
+  box-shadow: 0 .35rem .8rem rgba(0, 0, 0, .32), 0 0 0 .12rem rgba(255, 255, 255, .22);
+  will-change: transform;
+  z-index: 6;
+}
+.poster-card:active { transform: scale(1.02); }
+
+.poster-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  /* 圆角从卡片继承过来（.78rem / 首页 .55rem 都自动跟随）。
+     只给背景图自己切圆角，不给整张卡片开裁剪层。 */
+  border-radius: inherit;
+  background-size: cover;
+  background-position: center;
+}
+/* 还没轮到的海报（只带 data-bg，见 app.js cardHTML/syncBgs）：
+   铺一层暗渐变当占位，别让它是个黑洞。纯渐变不占纹理也不发请求。 */
+.poster-art[data-bg] {
+  background-image: linear-gradient(155deg, #242832 0%, #191c23 52%, #12141a 100%);
+}
+/* 聚焦时「卡片放大 1.07 + 内层再放大 1.03」是两层缩放在叠加：
+   外层缩放已经把整张海报重采样一遍，内层再来一次等于同一帧做两遍，
+   极米实测 43.1fps → 去掉内层 55.3fps，画面大小只差 3%（肉眼看不出来）。 */
+
+.poster-shade {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 62%;
+  /* 跟海报同样的圆角：卡片不再裁剪，暗渐变自己收边，否则四角会凸出去 */
+  border-radius: inherit;
+  background: linear-gradient(to top, rgba(0, 0, 0, .88) 0%, rgba(0, 0, 0, .34) 48%, rgba(0, 0, 0, 0) 100%);
+}
+
+.poster-title {
+  position: absolute;
+  left: 1.05rem;
+  right: 1.05rem;
+  bottom: 1rem;
+  font-size: calc(2.35rem * var(--tsp));
+  line-height: 1.06;
+  font-weight: 900;
+  letter-spacing: .045em;
+  color: #fff;
+  /* 片名是叠在海报上的大字（2.35rem 粗体），投影按字形算模糊：
+     半径从 1.2rem 收到 .35rem，字下面还有 .poster-shade 的暗渐变兜底，
+     远看几乎一样清楚。极米实测 Janky 40.2% → 27.3%（同一套遥控节奏）。 */
+  text-shadow: 0 .1rem .35rem rgba(0, 0, 0, .72);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
+}
+.poster-title.is-long { font-size: calc(1.9rem * var(--tsp)); }
+
+.poster-badge {
+  position: absolute;
+  top: .8rem;
+  left: .8rem;
+  padding: .18rem .5rem;
+  border-radius: .35rem;
+  background: #ff3b30;
+  color: #fff;
+  font-size: calc(.82rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.poster-badge.is-new { background: rgba(255, 255, 255, .18); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+.poster-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: .72rem;
+  padding: .62rem .15rem 0;
+}
+.poster-idx {
+  font-size: calc(2.55rem * var(--tsp));
+  line-height: .84;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, .34);
+  letter-spacing: -.02em;
+}
+.poster-info {
+  min-width: 0;
+  padding-top: .22rem;
+  display: flex;
+  flex-direction: column;
+  gap: .16rem;
+}
+.poster-info strong {
+  font-size: calc(1.12rem * var(--tsp));
+  font-weight: 600;
+  color: rgba(255, 255, 255, .95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.poster-info span {
+  font-size: calc(.92rem * var(--tsp));
+  color: rgba(255, 255, 255, .44);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================ 放映厅 ============================ */
+
+/* 放映厅：进去就是一整面海报墙，没有标题、没有分类卡片。
+   顶部只留出顶栏的高度（8.6rem），剩下的全给海报。 */
+.hall {
+  position: relative;
+  padding: 8.6rem var(--safe-x) 4vh;
+}
+
+/* 和首页同一套磨砂玻璃：剧照缩图铺满 + 放大插值当模糊。
+   用 fixed 而不是 absolute —— 放映厅有 180 张卡片、页面能滚十几屏，
+   absolute 的墙只会盖住第一屏，往下就是纯黑。
+   #stage 有 transform，fixed 会相对它定位，正好就是视口。 */
+.hall-wall {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  /* 只有模糊 + 一点饱和：不再压暗。
+     以前是 brightness(.48) 再叠一层 70%~86% 的黑罩，整面墙黑乎乎一片。
+     现在墙保持原本的亮度，看起来是「透亮的磨砂玻璃」。 */
+  /* 2026-10-30 回摆：上面那版「不压暗」在 4K 剧照上亮得发白（用户反馈「太亮」），
+     这里改用 brightness(.44) 直接在滤镜里压暗 —— 不是再盖一层黑罩。 */
+  filter: blur(52px) saturate(1.22) brightness(.44);
+  transform: scale(1.18);
+  pointer-events: none;
+}
+/* 放映厅原来那层黑色压罩（.hall::after）整块删掉了：
+   用户要求「去掉所有黑色遮罩」。片名可读性改由文字投影保证（见 .hall .poster-name）。 */
+
+.hall-wall.is-thumb {
+  /* 缩图本身已经把模糊烘进图里了，这里只补那一档压暗 */
+  filter: brightness(.44);
+  transform: translateZ(0);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.hall-grid { position: relative; z-index: 1; }
+.rl-empty { position: relative; z-index: 1; }
+
+.hall-filters {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .38rem;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .07);
+}
+.chip {
+  height: 2.9rem;
+  padding: 0 1.55rem;
+  border-radius: var(--r-pill);
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 500;
+  color: rgba(255, 255, 255, .6);
+  white-space: nowrap;
+}
+.chip.is-current { color: #fff; background: rgba(255, 255, 255, .1); }
+.chip.is-focused { background: #fff; color: #101013; transform: scale(1.04); }
+
+/* 放映厅海报墙的列宽/间距在文件后半段统一定义（一行 6 个等分列，铺满安全区） */
+
+/* ============================ 直播 ============================ */
+
+/* 直播列表页的页头（放映厅已经不用这套了，只剩直播在用） */
+.hall-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 1.6rem var(--safe-x) .9rem;
+}
+.hall-title-wrap { min-width: 0; }
+.hall-tools { display: flex; gap: .6rem; flex: none; }
+
+.live { padding: 10.5rem var(--safe-x) 6vh; }
+.live-head { margin-bottom: 1.5rem; }
+
+.live-src-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-bottom: 1.2rem;
+}
+.live-group-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 2rem;
+}
+.live-group {
+  height: 2.5rem;
+  padding: 0 1.15rem;
+  border-radius: var(--r-pill);
+  font-size: calc(.96rem * var(--tsp));
+  font-weight: 500;
+  color: var(--t-3);
+  background: var(--card-bg);
+  white-space: nowrap;
+}
+.live-group.is-current { color: var(--invert-ink); background: var(--invert-bg); }
+.live-group.is-focused { color: var(--invert-ink); background: var(--invert-bg); transform: scale(1.05); }
+
+.live-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.6rem, 1fr));
+  gap: 1.4rem 1.2rem;
+  padding-bottom: 1rem;
+}
+.live-ch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .5rem;
+  padding: .9rem .5rem .8rem;
+  border-radius: 1.1rem;
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+}
+.live-ch.is-focused {
+  background: rgba(255, 255, 255, .14);
+  box-shadow: 0 0 0 .18rem #fff, 0 1rem 2.2rem rgba(0, 0, 0, .5);
+  transform: translateY(-.3rem);
+}
+.live-logo {
+  width: 5.2rem;
+  height: 5.2rem;
+  border-radius: .9rem;
+  background-color: rgba(255, 255, 255, .07);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(1.45rem * var(--tsp));
+  font-weight: 800;
+  color: rgba(255, 255, 255, .86);
+}
+.live-ch.has-logo .live-logo { background-color: transparent; }
+.live-name {
+  max-width: 100%;
+  font-size: calc(1rem * var(--tsp));
+  font-weight: 600;
+  color: rgba(255, 255, 255, .94);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.live-grp { font-size: calc(.78rem * var(--tsp)); color: var(--ink-3); }
+
+/* ============================ 云盘 ============================ */
+
+.drive { padding: 10.5rem var(--safe-x) 6vh; }
+
+.pad-title {
+  font-size: calc(3.1rem * var(--tsp));
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.pad-sub {
+  margin-top: .6rem;
+  font-size: calc(1.12rem * var(--tsp));
+  color: var(--ink-3);
+}
+
+.drive-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.6rem;
+  margin-top: 2.6rem;
+}
+.drive-card {
+  position: relative;
+  height: 17rem;
+  border-radius: 1.3rem;
+  padding: 1.9rem;
+  text-align: left;
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, 0) 60%),
+    var(--card-bg);
+  border: 1px solid var(--card-line);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.drive-card .drive-name { font-size: calc(1.6rem * var(--tsp)); font-weight: 700; }
+.drive-card .drive-state { font-size: calc(1rem * var(--tsp)); color: var(--ink-3); }
+.drive-card .drive-ico {
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 1rem;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, .1);
+}
+.drive-card.is-focused {
+  transform: scale(1.035);
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, 0) 60%),
+    rgba(255, 255, 255, .11);
+  box-shadow: 0 2rem 4rem rgba(0, 0, 0, .5), 0 0 0 .1rem rgba(255, 255, 255, .3);
+}
+.drive-card.drive-add {
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  border-style: dashed;
+  color: var(--ink-2);
+}
+.drive-card.drive-add .drive-ico {
+  width: 4rem; height: 4rem; border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+}
+.drive-card.drive-add span { font-size: calc(1.15rem * var(--tsp)); font-weight: 500; }
+
+/* ============================ 音乐 ============================ */
+
+/* 底部留出播放条的高度，最后一行不会被压在条子底下 */
+/* 音乐页不是「铺满一屏的浅色页」，而是「深色模糊壁纸 + 浮一张玻璃面板」，
+   和设置弹层一个结构。所以页面自己不留 padding，尺寸全交给下面 .mz。 */
+.screen.music { padding: 0; }
+
+/* 云盘模式还在用这套行式列表（在线模式走下面 .mz-* 那套卡片）。
+   原来是深色主题写的，背景换成浅色毛玻璃后得跟着改，不然白字压白底。 */
+.track-list {
+  border-radius: 1.2rem;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, .05);
+  background: rgba(255, 255, 255, .7);
+}
+.track {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 1.05rem 1.4rem;
+  text-align: left;
+  border-top: 1px solid rgba(0, 0, 0, .05);
+  transition: background .16s var(--ease-soft), box-shadow .16s var(--ease-soft), transform .16s var(--ease-soft);
+}
+.track:first-child { border-top: 0; }
+.track .t-idx {
+  width: 2rem;
+  margin-right: 1rem;
+  font-size: calc(1.05rem * var(--tsp));
+  color: #a4a4ac;
+  font-variant-numeric: tabular-nums;
+}
+.track .t-cover {
+  width: 3.6rem;
+  height: 3.6rem;
+  margin-right: 1.2rem;
+  border-radius: .6rem;
+  flex: none;
+  background-size: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(0, 0, 0, .24);
+}
+.track .t-cover svg { width: 1.4rem; height: 1.4rem; }
+.track .t-main { flex: 1; min-width: 0; }
+.track .t-title { font-size: calc(1.15rem * var(--tsp)); font-weight: 600; color: #1b1b1e; }
+.track .t-artist { font-size: calc(.9rem * var(--tsp)); color: #8a8a92; margin-top: .18rem; }
+.track .t-time { font-size: calc(.92rem * var(--tsp)); color: #8a8a92; font-variant-numeric: tabular-nums; }
+.track.is-focused {
+  background: #fff;
+  transform: scale(1.012);
+  box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, .14);
+}
+
+/* ============================ 播放器 ============================ */
+
+.overlay.is-player { background: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+.player-surface {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-size: cover;
+  background-position: center;
+  filter: saturate(.9) brightness(.5);
+  transform: scale(1.04);
+}
+.player-surface::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background:
+    radial-gradient(80% 80% at 50% 42%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .75) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, .72) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, .86) 100%);
+}
+
+.player-top {
+  position: absolute;
+  top: var(--safe-top);
+  left: var(--safe-x);
+  right: var(--safe-x);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.player-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  height: 3.3rem;
+  padding: 0 1.5rem;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  font-size: calc(1.1rem * var(--tsp));
+  font-weight: 600;
+}
+.player-back.is-focused { background: #fff; color: #111; transform: scale(1.04); }
+
+.player-info { position: absolute; left: 6vw; bottom: 26vh; z-index: 3; max-width: 52vw; }
+.player-info h2 { font-size: calc(3.2rem * var(--tsp)); font-weight: 800; letter-spacing: .03em; }
+.player-info .pi-meta { margin-top: .8rem; font-size: calc(1.05rem * var(--tsp)); color: rgba(255, 255, 255, .6); }
+.player-info .pi-hint {
+  margin-top: 1.2rem;
+  font-size: calc(.95rem * var(--tsp));
+  color: rgba(255, 255, 255, .42);
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.player-bar {
+  position: absolute;
+  left: 6vw;
+  right: 6vw;
+  bottom: 6vh;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+.player-seek {
+  position: relative;
+  height: 1.1rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+/* 让进度条可以通过左右键拖拽：focus 时加白色描边 */
+.player-seek.is-focused .seek-track { box-shadow: 0 0 0 .12rem rgba(255, 255, 255, .55); }
+.seek-track {
+  position: relative;
+  width: 100%;
+  height: .32rem;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .22);
+  transition: height .2s var(--ease-soft);
+}
+.player-seek.is-focused .seek-track { height: .48rem; }
+.seek-buffer {
+  position: absolute;
+  top: 0; right: auto; bottom: 0; left: 0; /* inset: 0 auto 0 0 */
+  width: 0;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, .3);
+}
+.seek-fill {
+  position: absolute;
+  top: 0; right: auto; bottom: 0; left: 0; /* inset: 0 auto 0 0 */
+  width: 0;
+  border-radius: inherit;
+  background: #fff;
+}
+.seek-knob {
+  position: absolute;
+  top: 50%;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 .2rem .8rem rgba(0, 0, 0, .55);
+}
+.player-seek-time {
+  display: flex;
+  justify-content: space-between;
+  font-size: calc(.92rem * var(--tsp));
+  color: rgba(255, 255, 255, .58);
+  font-variant-numeric: tabular-nums;
+  margin-top: -.55rem;
+}
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: .5rem;
+  border-radius: var(--r-pill);
+  background: rgba(20, 20, 22, .42);
+  border: 1px solid rgba(255, 255, 255, .08);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  width: max-content;
+  margin: 0 auto;
+}
+.pl-btn {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, .86);
+}
+.pl-btn svg { width: 1.7rem; height: 1.7rem; }
+.pl-btn.is-main { background: #fff; color: #111; width: 4rem; height: 4rem; }
+.pl-btn.is-main svg { width: 1.85rem; height: 1.85rem; }
+.pl-btn.is-focused { background: #fff; color: #111; transform: scale(1.08); }
+.pl-text {
+  height: 3.2rem;
+  padding: 0 1.3rem;
+  border-radius: var(--r-pill);
+  display: inline-flex;
+  align-items: center;
+  font-size: calc(1rem * var(--tsp));
+  color: rgba(255, 255, 255, .8);
+}
+.pl-text.is-focused { background: #fff; color: #111; }
+.player-sub {
+  position: absolute;
+  left: 50%;
+  bottom: 24vh;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-size: calc(1.35rem * var(--tsp));
+  padding: .55rem 1.2rem;
+  border-radius: .5rem;
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  visibility: hidden;
+}
+
+/* ============================ 云盘 · WebDAV ============================ */
+
+.rl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  min-height: 9rem;
+  padding: 2rem 1rem;
+  color: var(--ink-3);
+  font-size: calc(1.02rem * var(--tsp));
+  line-height: 1.6;
+  text-align: center;
+}
+.rl-empty svg { width: 1.6rem; height: 1.6rem; }
+
+/* 2026-10-30 云盘页重做：原来是「灰卡片 + 分隔线列表」的网页风，跟首页那套
+   磨砂玻璃完全不是一个语言。这里改成和首页同源的三件套：
+     1) 页面底铺一层有颜色的深底（玻璃得透到东西，纯黑透了还是黑）；
+     2) 面板 = 半透明白 + 1px 描边 + 内顶高光 + 双层投影（厚度靠高光，不靠模糊）；
+     3) 焦点沿用全站的「反色胶囊」（var(--invert-bg)），不另造一套光标。
+   所有颜色走 --card-* / --t-* / --invert-* 这些变量，浅色主题自动跟着反转，
+   只有页面底那层光晕写了第二份浅色。 */
+
+/* ---------- 1. 页面底：冷色光晕 + 深色渐变 ---------- */
+#screen-drive { position: relative; }
+#screen-drive::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(54% 48% at 10% 0%, rgba(96, 132, 255, .30) 0%, rgba(96, 132, 255, 0) 70%),
+    radial-gradient(44% 38% at 94% 4%, rgba(168, 247, 60, .12) 0%, rgba(168, 247, 60, 0) 72%),
+    radial-gradient(56% 50% at 76% 100%, rgba(255, 108, 166, .18) 0%, rgba(255, 108, 166, 0) 72%),
+    linear-gradient(158deg, #0a0c12 0%, #10141c 52%, #07080c 100%);
+}
+/* 这层 fixed 底是 z-index:0 的定位元素，会盖住没定位的流内内容，正文得抬一层 */
+#screen-drive > * { position: relative; z-index: 1; }
+/* 云盘页的画面底与深色主题共用：浅色主题不再换成冷白渐变 */
+
+/* ---------- 1b. 磨砂墙：和放映厅 .hall-wall 完全同一套 ----------
+   剧照缩图铺满 + 放大插值当模糊（52px），不压暗；兼容档由 JS 改成取色色晕。
+   上面那层 #screen-drive::before 留作兜底（没有剧照可铺时就是它）。 */
+.drive-wall {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(52px) saturate(1.22) brightness(.44);
+  transform: scale(1.18);
+  pointer-events: none;
+}
+/* 下面那条 `#screen-drive > *` 的 id 选择器比 .drive-wall 高，会把 fixed 改成 relative，
+   这里用同级的 id 选择器把定位夺回来 */
+#screen-drive > .drive-wall {
+  position: fixed;
+  z-index: 0;
+}
+.drive-wall.is-thumb {
+  filter: brightness(.44);
+  transform: translateZ(0);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+/* 浅色主题不再把墙提亮成白纸：云盘背景与深色主题共用（见 theme.css §20 说明） */
+/* 兼容档：不挂 GPU 模糊，只留色晕（色晕是 JS 写在它内联样式上的） */
+body[data-fx="low"] .drive-wall {
+  filter: none !important;
+  transform: none !important;
+  background-color: #101014 !important;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+body[data-fx="low"] .drive-wall.is-thumb {
+  background-size: cover;
+  transform: none !important;
+}
+/* 完整特效：缩图墙要重新糊起来（和放映厅同一处补丁）。
+   2026-10-30 与首页对齐：blur(52px) brightness(.44) 换回首页那档
+   blur(10px) saturate(1.15)。不能再补 brightness —— 首页的黑罩/黑渐变
+   在 fx.css 里已全部置 none，缩图里也只烘了 .94，加一档压暗就比首页灰。 */
+body[data-fx="high"] .drive-wall.is-thumb {
+  -webkit-filter: blur(10px) saturate(1.15);
+  filter: blur(10px) saturate(1.15);
+  transform: translateZ(0) scale(1.04);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* ---------- 2. 连接卡：一块厚玻璃 ---------- */
+.dav-card {
+  margin-top: 2.4rem;
+  padding: 1.8rem 2rem;
+  border-radius: 1.8rem;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(92% 132% at 100% 0%, rgba(168, 247, 60, .09) 0%, rgba(255, 255, 255, 0) 56%),
+    linear-gradient(160deg, var(--card-bg-strong) 0%, var(--card-bg) 100%);
+  border: 1px solid var(--card-line-strong);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  backdrop-filter: blur(30px) saturate(1.5);
+  box-shadow:
+    inset 0 .1rem 0 var(--card-line-strong),
+    0 2.4rem 5rem rgba(0, 0, 0, .40);
+}
+/* 头行用外边距排版，不用 flex gap：Chrome 62（投影仪那批机器）没有 gap */
+.dav-head { display: flex; align-items: center; flex-wrap: wrap; }
+.dav-ico {
+  width: 3.8rem;
+  height: 3.8rem;
+  flex: none;
+  margin-right: 1.3rem;
+  border-radius: 1.15rem;
+  display: grid;
+  place-items: center;
+  color: #c9ff7d;
+  background:
+    radial-gradient(120% 120% at 22% 0%, rgba(168, 247, 60, .32) 0%, rgba(168, 247, 60, .10) 56%, rgba(255, 255, 255, .05) 100%);
+  border: 1px solid rgba(168, 247, 60, .28);
+  box-shadow:
+    inset 0 .12rem 0 rgba(255, 255, 255, .22),
+    0 .8rem 1.8rem rgba(0, 0, 0, .30);
+}
+.dav-ico svg { width: 1.6rem; height: 1.6rem; }
+.dav-main { flex: 1; min-width: 12rem; padding-right: 1.2rem; }
+.dav-name {
+  display: flex;
+  align-items: center;
+  font-size: calc(1.42rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .01em;
+  color: var(--t-1);
+}
+.dav-pill {
+  margin-left: .75rem;
+  padding: .2rem .62rem;
+  border-radius: var(--r-pill);
+  font-size: calc(.74rem * var(--tsp));
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #c9ff7d;
+  background: rgba(168, 247, 60, .12);
+  border: 1px solid rgba(168, 247, 60, .28);
+}
+/* 地址做成一条内凹的「字段」：玻璃卡片里一个控件，比一行裸灰字更像实体 */
+.dav-url {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: .55rem;
+  padding: .3rem .75rem;
+  border-radius: .55rem;
+  font-size: calc(.9rem * var(--tsp));
+  color: var(--t-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+  background: rgba(0, 0, 0, .22);
+  border: 1px solid var(--card-line);
+  box-shadow: inset 0 .1rem .18rem rgba(0, 0, 0, .28);
+}
+.dav-actions { display: flex; align-items: center; flex-wrap: wrap; }
+.dav-actions .chip-btn,
+.dav-crumbs .chip-btn {
+  height: 2.7rem;
+  padding: 0 1.15rem;
+  border-radius: var(--r-pill);
+  display: inline-flex;
+  align-items: center;
+  font-size: calc(.88rem * var(--tsp));
+  color: var(--t-2);
+  background: var(--card-bg-strong);
+  border: 1px solid var(--card-line-strong);
+  box-shadow: inset 0 .1rem 0 rgba(255, 255, 255, .10);
+  transition:
+    background-color .2s var(--ease-soft),
+    color .2s var(--ease-soft),
+    box-shadow .3s var(--ease),
+    transform .3s var(--ease);
+}
+.dav-actions .chip-btn + .chip-btn { margin-left: .7rem; }
+.dav-actions .chip-btn svg,
+.dav-crumbs .chip-btn svg { width: .92rem; height: .92rem; margin-right: .38rem; }
+.dav-actions .chip-btn.is-primary {
+  background: var(--invert-bg);
+  border-color: var(--invert-bg);
+  color: var(--invert-ink);
+  font-weight: 700;
+  box-shadow: 0 .8rem 2rem rgba(0, 0, 0, .34);
+}
+.dav-actions .chip-btn.is-focused,
+.dav-crumbs .chip-btn.is-focused {
+  background: var(--invert-bg);
+  border-color: var(--invert-bg);
+  color: var(--invert-ink);
+  transform: scale(1.05);
+  box-shadow: var(--focus-glow);
+}
+/* 音乐页的 chip 仍走原样（这条规则本来就是云盘/音乐共用的，拆开各归各位） */
+.music-actions .chip-btn {
+  height: 2.4rem;
+  padding: 0 1rem;
+  border-radius: .6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: calc(.86rem * var(--tsp));
+  color: var(--t-2);
+  background: var(--card-bg-strong);
+  border: 1px solid var(--card-line-strong);
+}
+.music-actions .chip-btn.is-focused {
+  background: var(--invert-bg);
+  border-color: var(--invert-bg);
+  color: var(--invert-ink);
+  transform: scale(1.05);
+  box-shadow: var(--focus-glow);
+}
+.dav-note { font-size: calc(.88rem * var(--tsp)); line-height: 1.55; color: var(--t-3); }
+
+/* ---------- 3. 目录面板：外层玻璃 + 内层玻璃（两层才有纵深） ---------- */
+.dav-browser {
+  margin-top: 1.6rem;
+  border-radius: 1.8rem;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--card-bg-strong) 0%, var(--card-bg) 100%);
+  border: 1px solid var(--card-line);
+  -webkit-backdrop-filter: blur(26px) saturate(1.45);
+  backdrop-filter: blur(26px) saturate(1.45);
+  box-shadow:
+    inset 0 .1rem 0 rgba(255, 255, 255, .12),
+    0 2.4rem 5rem rgba(0, 0, 0, .38);
+}
+.dav-crumbs {
+  display: flex;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--card-line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05) 0%, rgba(255, 255, 255, 0) 100%);
+}
+.dav-path {
+  flex: 1;
+  min-width: 0;
+  margin: 0 1.2rem;
+  font-size: calc(.94rem * var(--tsp));
+  letter-spacing: .02em;
+  color: var(--t-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dav-count {
+  flex: none;
+  padding: .22rem .62rem;
+  border-radius: var(--r-pill);
+  font-size: calc(.8rem * var(--tsp));
+  color: var(--t-3);
+  background: var(--card-bg-strong);
+  border: 1px solid var(--card-line);
+}
+
+.dav-list {
+  max-height: 44vh;
+  overflow-y: auto;
+  padding: .55rem;
+  scroll-padding: .55rem;
+}
+.dav-list .rl-empty { min-height: 8rem; padding: 1.6rem 1rem; }
+/* 老内核没有 flex gap，空态图标和文案之间自己留间距 */
+.dav-list .rl-empty svg { display: block; margin: 0 auto .55rem; color: var(--t-3); }
+.dav-error { color: #ff9a8a; }
+
+/* ---------- 4. 文件行：一张小玻璃片（不再是「分隔线 + 整行色块」） ---------- */
+.dav-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: .8rem 1rem;
+  border-radius: 1.05rem;
+  text-align: left;
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+  box-shadow: inset 0 .1rem 0 rgba(255, 255, 255, .05);
+}
+.dav-row + .dav-row { margin-top: .3rem; }
+.dr-ico {
+  width: 2.7rem;
+  height: 2.7rem;
+  flex: none;
+  margin-right: 1.05rem;
+  border-radius: .8rem;
+  display: grid;
+  place-items: center;
+  background: var(--card-bg-strong);
+  border: 1px solid var(--card-line);
+  color: var(--t-2);
+}
+.dr-ico svg { width: 1.18rem; height: 1.18rem; }
+.dr-main { flex: 1; min-width: 0; }
+.dr-name {
+  display: block;
+  font-size: calc(1.04rem * var(--tsp));
+  font-weight: 600;
+  color: var(--t-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dr-sub {
+  display: block;
+  margin-top: .2rem;
+  font-size: calc(.84rem * var(--tsp));
+  color: var(--t-3);
+}
+.dr-chev { flex: none; margin-left: 1.05rem; color: var(--t-4); }
+.dr-chev svg { width: 1.05rem; height: 1.05rem; }
+/* 焦点＝全站那枚「反色胶囊」：白底黑字（浅色主题自动反过来） */
+.dav-row.is-focused {
+  background: var(--invert-bg);
+  border-color: var(--invert-bg);
+  color: var(--invert-ink);
+  transform: scale(1.006);
+  box-shadow:
+    0 1.2rem 2.8rem rgba(0, 0, 0, .42),
+    0 0 0 .12rem rgba(255, 255, 255, .20);
+}
+.dav-row.is-focused .dr-name { color: var(--invert-ink); }
+.dav-row.is-focused .dr-ico {
+  background: rgba(0, 0, 0, .07);
+  border-color: rgba(0, 0, 0, .06);
+  color: inherit;
+}
+.dav-row.is-focused .dr-sub,
+.dav-row.is-focused .dr-chev { color: inherit; opacity: .58; }
+.drive-hint {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 1.4rem;
+  font-size: calc(.88rem * var(--tsp));
+  line-height: 1.6;
+  color: var(--t-3);
+}
+.drive-hint svg { width: 1.05rem; height: 1.05rem; flex: none; margin: .18rem .6rem 0 0; }
+.drive-hint b { color: var(--t-1); font-weight: 600; }
+
+/* ============================ 音乐 · WebDAV ============================ */
+
+.music-actions {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.3rem;
+}
+.t-cover-icon {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, .08);
+  color: rgba(255, 255, 255, .8);
+}
+.t-cover-icon svg { width: 1.4rem; height: 1.4rem; }
+.dav-notice {
+  margin-bottom: 1.2rem;
+  padding: .8rem 1.1rem;
+  border-radius: .7rem;
+  background: rgba(255, 90, 70, .12);
+  border: 1px solid rgba(255, 90, 70, .24);
+  color: #ffb4a8;
+  font-size: calc(.9rem * var(--tsp));
+  line-height: 1.5;
+}
+
+/* ============================ 播放器 · 直连视频 ============================ */
+
+.player-video {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  object-fit: contain;
+}
+
+/* ==========================================================================
+   放映厅海报墙（无标题、无分类，进去就是整面墙）
+   ========================================================================== */
+/* 放映厅海报墙：一行 6 个，铺满整个宽度（2026-10-29 从 7 列改回 6 列）。
+   6 列后海报宽 ≈ 容器的 1/6，比 7 列大 15%；列间距和行间距一起重排：
+   列距略大于行距是海报墙的常规节奏（竖版海报 2:3，列间留白多才不显挤），
+   行距收紧一点让纵向滚动时两行看起来是一组。 */
+.hall-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2.4rem 2.6rem;
+  padding: .4rem 0 4rem;
+}
+.hall-grid .poster-item { width: 100%; flex: none; }
+.hall-grid .poster-card { width: 100%; }
+
+/* 片名 / 信息放在海报下方（放映厅 + 搜索结果都用这套）。
+   放映厅的样式对齐首页：粗体片名 + 更暗的第二行，不带投影（首页也没有）。 */
+.poster-meta {
+  padding: .55rem .15rem 0;
+  min-width: 0;
+}
+.poster-name {
+  display: block;
+  font-size: calc(.92rem * var(--tsp));
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 .1rem .6rem rgba(0, 0, 0, .8);
+}
+.poster-line {
+  display: block;
+  margin-top: .22rem;
+  font-size: calc(.74rem * var(--tsp));
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 .1rem .6rem rgba(0, 0, 0, .8);
+}
+/* 放映厅：完全按首页底部那套来（粗体片名 + 62% 白的副行，无投影）。
+   6 列后卡片变宽，文字同步放大一档，不然大片配小字比例失调。 */
+.hall .poster-meta { padding: .38rem 0 0; }
+.hall .poster-name {
+  font-size: calc(1.02rem * var(--tsp));
+  font-weight: 700;
+  color: rgba(255, 255, 255, .97);
+  /* 墙不压黑了，白字落在亮色剧照糊上会糊：给一点投影把字托出来。
+     这不是给背景加黑罩，只是文字下面一层 6px 的软影。 */
+  text-shadow: 0 .1rem .55rem rgba(0, 0, 0, .62);
+}
+.hall .poster-line {
+  margin-top: .16rem;
+  font-size: calc(.8rem * var(--tsp));
+  /* 墙不再压黑，第二行（评分 / 来源）原来 50% 白落在亮色磨砂底上太淡，
+     提到 62% 并给一点点软影；仍然只是文字自身，不是背景遮罩。 */
+  color: rgba(255, 255, 255, .62);
+  text-shadow: 0 .08rem .4rem rgba(0, 0, 0, .55);
+}
+
+/* 聚焦只要缩放，不要那圈白框；1.07 倍和首页完全一致。
+   放映厅是一屏 80 张的大墙，阴影半径跟首页一样收到 .35/.8 这一档，
+   否则遥控一移动就要重画「大卡片 + 2rem 模糊阴影」，帧率掉得比首页更狠 */
+.hall-grid .poster-card.is-focused {
+  transform: scale(1.07);
+  box-shadow: 0 .35rem .8rem rgba(0, 0, 0, .4);
+}
+
+/* 空状态 */
+.rows-empty {
+  margin: 1rem var(--safe-x) 2rem;
+  padding: 2.4rem 2rem;
+  border-radius: 1.2rem;
+  background: var(--glass);
+  color: var(--ink-3);
+  font-size: calc(.9rem * var(--tsp));
+  text-align: center;
+}
+
+/* 关于：作者头像 + 开源说明 */
+.about-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, .05);
+}
+body[data-theme="light"] .about-hero { background: rgba(20, 21, 26, .05); }
+.about-avatar img {
+  width: 4.4rem;
+  height: 4.4rem;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  box-shadow: 0 0 0 .14rem rgba(99, 222, 51, .55);
+}
+.about-name { font-size: calc(1.05rem * var(--tsp)); font-weight: 800; }
+.about-desc { margin-top: .4rem; font-size: calc(.8rem * var(--tsp)); color: var(--ink-3); line-height: 1.55; }
+.about-list { margin-top: .9rem; display: grid; gap: .45rem; }
+.about-item { font-size: calc(.8rem * var(--tsp)); color: var(--ink-2); line-height: 1.55; }
+.about-item b { display: inline-block; min-width: 5.6rem; color: var(--ink); font-weight: 700; }
+
+/* 首页海报行用横版剧照（和原版一致），放映厅仍用竖版海报 */
+.rail .poster-card.is-face::before { padding-top: 56.25%; }
+.rail .poster-title { font-size: calc(1.15rem * var(--tsp)); }
+.rail .poster-title.is-long { font-size: calc(.96rem * var(--tsp)); }
+.rail .poster-badge { font-size: calc(.66rem * var(--tsp)); }
+#screen-home .rows { margin-top: -12.5rem; }
+
+/* 首页横版卡：只留片名，去掉排名英文行（更贴近原版） */
+.rail .poster-foot { display: none; }
+.rail .poster-title {
+  font-size: calc(1.02rem * var(--tsp));
+  left: .9rem;
+  right: .9rem;
+  bottom: .7rem;
+  text-shadow: 0 .1rem .6rem rgba(0, 0, 0, .85);
+}
+.rail .poster-title.is-long { font-size: calc(.92rem * var(--tsp)); }
+#screen-home .rows { margin-top: -11rem; }
+
+/* 让轮播文案/按钮整体上移，给底部海报行留出空间（不重叠） */
+.hero-content { padding-bottom: 9.5rem; }
+#screen-home .rows { margin-top: -9rem; }
+
+/* 首页海报行恢复竖版海报（比例跟随海报真实尺寸 --poster-pad） */
+.rail .poster-item { width: 17rem; }
+.rail .poster-card.is-face::before { padding-top: var(--poster-pad, 150%); }
+.rail .poster-card:not(.is-face)::before { padding-top: var(--poster-pad, 150%); }
+.rail .poster-title { font-size: calc(1.32rem * var(--tsp)); left: .9rem; right: .9rem; bottom: .8rem; }
+.rail .poster-title.is-long { font-size: calc(1.06rem * var(--tsp)); }
+
+/* 首页构图对齐原版：按钮 ~684、分区标题 ~742、海报行顶 ~760（按 1080 高折算） */
+#screen-home .hero-content { padding-bottom: 15rem; }
+#screen-home .rows { margin-top: -15.2rem; padding-bottom: 2rem; }
+#screen-home .rail-title {
+  font-size: calc(1.1rem * var(--tsp));
+  font-weight: 600;
+  margin: 0 0 .85rem;
+  color: rgba(255, 255, 255, .62);
+}
+#screen-home .rail { padding-bottom: 1.6rem; }
+
+/* 首页构图（对齐原版：Hero 占 ~72vh，海报行紧接其下，不再用负 margin 叠） */
+#screen-home .hero { height: 74vh; min-height: 32rem; }
+#screen-home .hero-content { padding-bottom: 1.5rem; }
+#screen-home .rows { margin-top: 0; padding-top: .2rem; padding-bottom: 2rem; }
+
+/* 精调：Hero 88vh，按钮上移，海报行下移到标题 ~742 / 卡片 ~760 */
+#screen-home .hero { height: 88vh; }
+#screen-home .hero-content { padding-bottom: 20rem; }
+#screen-home .rows { margin-top: -11.5rem; }
+
+/* 标题与卡片之间不要多余间距（原版只隔 ~1rem） */
+#screen-home .rail { margin-top: 0; padding-top: 0; }
+#screen-home .rail-title { margin: 0 0 .35rem; }
+#screen-home .rail-track { padding-top: 0; }
+
+/* 分区标题与海报卡片左对齐（之前贴到了舞台最左边被切） */
+#screen-home .rail-title { padding-left: var(--safe-x); }
+
+/* 首页 Hero 高度按 16:9 舞台换算（不依赖 vh）：舞台高 = 56.25rem，88% 即 49.5rem */
+#screen-home .hero { height: calc(var(--stage-h, 56.25rem) * .88); }
+
+/* ==========================================================================
+   首页海报行 1:1 复刻参考图052（1413x765 -> 100rem 宽）
+   实测：卡 191px=13.52rem、隙 48px=3.4rem、左 70px；一行 = 5 整卡 + 第 6 张切 ~21%
+   （序号槽保留 5.3rem：5.3 + 5x(13.45+3.4) = 89.55rem -> 第 6 卡可见 10.45rem = 78%）
+   海报上没有文字；文字全部放在海报下方（大号序号 + 片名 + 年份·类型）
+   ========================================================================== */
+#screen-home .rail-track {
+  gap: 3.4rem;
+  /* 上内边距 1.7rem 是给「聚焦卡片放大」留的位置：
+     .poster-card 的 transform-origin 是 center bottom（见 .poster-card 规则），
+     所以 scale(1.07) 时卡片是**整块向上长**的 —— 255px 高的卡要往上顶 17.9px。
+     1.7rem 只有 21.8px、减去标题的 .35rem 只剩 14px，聚焦时顶边正好压到
+     「豆瓣热播 · 剧集」这行标题上（用户反馈的问题）。
+     加到 2.6rem 后，未聚焦间距 ~25.5px，聚焦后仍留 ~7.6px 净空（外加聚焦白圈 1.8px），
+     各行（短剧/电影/剧集…）都一样，不用按行单独调。 */
+  padding: 2.6rem 2.1rem .25rem 5.3rem;
+}
+#screen-home .rail .poster-item { flex: 0 0 13.45rem; width: 13.45rem; }
+#screen-home .rail .poster-card { border-radius: .55rem; }
+#screen-home .rail .poster-title,
+#screen-home .rail .poster-badge,
+#screen-home .rail .poster-shade { display: none; }
+
+/* 海报下方信息：序号落在左侧槽位里，片名/年份与海报左边缘对齐 */
+#screen-home .rail .poster-foot {
+  display: flex;
+  position: relative;
+  padding: .3rem 0 0;
+  gap: 0;
+}
+#screen-home .rail .poster-idx {
+  position: absolute;
+  /* 右边缘贴住海报左边、留一点缝，数字整体落在左侧槽位里；
+     用 right + 右对齐，1 位数和 2 位数都靠卡片这一侧，不会压到片名。
+     （原来是 left:-2.05rem 左对齐，两位数会往左顶出屏幕边） */
+  right: calc(100% + .58rem);
+  margin-right: 0;   /* gap-compat 会给非末位子元素加 margin-right，这里要抹掉 */
+  /* 参考图：序号墨迹上缘齐片名上缘、下缘齐副标题下缘，
+     所以用 bottom 定位而不是 top */
+  /* 片名那两行现在整体下移 .07em（见 fx.css 第 6 节），序号跟着降同样距离，
+     否则会看起来比片名高半个像素 */
+  top: auto;
+  bottom: -.26rem;
+  font-size: calc(2.85rem * var(--tsp));   /* 墨迹高 ≈ 片名 + 副标题两行；文字放大一档后同步 */
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  /* 半透明材质：参考图取样是白色 ×27% 叠在背景上，这里给 .32
+     （海报墙背景更花，略高一点点保证认得出，但仍透出底图） */
+  color: var(--t-4);
+  text-align: right;
+  white-space: nowrap;
+}
+#screen-home .rail .poster-info { padding-top: .12rem; gap: .12rem; }
+#screen-home .rail .poster-info strong {
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 700;
+  /* 片名同栏目标题一样用参考图 052 的浅灰档（墨迹实测 ≈157），
+     用户明确要求浅灰不要纯白；副行 .5 本来就是灰的不动。
+     值来自 --t-2：深色主题 = 白 62%，浅色主题 = 近黑 80%。 */
+  color: var(--t-2);
+}
+#screen-home .rail .poster-info span {
+  font-size: calc(.78rem * var(--tsp));
+  color: var(--t-3);
+}
+
+/* 分区标题：小字号、比海报左边缘缩进一格（跟着序号槽一起右移 1rem） */
+#screen-home .rail-title {
+  /* 参考图「今日热门剧集」墨迹 15px（占屏高 1.75%），1:1 换算 = 1.26rem */
+  font-size: calc(1.26rem * var(--tsp));
+  font-weight: 500;
+  color: var(--t-2);
+  margin: 0 0 .2rem;
+  padding-left: 3.1rem;
+}
+#screen-home .rail { padding-bottom: .55rem; }
+
+/* 第一行露出高度 1:1 参考图052 = 屏高 11.6%。
+   注意：这条会被 fx.css 末尾的 .rows margin-top 覆盖（fx.css 后加载），
+   真正生效的值在 fx.css 第十节 —— 调整位置请去那里改！ */
+#screen-home .rows { margin-top: -5.4rem; }
+
+
+/* ==========================================================================
+   首页 Hero：剧照满屏 + 片名 Logo 图片（1:1 复刻参考图）
+   ========================================================================== */
+#screen-home .hero-vignette {
+  background:
+    radial-gradient(72% 48% at 50% 62%, rgba(6, 6, 9, .60) 0%, rgba(6, 6, 9, .26) 58%, rgba(6, 6, 9, 0) 100%),
+    linear-gradient(180deg, rgba(7, 7, 10, .66) 0%, rgba(7, 7, 10, .12) 14%, rgba(7, 7, 10, 0) 34%,
+                    rgba(7, 7, 10, .30) 52%, rgba(7, 7, 10, .78) 72%, rgba(7, 7, 10, .97) 88%, #07070a 100%);
+}
+#screen-home .hero-meta,
+#screen-home .hero-desc { text-shadow: 0 .18rem 1.1rem rgba(0, 0, 0, .62); }
+/* 整块下移 1:1 复刻参考图2（蜘蛛侠 1506x839）：那一版按钮行下沿在屏高 79.5%，
+   当前是 74.5% —— 换算到 88vh 的 Hero 上，margin-bottom 要从 7.6rem 收到 4.8rem */
+#screen-home .hero-content {
+  width: 100rem;
+  max-width: 92vw;
+  align-self: flex-end;
+  margin-top: 0;
+  margin-bottom: 4.8rem;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* 片名 logo：近距硬影勾出轮廓 + 远距柔影托住整体。
+   原先只有一层 1.6rem 的柔影，亮底上等于没有。 */
+.hero-logo-img {
+  display: block;
+  height: 9.8rem;
+  width: auto;
+  max-width: 30rem;
+  object-fit: contain;
+  object-position: center;
+  margin: 0 auto;
+  filter: drop-shadow(0 .12rem .45rem rgba(0, 0, 0, .62))
+          drop-shadow(0 .55rem 1.7rem rgba(0, 0, 0, .62));
+}
+
+/* 文字标题（没有片名图的那几部）：主标是 background-clip:text 的渐变字，
+   text-shadow 会被画在渐变之上、把笔画压暗，所以这里只保留一层大半径柔影当光晕；
+   副标是实白字，可以给近影勾边。 */
+#screen-home .hero-logo { text-shadow: 0 .45rem 2rem rgba(0, 0, 0, .62); }
+#screen-home .logo-sub {
+  text-shadow: 0 .1rem .34rem rgba(0, 0, 0, .9),
+               0 .45rem 1.8rem rgba(0, 0, 0, .7);
+}
+/* 字号 + 间距全部按参考图2 逐项量出来的占屏比：
+   meta 数字步进 0.53% / 简介单字步进 0.92% / 简介行距 1.39% / 按钮行高 3.32% */
+#screen-home .hero-meta {
+  margin-top: 1.55rem;
+  /* 参考图 meta 的 4 个数字占 29px（当前 39px）→ 1.15rem × 0.74 ≈ 0.85rem */
+  font-size: calc(.85rem * var(--tsp));
+  letter-spacing: .09em;
+  color: rgba(255, 255, 255, .78);
+}
+#screen-home .hero-desc {
+  margin-top: .95rem;
+  /* 参考图简介：单字 0.92% 屏宽（≈0.94rem）、行距 21px（1.39% 屏宽 = 1.47 倍行高）、
+     首行 637px 宽（42.3% 屏宽 ≈ 42.5rem），恰好 45 字换行 —— 和 60 字两行对齐 */
+  max-width: 42.5rem;
+  font-size: calc(.94rem * var(--tsp));
+  line-height: 1.47;
+  color: rgba(255, 255, 255, .84);
+}
+#screen-home .hero-actions { margin-top: 1.9rem; gap: .78rem; }
+#screen-home .hero-actions .btn-play {
+  /* 参考图播放胶囊 x635-764（130px）= 8.63% 屏宽、50px 高（3.32rem，与两个圆钮同高）；
+     胶囊内三角 icon 13px 墨迹（≈1.5rem 盒）、「播放」二字步进 20px（≈1.24rem）、
+     左右内边距各 30~34px（≈2rem） */
+  height: 3.32rem;
+  padding: 0 2rem;
+  font-size: calc(1.24rem * var(--tsp));
+  gap: .5rem;
+}
+#screen-home .hero-actions .btn-play svg { width: 1.5rem; height: 1.5rem; }
+#screen-home .hero-actions .btn-round { width: 3.32rem; height: 3.32rem; }
+#screen-home .hero-actions .btn-round svg { width: 1.55rem; height: 1.55rem; }
+#screen-home .hero-actions .btn-round svg.i-vol { width: 1.75rem; height: 1.75rem; }
+
+/* ==========================================================================
+   首页磨砂玻璃：当前轮播剧照虚化后透出来，不再是死黑底
+   ========================================================================== */
+#screen-home .home-wall {
+  top: 20vh;
+  bottom: 0;
+  opacity: 1;
+  filter: blur(46px) saturate(1.5) brightness(.74);
+  transform: scale(1.24);
+  transform-origin: center top;
+}
+#screen-home .home-wall::after {
+  background: linear-gradient(to bottom,
+    rgba(7, 7, 10, .26) 0%,
+    rgba(7, 7, 10, .18) 34%,
+    rgba(7, 7, 10, .26) 68%,
+    rgba(7, 7, 10, .40) 100%);
+}
+#screen-home .rows {
+  background: linear-gradient(180deg,
+    rgba(7, 7, 10, 0) 0%,
+    rgba(7, 7, 10, .16) 10%,
+    rgba(7, 7, 10, .24) 42%,
+    rgba(7, 7, 10, .32) 100%);
+}
+
+/* Hero 底部与磨砂墙无缝衔接：剧照层底部渐隐，避免出现一条硬边 */
+#screen-home .hero-bg {
+  -webkit-mask-image: linear-gradient(180deg, #000 68%, rgba(0, 0, 0, .75) 88%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, #000 68%, rgba(0, 0, 0, .75) 88%, rgba(0, 0, 0, 0) 100%);
+}
+#screen-home .hero-vignette {
+  background:
+    radial-gradient(72% 48% at 50% 62%, rgba(6, 6, 9, .58) 0%, rgba(6, 6, 9, .24) 58%, rgba(6, 6, 9, 0) 100%),
+    linear-gradient(180deg, rgba(7, 7, 10, .64) 0%, rgba(7, 7, 10, .12) 14%, rgba(7, 7, 10, 0) 34%,
+                    rgba(7, 7, 10, .26) 54%, rgba(7, 7, 10, .34) 76%, rgba(7, 7, 10, 0) 100%);
+}
+#screen-home .home-wall {
+  top: 10vh;
+  filter: blur(46px) saturate(1.42) brightness(.66);
+}
+#screen-home .rows {
+  background: linear-gradient(180deg,
+    rgba(7, 7, 10, 0) 0%,
+    rgba(7, 7, 10, .22) 8%,
+    rgba(7, 7, 10, .30) 40%,
+    rgba(7, 7, 10, .38) 100%);
+}
+
+/* 磨砂玻璃对比度调整：亮剧照下也要保证白字可读 */
+#screen-home .home-wall {
+  filter: blur(46px) saturate(1.30) brightness(.50);
+}
+#screen-home .home-wall::after {
+  background: linear-gradient(to bottom,
+    rgba(7, 7, 10, .34) 0%,
+    rgba(7, 7, 10, .30) 34%,
+    rgba(7, 7, 10, .38) 68%,
+    rgba(7, 7, 10, .46) 100%);
+}
+#screen-home .rows {
+  background: linear-gradient(180deg,
+    rgba(7, 7, 10, .10) 0%,
+    rgba(7, 7, 10, .34) 10%,
+    rgba(7, 7, 10, .42) 45%,
+    rgba(7, 7, 10, .50) 100%);
+}
+#screen-home .rail-title,
+#screen-home .rail .poster-info strong,
+#screen-home .rail .poster-info span,
+#screen-home .rail .poster-idx { text-shadow: var(--t-shadow); }
+
+/* 最终通透度：略提亮磨砂层，底部稍微收敛，保证“透剧照”又不糊字 */
+#screen-home .home-wall { filter: blur(46px) saturate(1.34) brightness(.56); }
+#screen-home .home-wall::after {
+  background: linear-gradient(to bottom,
+    rgba(7, 7, 10, .30) 0%, rgba(7, 7, 10, .24) 34%,
+    rgba(7, 7, 10, .32) 68%, rgba(7, 7, 10, .40) 100%);
+}
+#screen-home .rows {
+  background: linear-gradient(180deg,
+    rgba(7, 7, 10, .08) 0%, rgba(7, 7, 10, .28) 10%,
+    rgba(7, 7, 10, .36) 45%, rgba(7, 7, 10, .42) 100%);
+}
+
+/* 2026-10-30：这里原来有两行「调试：确认 WebView 对 filter/brightness 的支持」
+   的临时规则（.rows 实色 .55）。虽然一直被 fx.css 的 background:none
+   压着不生效，但一旦某套主题/顺序下它活了，就是一条 55% 黑的整块硬边
+   （用户在首页看到的“灰色遮罩 + 横线”）。删掉，不留隐患。 */
+
+/* 最终定稿：磨砂玻璃通透度（覆盖上面的调试值） */
+#screen-home .home-wall { filter: blur(46px) saturate(1.40) brightness(.52); }
+#screen-home .home-wall::after {
+  background: linear-gradient(to bottom,
+    rgba(7, 7, 10, .40) 0%, rgba(7, 7, 10, .36) 36%,
+    rgba(7, 7, 10, .44) 70%, rgba(7, 7, 10, .52) 100%);
+}
+#screen-home .rows {
+  background: linear-gradient(180deg,
+    rgba(7, 7, 10, .06) 0%, rgba(7, 7, 10, .22) 12%,
+    rgba(7, 7, 10, .30) 45%, rgba(7, 7, 10, .36) 100%);
+}
+
+/* ==========================================================================
+   首页永远是「深色磨砂玻璃」：透当前轮播剧照，但保持白字可读
+   （浅色主题同样走这一套，避免第一行标题压在剧照上变成深色看不清）
+   ========================================================================== */
+body[data-theme="light"] #screen-home .rows {
+  background: linear-gradient(180deg,
+    rgba(7, 7, 10, .06) 0%, rgba(7, 7, 10, .22) 12%,
+    rgba(7, 7, 10, .30) 45%, rgba(7, 7, 10, .36) 100%);
+}
+body[data-theme="light"] #screen-home .home-wall {
+  filter: blur(46px) saturate(1.40) brightness(.52);
+}
+body[data-theme="light"] #screen-home .home-wall::after {
+  background: linear-gradient(to bottom,
+    rgba(7, 7, 10, .40) 0%, rgba(7, 7, 10, .36) 36%,
+    rgba(7, 7, 10, .44) 70%, rgba(7, 7, 10, .52) 100%);
+}
+
+/* ==========================================================================
+   定稿：底部「通透 → 磨砂」遮罩
+   原来 .rows 的渐变从 0% 就带 6% 黑，元素的顶边（y≈824）会画出一条硬边，
+   正好横切在剧照中间。现在：
+     1) 渐变起点透明度为 0（顶边彻底不可见）；
+     2) 整条边界下移到海报中间（--scrim-top 默认 8.6rem ≈ 海报可视区中部）；
+     3) 渐变跨度加长、层级更缓，看起来是「慢慢压暗」而不是「一刀切」。
+   ========================================================================== */
+#screen-home .rows,
+body[data-theme] #screen-home .rows {
+  background-color: transparent;
+  background-image: linear-gradient(to bottom,
+    rgba(7, 7, 10, 0) 0%,
+    rgba(7, 7, 10, .06) 14%,
+    rgba(7, 7, 10, .16) 38%,
+    rgba(7, 7, 10, .28) 66%,
+    rgba(7, 7, 10, .40) 100%);
+  background-repeat: no-repeat;
+  background-position: 0 var(--scrim-top, 8.6rem);
+  background-size: 100% calc(100% - var(--scrim-top, 8.6rem));
+}
+
+/* ==========================================================================
+   十、首屏这一行整体下移：海报 50px + 全部分区标题 60px
+   --------------------------------------------------------------------------
+   .rows 的 margin-top 在 fx.css 里 +3.90625rem（=50px），整行（标题 + 海报）
+   一起下移 50px；所有行的分区标题（豆瓣热播·电影 / 剧集 / 综艺、
+   玩偶哥哥站点的推荐标题…）再统一多下移 10px（.78125rem）→ 累计 60px。
+   用 position:relative 的 top 而不是 margin，避免这块盒子把海报一起推下去。
+   实测（1280×720 CSS）：第一行标题 551.7 → 611.7，海报上边缘 600 → 650；
+   下面每一行同样 +50/+10，行内「标题 → 海报」由 31.3px 收到 21.3px。
+   ========================================================================== */
+#screen-home .rows > .rail .rail-title {
+  position: relative;
+  top: .78125rem;
+}
+
+
+/* ==========================================================================
+   继续观看（首页第一行）
+   有海报的记录直接复用普通海报卡的 .poster-art（同一套懒加载 + 圆角 +
+   2:3 比例），只是把片名和进度条压在图上；没有海报的记录退回深色渐变底。
+   尺寸沿用 .poster-item，整行高度跟其他海报行完全一致，
+   不会因为这一行把下面的行顶歪。
+   ========================================================================== */
+
+.poster-card.is-resume {
+  background: linear-gradient(158deg, #2c2c38 0%, #16161d 62%, #101015 100%);
+}
+/* 内描边画在 .resume-art 上，不画在卡片上。
+   .poster-card.is-resume 和 .poster-card.is-focused 同为两类的选择器，
+   写在后面的那条会整条盖掉前面那条 —— 描边放卡片上就会把聚焦圈一起盖掉，
+   遥控移过去卡片一点都不亮。 */
+.resume-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.2rem 1.1rem 3.6rem;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+/* 有海报的记录：片名和进度条压在图上，底部垫一层黑渐变保证可读 */
+.poster-card.is-resume.has-pic .resume-art {
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 0 1rem 3.3rem;
+}
+.poster-card.is-resume.has-pic .resume-art::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  background: linear-gradient(180deg, rgba(6, 6, 9, 0) 0%, rgba(6, 6, 9, .82) 62%, rgba(6, 6, 9, .95) 100%);
+}
+.resume-name {
+  position: relative;
+  z-index: 1;
+  font-size: calc(1.16rem * var(--tsp));
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--t-img-2);
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
+}
+.poster-card.is-resume.has-pic .resume-name {
+  font-size: calc(1.02rem * var(--tsp));
+  line-height: 1.3;
+  text-align: left;
+  -webkit-line-clamp: 2;
+  text-shadow: 0 .1rem .5rem rgba(0, 0, 0, .85);
+}
+.resume-bar {
+  position: absolute;
+  z-index: 1;
+  left: 1rem;
+  right: 1rem;
+  bottom: 2.4rem;
+  height: .3rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .2);
+  overflow: hidden;
+}
+.resume-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #a8f73c;
+}
+.resume-left {
+  position: absolute;
+  z-index: 1;
+  left: 1rem;
+  right: 1rem;
+  bottom: .95rem;
+  font-size: calc(.8rem * var(--tsp));
+  color: rgba(255, 255, 255, .62);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.poster-card.is-resume.has-pic .resume-left {
+  text-align: left;
+  color: rgba(255, 255, 255, .78);
+}
+
+/* 浅色面板内的文字色 token。
+   base.css 的 --ink-1/2/3 是「深色 UI 上的白字」（#fff / .76 / .52），
+   浅色面板里沿用会让所有正文变白、直接看不见 —— 必须在这一屏覆盖成深色一档。
+   注意挂 .screen.music 而不是 :root：全屏歌词（深底）不在这棵子树里，不受影响。 */
+.screen.music {
+  --ink-1: #16161A;
+  --ink-2: #5E5E68;
+  --ink-3: #68686F;
+  --line: rgba(20, 22, 28, .085);
+  --focus: #16161A;
+  --warn: #B8442F;
+}
+
+/* base.css 的 button 重置没有 text-align，浏览器对 <button> 的默认值是 center。
+   原型里有一条全局 `button{text-align:left}` 顶住了，真机上没有 →
+   歌名、副标题、搜索词全部居中，一行歌看起来像一排标签，读不出「一列」。
+   在这棵子树里补回来；.mz-empty / .mb-btn 本来就靠 flex 居中，不受影响。 */
+.screen.music button { text-align: left; }
+.screen.music .mz-stext { flex: 1 1 auto; text-align: left; }
+/* 原型里有一条全局 `i, em, b { font-style: normal }`，真机没有。
+   不补的话 chips 的计数（30 / 1 / 19）会变成斜体，和旁边 600 的标签打架。 */
+.screen.music em,
+.screen.music i { font-style: normal; }
+
+/* ============================ 面板 ============================ */
+.mz {
+  position: fixed;             /* 舞台 = 视口：#screens 是滚动容器，absolute 会跟着滚 */
+  left: 6.4rem; right: 6.4rem;
+  top: 8.4rem; bottom: 4.4rem;
+  z-index: 2;
+  padding: 1.6rem;
+  border-radius: var(--r-sheet);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(250, 250, 252, .965) 0%, rgba(236, 236, 241, .955) 100%);
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75), 0 2.4rem 6rem rgba(4, 6, 10, .42);
+  -webkit-backdrop-filter: none; backdrop-filter: none;   /* 删掉原来的 blur(48px) */
+}
+
+/* ---------- head：搜索框 + chips + 1px 分组竖线 + 音源（一排，全部 4.4rem 内） ----------
+   head 间距三级：组内 .8（chip 之间）/ 跨组起点 1.2（搜索框↔chips）/
+   语义边界 2.4 + 1px + 1.6。
+   边界是唯一允许的最大间隙 —— 其余任何位置不得等于或超过 2.4。
+   把 search↔chips 拉到 2.4 会让竖线从「分组边界」退化成「装饰」。
+   横向预算闭合到 84.0：搜索框 46.8 + chips 22.0 + 尾部 .8 + 竖线 3.2 + 音源 9.6 = 82.4，
+   余 1.6 为 .mz-chips 的 margin-left。
+   ------------------------------------------------------------------ */
+.mz-head {
+  flex: none;
+  height: 4.4rem;
+  display: flex;
+  align-items: center;
+  margin-bottom: 1.6rem;
+}
+.mz-search {
+  flex: 1 1 auto;
+  min-width: 26rem;
+  height: 4.4rem;
+  padding: 0 1.6rem;
+  border-radius: 1.3rem;
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, .58);
+  border: 1px solid rgba(20, 22, 28, .07);
+  box-shadow: none;
+  transition: background-color .12s var(--ease-soft), box-shadow .12s var(--ease-soft);
+}
+.mz-search.is-focused {
+  background: #fff;
+  box-shadow: 0 0 0 .18rem #16161A;   /* 禁止 transform:scale */
+}
+.mz-sico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem; height: 1.5rem;
+  margin-right: 1.2rem;
+  flex: none;
+  color: var(--ink-3);
+}
+.mz-sico svg { width: 1.5rem; height: 1.5rem; }
+.mz-stext {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(1.25rem * var(--tsp));
+  font-weight: 600;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mz-stext.is-ph { font-weight: 400; color: var(--ink-3); }
+
+.mz-chips {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-left: 1.2rem;
+}
+.mz-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 3.2rem;
+  padding: 0 1.6rem;
+  margin-right: .8rem;
+  border-radius: 999px;
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid rgba(20, 22, 28, .10);
+  white-space: nowrap;
+  transition: background-color .12s var(--ease-soft), color .12s var(--ease-soft);
+}
+.mz-chip:last-child { margin-right: 0; }
+.mz-chip em {
+  display: inline-block;
+  min-width: 1.2rem;              /* 30 / 1 / 19 位数不同，锁宽才不推动搜索框 */
+  margin-left: .4rem;
+  text-align: right;
+  font-size: calc(.9rem * var(--tsp));
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.mz-chip.is-on {
+  background: #16161A;
+  color: #fff;
+  border-color: #16161A;
+}
+.mz-chip.is-on em { color: rgba(255, 255, 255, .62); }
+.mz-chip.is-focused { box-shadow: 0 0 0 .16rem #16161A; }
+/* 黑底上黑环会消失，必须双环 */
+.mz-chip.is-on.is-focused {
+  box-shadow: 0 0 0 .14rem rgba(255, 255, 255, .92), 0 0 0 .32rem #16161A;
+}
+.mz-chip.is-ghost { opacity: .45; }
+
+/* chips 与音源之间的分组竖线：不分组的话音源按钮会被读成「第 4 个分类标签」，
+   而它换的是数据源，不是视图。独立元素，不参与焦点。
+   空态/错误态 chips 不在，竖线就没有「左半边」，会变成一根悬空的线 —— 一并隐藏。 */
+.mz-divider {
+  flex: none;
+  width: 1px;
+  height: 1.6rem;
+  margin: 0 1.6rem;
+  background: rgba(20, 22, 28, .14);
+}
+.mz-head.is-bare .mz-divider { display: none; }
+/* 没有 chips 时音源靠右，head 仍是「搜索框 + 右端音源」两件 */
+.mz-head.is-bare .mz-src { margin-left: auto; }
+
+/* 固定宽 9.6rem（不是 min-width）：切源 / 字号变化时 chips 的 x 坐标与 caret 都不动 */
+.mz-src {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 9.6rem;
+  height: 3.2rem;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid rgba(20, 22, 28, .10);
+  box-sizing: border-box;
+  white-space: nowrap;
+  transition: background-color .12s var(--ease-soft), color .12s var(--ease-soft);
+}
+.mz-src.is-focused { box-shadow: 0 0 0 .16rem #16161A; }
+.mz-src-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* caret 固定 .4rem + flex:none，不吃挤压（属「非布局用途的小值」，SPEC §2.1 允许）。
+   ▾ 在 .4rem 下只有 8px 不到，看起来像脏点；改用 SVG chevron 固定 1.2rem 宽，
+   但仍然 flex:none + 不撑宽按钮（按钮宽度锁死 9.6rem）。 */
+.mz-src-caret {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-left: .4rem;
+  color: rgba(20, 22, 28, .45);
+}
+.mz-src-caret svg { display: block; width: 1.2rem; height: 1.2rem; }
+
+/* ---------- .mz-scroll：只做定位参照，自身不滚 ----------
+   .mz-fade 原来写 bottom: calc(1.6rem + 6.4rem)，dock 隐藏时那个预算必然算错，
+   渐隐会浮在半空。挂进 .mz-scroll 里 bottom:0 就解决了。
+   Chrome 62 不支持 inset 简写 → .mz-body 必须写四条长属性。 */
+.mz-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.mz-body {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.mz-grid { display: grid; }
+/* .mz-grid 的 padding:.4rem 0 不是「给焦点环保命」（环已 inset，不需要外扩空间），
+   而是纯节奏：让第一排的白底不贴 chips 行。 */
+.mz-grid.is-song {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column-gap: 1.6rem;
+  grid-row-gap: .8rem;
+  padding: .4rem 0;
+}
+.mz-grid.is-artist,
+.mz-grid.is-album {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-column-gap: 1.6rem;
+  grid-row-gap: 1.6rem;
+  padding: .4rem 0;
+}
+
+/* ---------- 结果行：一张纸上的字，静止态没有容器 ----------
+   横向预算必须 = 41.2rem：
+   .8(左pad) + 4.6(封面) + 1.2(间距) + 27.0(文字flex) + 1.2(间距) + 5.2(右栏) + 1.2(右pad) */
+.mz-song {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 6.2rem;
+  box-sizing: border-box;
+  padding: .8rem 1.2rem .8rem .8rem;
+  border-radius: 1rem;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  transition: background-color .12s var(--ease-soft);   /* 环不做过渡 */
+}
+/* 焦点环必须 inset：.mz-body 有 overflow-x:hidden → 两轴都是裁剪盒，
+   两列网格最左/最右格的外环横向会被永久切掉，补垂直 padding 救不了。
+   行上不许有模糊投影：末排会被从半腰切断出一条笔直的水平线，比不加更脏。
+   transform: none —— 41.2rem 行按 1.014 缩放 = 左右各外扩 .58rem，每次移焦点横向抖一下。 */
+.mz-song.is-focused {
+  background: #fff;
+  box-shadow: inset 0 0 0 .18rem #16161A;
+  transform: none;
+}
+/* 没有 .is-playing{background:#fff}：那是第 3 个实心面，已判死 */
+
+/* 三个封面占位块：不设 color 会继承 body 的白字色，图标在浅灰底上等于隐形；
+   不居中则挂在左上角（.mz-al-cov 是 padding-top 撑高的，必须绝对定位）。 */
+.mz-cov, .mz-ar-face, .mz-al-cov { color: var(--ink-3); }
+.mz-cov, .mz-ar-face { display: flex; align-items: center; justify-content: center; }
+.mz-cov svg { width: 1.6rem; height: 1.6rem; opacity: .5; }
+/* 封面异步到了以后只加 .has-pic 不动 DOM，占位图标会压在图上 ——
+   这里靠一条规则摘掉，比在 loadMusicCovers 里 removeChild 稳（那边是批量节点）。 */
+.mz-cov.has-pic > svg,
+.mz-ar-face.has-pic > svg,
+.mz-al-cov.has-pic > svg { display: none; }
+.mz-ar-face svg { width: 2.6rem; height: 2.6rem; opacity: .5; }
+.mz-al-cov svg {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 2.4rem; height: 2.4rem;
+  margin: -1.2rem 0 0 -1.2rem;
+  opacity: .5;
+}
+
+.mz-cov {
+  position: relative;
+  width: 4.6rem; height: 4.6rem;
+  margin-right: 1.2rem;
+  flex: none;
+  border-radius: .6rem;
+  border: 1px solid rgba(20, 22, 28, .07);   /* 用 border 不用 inset 阴影：paint 路径更可预测 */
+  overflow: hidden;
+  background-color: rgba(20, 22, 28, .06);
+  /* 封面原图是 2160×2160，不写 cover 时 WebView 只按原始像素铺，
+     46px 的框里只露出左上角一小块 —— 看起来就是「糊」。
+     cover + center 才是整张图等比填满。 */
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* 两行等高靠结构保证，不写死高度：
+   .mz-sub / .mz-src-tag 无条件 ::after 撑出一个行盒（零宽空格，肉眼不可见）。
+   用 :empty 不可靠 —— 元素里有一个空白字符就不匹配，模板一改就静默失效。
+   写死 height:3.2rem 会挤到溢出（真实需求 3.7675rem），justify-content:center 也修不好
+   （固定高下两行顶部落 .015rem、单行落 .925rem，仍差 .91rem）。 */
+.mz-meta { flex: 1 1 auto; min-width: 0; }
+.mz-name {
+  display: block;
+  font-size: calc(1.5rem * var(--tsp));
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mz-sub {
+  display: block;
+  margin-top: .4rem;
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mz-sub::after { content: '\200B'; }
+.mz-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 5.2rem;
+  margin-left: 1.2rem;
+  text-align: right;
+}
+.mz-dur {
+  display: block;
+  font-size: calc(1.05rem * var(--tsp));
+  line-height: 1.3;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.mz-dur:empty::after { content: '--:--'; color: rgba(20, 22, 28, .20); }
+.mz-src-tag {
+  display: block;
+  margin-top: .4rem;
+  font-size: calc(.9rem * var(--tsp));
+  line-height: 1.25;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* 右栏也必须占一行高，否则「有时长无音源」的行右栏变单行被垂直居中，
+   同一垂直列的时长会错开 17px —— 这是「一排牙不齐」在右栏的翻版。 */
+.mz-src-tag::after { content: '\200B'; }
+.mz-src-tag.is-warn { color: var(--warn); }
+
+/* 正在播的小跳动条：播放态的唯一信号（字重不能表达状态，音源字段也不能被状态占用） */
+.mz-eq {
+  position: absolute;
+  left: .4rem;
+  bottom: .4rem;
+  display: flex;
+  align-items: flex-end;
+  height: 1.1rem;
+  padding: .16rem .26rem;
+  border-radius: .3rem;
+  background: rgba(10, 10, 12, .72);   /* .52 压在深色专辑图上会糊 */
+}
+.mz-eq b {
+  display: block;
+  width: .16rem;
+  height: 100%;
+  margin-right: .14rem;
+  border-radius: 1px;
+  background: #fff;
+  transform-origin: bottom center;
+  animation: mz-eq .86s ease-in-out infinite;
+}
+.mz-eq b:last-child { margin-right: 0; }
+.mz-eq b:nth-child(2) { animation-delay: -.3s; }
+.mz-eq b:nth-child(3) { animation-delay: -.55s; }
+@keyframes mz-eq {
+  0%, 100% { transform: scaleY(.35); }
+  50% { transform: scaleY(1); }
+}
+/* 暂停时不许从 DOM 里消失（用户会失去「哪首在放」的定位）：
+   停动画 + 三根条固定 scaleY，不新增元素 */
+.mz-eq.is-paused b { animation: none; }
+.mz-eq.is-paused b:nth-child(1) { transform: scaleY(.55); }
+.mz-eq.is-paused b:nth-child(3) { transform: scaleY(.35); }
+body.no-motion .mz-eq b,
+[data-fx="low"] .mz-eq b { animation: none; }
+body.no-motion .mz-skeleton,
+[data-fx="low"] .mz-skeleton { animation: none; opacity: .7; }
+
+/* ---------- 歌手 / 歌单：沿用 5 列网格，只去掉卡底色与描边 ---------- */
+.mz-ar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+}
+.mz-ar-face {
+  width: 8.2rem; height: 8.2rem;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(20, 22, 28, .07);
+  background-color: rgba(20, 22, 28, .06);
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.mz-ar.is-focused .mz-ar-face { box-shadow: 0 0 0 .16rem #16161A; }
+.mz-ar-name {
+  margin-top: 1rem;
+  max-width: 100%;
+  font-size: calc(1.25rem * var(--tsp));
+  font-weight: 600;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mz-ar-n { margin-top: .4rem; font-size: calc(.9rem * var(--tsp)); color: var(--ink-3); }
+
+.mz-al { display: block; min-width: 0; background: transparent; border: 0; }
+.mz-al-cov {
+  position: relative;
+  display: block;
+  padding-top: 100%;
+  border-radius: .8rem;
+  border: 1px solid rgba(20, 22, 28, .07);
+  background-color: rgba(20, 22, 28, .06);
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.mz-al.is-focused .mz-al-cov { box-shadow: 0 0 0 .16rem #16161A; }
+.mz-al-name {
+  display: block;
+  margin-top: .8rem;
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 600;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mz-al-sub {
+  display: block;
+  margin-top: .4rem;
+  font-size: calc(.9rem * var(--tsp));
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 骨架屏：与真行同网格、同行高 → 零跳版 ---------- */
+.mz-skeleton {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column-gap: 1.6rem;
+  grid-row-gap: .8rem;
+  padding: .4rem 0;
+  animation: mz-sk 1.4s ease-in-out infinite alternate;   /* 整块容器呼吸，禁止逐块 shimmer */
+}
+@keyframes mz-sk { from { opacity: .55; } to { opacity: 1; } }
+.mz-sk-row { display: flex; align-items: center; height: 6.2rem; padding: .8rem 1.2rem .8rem .8rem; }
+.mz-sk-cov {
+  width: 4.6rem; height: 4.6rem;
+  margin-right: 1.2rem;
+  flex: none;
+  border-radius: .6rem;
+  background: rgba(20, 22, 28, .07);
+}
+.mz-sk-meta { flex: 1 1 auto; min-width: 0; }
+.mz-sk-meta i { display: block; border-radius: .4rem; background: rgba(20, 22, 28, .07); }
+.mz-sk-l1 { height: 1.2rem; width: 34%; }
+.mz-sk-l2 { height: .9rem; width: 22%; margin-top: .5rem; background: rgba(20, 22, 28, .055) !important; }
+
+/* 追加中的 1 band 骨架 */
+.mz-more {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column-gap: 1.6rem;
+  grid-row-gap: .8rem;
+  animation: mz-sk 1.4s ease-in-out infinite alternate;
+}
+/* 到底 */
+.mz-end {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 3.2rem;
+  font-size: calc(.9rem * var(--tsp));
+  color: rgba(20, 22, 28, .6);
+}
+
+/* 追加失败的那一行：跨两列、居中。长得像行才能被方向键选中，
+   但不要去抢正常行的 6.2rem 高度 —— 它是提示，不是内容。 */
+.mz-more-retry {
+  justify-content: center;
+  height: 4.4rem;
+  font-size: calc(1.05rem * var(--tsp));
+  color: var(--ink-2);
+}
+
+/* ---------- 空态 / 错误 ---------- */
+.mz-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;      /* 不用 height:100%：内容比容器高时会被居中裁掉上头 */
+  padding: 3.2rem 2rem;
+  text-align: center;
+}
+.mz-empty > b { font-size: calc(1.8rem * var(--tsp)); font-weight: 600; color: var(--ink-1); }
+.mz-empty > span {
+  margin-top: .8rem;
+  max-width: 48rem;
+  font-size: calc(1.05rem * var(--tsp));
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.mz-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 3.2rem;
+  margin-top: 2.4rem;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+  background: #16161A;
+  color: #fff;
+  font-size: calc(1.05rem * var(--tsp));
+  font-weight: 600;
+}
+.mz-btn.is-focused { box-shadow: 0 0 0 .14rem rgba(255, 255, 255, .92), 0 0 0 .32rem #16161A; }
+
+.mz-hist { width: 48rem; max-width: 100%; margin-top: 2.4rem; text-align: left; }
+.mz-hist-h { font-size: calc(.9rem * var(--tsp)); color: var(--ink-3); margin-bottom: .8rem; }
+.mz-hist-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 4.4rem;
+  padding: 0 .8rem;
+  border-radius: 1rem;
+  background: transparent;
+  border: 0;
+  font-size: calc(1.25rem * var(--tsp));
+  color: var(--ink-1);
+}
+.mz-hist-row.is-focused { background: #fff; box-shadow: 0 0 0 .16rem #16161A; }
+.mz-hist-row .hi { width: 1.2rem; height: 1.2rem; margin-right: 1.2rem; color: var(--ink-3); flex: none; }
+.mz-hist-row .hi svg { width: 1.2rem; height: 1.2rem; }
+
+/* ---------- 底部渐隐：挂在 .mz-scroll 上，bottom:0 ---------- */
+.mz-fade {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 0;
+  height: 2.8rem;
+  z-index: 6;
+  pointer-events: none;
+  /* 前 38% 保持全透明，只在贴边的一小段里实下去：
+     否则 4.9 band 下最后一行几乎完整可见，会被从中间开始洗白，看着像「封面被擦掉半张」 */
+  background: linear-gradient(180deg, rgba(236, 236, 241, 0) 0%, rgba(236, 236, 241, 0) 38%, rgba(236, 236, 241, .98) 100%);
+  transition: opacity .18s var(--ease-soft);
+}
+.mz.is-end .mz-fade { opacity: 0; }
+
+/* ---------- dock：不引入第 3 个实心面 ----------
+   flex:none 的 .mz 直接子元素、.mz-scroll 的兄弟，不是 position:fixed。
+   左 padding .8rem 与结果行一致 → dock 封面落在列表封面的列线上
+   （4.6 − 4.0 = .6，4.0 居中即可抵消）。
+   封面 4.0 不要和行的 4.6 统一：差值是层级，同尺寸会让 dock 变成「第 31 行」。 */
+.mz-dock {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 6.4rem;
+  padding: 0 1.2rem 0 .8rem;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.mz-dock.is-hidden { display: none; }
+.mb-cover {
+  width: 4rem; height: 4rem;
+  margin-right: 1.2rem;
+  flex: none;
+  border-radius: .6rem;
+  border: 1px solid rgba(20, 22, 28, .07);
+  background-color: rgba(20, 22, 28, .06);
+}
+.mb-main { flex: 1 1 auto; min-width: 0; margin-right: 1.6rem; }
+.mb-title {
+  display: block;
+  font-size: calc(1.25rem * var(--tsp));
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mb-artist {
+  display: block;
+  margin-top: .4rem;
+  font-size: calc(1.05rem * var(--tsp));
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mb-transport { flex: none; display: flex; align-items: center; margin-right: 1.6rem; }
+.mb-btn {
+  width: 3.2rem; height: 3.2rem;
+  margin-right: .4rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-1);
+  background: transparent;
+  transition: background-color .12s var(--ease-soft), color .12s var(--ease-soft);
+}
+.mb-btn:last-child { margin-right: 0; }
+.mb-btn.is-main { width: 4.4rem; height: 4.4rem; }
+.mb-btn svg { width: 1.4rem; height: 1.4rem; }
+.mb-btn.is-main svg { width: 1.6rem; height: 1.6rem; }
+/* 黑底白图标 + 同色外扩环。不加外层白环 —— 那是第四种焦点语言。 */
+.mb-btn.is-focused,
+.mb-full.is-focused {
+  background: #16161A;
+  color: #fff;
+  box-shadow: 0 0 0 .16rem #16161A;
+}
+.mb-progress {
+  flex: none;
+  width: 16rem; height: .4rem;
+  margin-right: 1.2rem;
+  border-radius: 999px;
+  background: rgba(20, 22, 28, .16);   /* .12 在浅面板上只有 1.27:1，看不见 */
+  overflow: hidden;
+}
+.mb-progress i { display: block; height: .4rem; background: #16161A; }
+.mb-time {
+  flex: none;
+  margin-right: 1.2rem;
+  font-size: calc(1.05rem * var(--tsp));
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.mb-full {
+  width: 3.2rem; height: 3.2rem;
+  flex: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-1);
+  background: transparent;
+}
+.mb-full svg { width: 1.3rem; height: 1.3rem; }
+.mb-full.is-focused { background: #16161A; color: #fff; }
+
+/* ---------- 行操作抽屉：面板掀起来的一层 ---------- */
+.mz-menu {
+  position: absolute;
+  left: 1.6rem; right: 1.6rem;
+  bottom: 1.6rem;
+  z-index: 9;
+  padding: 1.2rem;
+  /* 四角都圆：抽屉 bottom:1.6rem 不贴面板底边，只圆上面两角会像
+     「被切掉一角的板」。它是一张浮起来的完整卡片，不是从底部抽出来的 sheet。 */
+  border-radius: 1.9rem;
+  background: #EEEFF2;
+  border-top: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 -1.2rem 3rem rgba(4, 6, 10, .18);
+  animation: mz-up .16s var(--ease-soft);
+}
+.mz.has-dock .mz-menu { bottom: 8rem; }   /* 从 dock 上沿往上展开，dock 始终露出一部分 */
+/* 音源抽屉有 6 项，用行抽屉的 4.4rem 会一路顶到面板上沿、看起来像「换了一个整页」。
+   压到 3.6rem：仍在 3.2rem 的焦点目标底线之上，但能把上面半屏列表露出来。 */
+.mz-menu.is-src .mz-menu-item { height: 3.6rem; }
+@keyframes mz-up { from { transform: translateY(1.2rem); opacity: .4; } to { transform: none; opacity: 1; } }
+.mz-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 4.4rem;
+  padding: 0 1.4rem;
+  border-radius: 1rem;
+  font-size: calc(1.25rem * var(--tsp));
+  color: var(--ink-1);
+  background: transparent;
+  border: 0;
+}
+.mz-menu-item.is-focused { background: #fff; box-shadow: 0 0 0 .16rem #16161A; }
+/* 「未接入」：这个平台没有可用的音源。不给它降透明度，只降字色 ——
+   透明度会让整项（含右侧尾巴）一起变淡，尾巴本来就已经很轻了。 */
+.mz-menu-item.is-off { color: rgba(20, 22, 28, .44); }
+.mz-menu-item .mi-tail { margin-left: auto; font-size: calc(.9rem * var(--tsp)); color: var(--ink-3); }
+/* 不加遮罩层：把 .mz 的内容下沉一级就够了 */
+.mz.has-menu .mz-head,
+.mz.has-menu .mz-scroll,
+.mz.has-menu .mz-dock { opacity: .55; pointer-events: none; }
+
+
+/* ============================================================================
+   v5 · 质感层（玻璃 / 层次 / 焦点）
+   ----------------------------------------------------------------------------
+   上一版为了省掉一次全屏模糊，把面板压成了不透明实色。代价是一整块白纸浮在
+   纯黑上：没有材质、没有厚度、没有边缘光，观感就是「网页套了个圆角」。
+   真机 WebView 是 Chrome 110，backdrop-filter 可用，这里按玻璃重做。
+
+   顺序很重要：
+     1. 先给页面铺有颜色的深底 —— 玻璃得有东西可透，纯黑透了还是黑；
+     2. 面板做半透明 + 模糊 + 顶高光 + 双层投影（厚度靠两层投影，不是一层大的）；
+     3. 焦点从「纯黑硬框」换成「白卡 + 细环 + 极浅投影」，环仍走 inset。
+
+   性能：整屏只有面板这一处 backdrop-filter。抽屉不再叠 blur（它背后就是面板，
+   模糊它没有信息增量，只是多一层合成）。
+   ============================================================================ */
+
+/* ---------- 1. 页面底：光晕 + 深色渐变 ---------- */
+#screen-music::before {
+  content: '';
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(56% 48% at 12% 2%, rgba(96, 132, 255, .34), rgba(96, 132, 255, 0) 70%),
+    radial-gradient(50% 46% at 92% 96%, rgba(255, 108, 166, .22), rgba(255, 108, 166, 0) 70%),
+    radial-gradient(42% 38% at 64% 14%, rgba(110, 240, 224, .12), rgba(110, 240, 224, 0) 72%),
+    linear-gradient(158deg, #0b0d14 0%, #11151d 54%, #08090d 100%);
+}
+
+/* ---------- 2. 面板：玻璃本体 ---------- */
+.mz {
+  border-radius: 2.2rem;
+  border: 1px solid rgba(255, 255, 255, .5);
+  background: linear-gradient(178deg, rgba(255, 255, 255, .84) 0%, rgba(244, 245, 249, .78) 100%);
+  -webkit-backdrop-filter: blur(34px) saturate(1.7);
+  backdrop-filter: blur(34px) saturate(1.7);
+  box-shadow:
+    inset 0 .1rem 0 rgba(255, 255, 255, .92),
+    inset 0 -.1rem 0 rgba(255, 255, 255, .3),
+    0 3.6rem 9rem rgba(0, 0, 0, .5),
+    0 1rem 2.4rem rgba(0, 0, 0, .28);
+}
+
+/* ---------- 3. 搜索框：内凹玻璃 ---------- */
+.mz-search {
+  background: rgba(255, 255, 255, .72);
+  border: 0;
+  box-shadow:
+    inset 0 .1rem .2rem rgba(20, 22, 28, .07),
+    0 0 0 1px rgba(20, 22, 28, .07);
+}
+.mz-search.is-focused {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 .16rem #16161A,
+    0 .8rem 2rem rgba(8, 10, 16, .16);
+}
+
+/* ---------- 4. 分类胶囊 ---------- */
+.mz-chip {
+  border: 0;
+  background: rgba(255, 255, 255, .6);
+  box-shadow: 0 0 0 1px rgba(20, 22, 28, .08);
+}
+.mz-chip.is-on {
+  background: #16161A;
+  color: #fff;
+  box-shadow: 0 .4rem 1.4rem rgba(8, 10, 16, .26);
+}
+.mz-chip.is-focused {
+  box-shadow:
+    inset 0 0 0 .14rem #16161A,
+    0 .4rem 1.2rem rgba(8, 10, 16, .14);
+}
+.mz-chip.is-on.is-focused {
+  box-shadow:
+    inset 0 0 0 .14rem rgba(255, 255, 255, .95),
+    0 .4rem 1.6rem rgba(8, 10, 16, .32);
+}
+.mz-src.is-focused {
+  box-shadow:
+    inset 0 0 0 .14rem #16161A,
+    0 .4rem 1.2rem rgba(8, 10, 16, .14);
+}
+
+/* ---------- 5. 歌曲行 ---------- */
+.mz-song {
+  height: 6.4rem;
+  padding: .8rem 1.2rem .8rem .8rem;
+  border-radius: 1.3rem;
+  transition: background-color .13s ease-out, box-shadow .13s ease-out;
+}
+/* 卡片化，但环保持 inset：.mz-body 的 overflow-x:hidden 让两轴都成了裁剪盒。
+   外投影只给 1.4rem，远小于过去被裁出硬线的那个量级。 */
+.mz-song.is-focused {
+  background: rgba(255, 255, 255, .97);
+  box-shadow:
+    inset 0 0 0 .18rem #16161A,
+    0 .5rem 1.4rem rgba(8, 10, 16, .13);
+}
+
+/* ---------- 6. 封面：唯一允许「有厚度」的小块 ---------- */
+.mz-cov {
+  width: 4.8rem;
+  height: 4.8rem;
+  border: 0;
+  border-radius: .9rem;
+  background-color: #1e222b;
+  background-image: linear-gradient(142deg, #3a4153 0%, #1a1e26 100%);
+  box-shadow:
+    0 .2rem .6rem rgba(8, 10, 16, .18),
+    inset 0 0 0 1px rgba(255, 255, 255, .09);
+}
+/* 占位图标原来继承 --ink-3（深色），深底上等于隐形 */
+.mz-cov svg { color: rgba(255, 255, 255, .5); opacity: 1; }
+.mz-cov.has-pic { background-image: none; }
+
+/* ---------- 7. 播放条：面板里的一条独立玻璃 ---------- */
+.mz-dock {
+  height: 6.8rem;
+  margin-top: .6rem;
+  padding: 0 1.2rem 0 .8rem;
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, .62);
+  box-shadow:
+    inset 0 .1rem 0 rgba(255, 255, 255, .9),
+    0 .2rem .8rem rgba(8, 10, 16, .06),
+    0 0 0 1px rgba(20, 22, 28, .05);
+}
+.mb-progress {
+  border-radius: 999px;
+  background: rgba(20, 22, 28, .13);
+}
+.mb-progress i {
+  height: .4rem;
+  border-radius: 999px;
+  background: #16161A;
+}
+
+/* ---------- 8. 抽屉：浮起来的完整卡片（不叠 blur） ---------- */
+.mz-menu {
+  border-radius: 1.7rem;
+  background: rgba(251, 251, 253, .975);
+  box-shadow:
+    0 2.6rem 7rem rgba(0, 0, 0, .46),
+    0 0 0 1px rgba(255, 255, 255, .55),
+    inset 0 .1rem 0 #fff;
+}
+.mz-menu-item {
+  border-radius: 1rem;
+  transition: background-color .12s ease-out, box-shadow .12s ease-out;
+}
+.mz-menu-item.is-focused {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 .16rem #16161A,
+    0 .4rem 1.2rem rgba(8, 10, 16, .12);
+}
+
+/* ---------- 9. 列表底部渐隐：跟着玻璃色走，不是洗白 ---------- */
+.mz-fade {
+  height: 3rem;
+  background: linear-gradient(180deg,
+    rgba(250, 250, 252, 0) 0%,
+    rgba(250, 250, 252, 0) 34%,
+    rgba(248, 248, 251, .88) 100%);
+}
+
+/* ---------- 10. 骨架屏跟着新行高 ---------- */
+.mz-sk-row { height: 6.4rem; padding: .8rem 1.2rem .8rem .8rem; }
+.mz-sk-cov { width: 4.8rem; height: 4.8rem; border-radius: .9rem; }
+
+/* 抽屉打开时，被压暗的头部/列表用滤镜而不是 opacity：
+   opacity 会把背后的玻璃也一起透出来，观感是「两层半透明糊在一起」。 */
+.mz.has-menu .mz-head,
+.mz.has-menu .mz-scroll,
+.mz.has-menu .mz-dock {
+  opacity: .42;
+}
+
+/* ============================================================================
+   v5.1 · 玻璃精修
+   ----------------------------------------------------------------------------
+   v5 装上去之后仍然「像贴了一张白纸」，原因是白色占到 84%，背后那层彩色光晕
+   被压到只剩 16% —— 玻璃里什么都没有，看起来就还是一块不透明板。
+   这一轮把白色降下来、底色提上去，并补一层极淡噪点（大面积渐变必然 banding，
+   噪点是唯一便宜的解）。焦点环从「单层粗黑」改成「黑环内侧包一层白」，
+   近看是描边，远看仍然一眼能认出焦点。
+   ============================================================================ */
+
+/* 面板：留出光晕的通道 */
+.mz {
+  left: 7.2rem;
+  right: 7.2rem;
+  border-radius: 2.4rem;
+  background: linear-gradient(178deg, rgba(255, 255, 255, .74) 0%, rgba(243, 244, 249, .67) 100%);
+  -webkit-backdrop-filter: blur(40px) saturate(1.9);
+  backdrop-filter: blur(40px) saturate(1.9);
+  border: 1px solid rgba(255, 255, 255, .58);
+  box-shadow:
+    inset 0 .1rem 0 rgba(255, 255, 255, .95),
+    inset 0 -.1rem 0 rgba(255, 255, 255, .22),
+    0 3.6rem 9rem rgba(0, 0, 0, .5),
+    0 1rem 2.4rem rgba(0, 0, 0, .3);
+}
+
+/* 底：光晕提亮，再压一层 3.5% 的噪点 —— 渐变不再是「一条条色带」 */
+#screen-music::before {
+  background:
+    radial-gradient(58% 52% at 10% -4%, rgba(112, 146, 255, .52), rgba(112, 146, 255, 0) 68%),
+    radial-gradient(52% 50% at 94% 100%, rgba(255, 110, 168, .34), rgba(255, 110, 168, 0) 68%),
+    radial-gradient(44% 40% at 62% 10%, rgba(108, 240, 226, .18), rgba(108, 240, 226, 0) 70%),
+    linear-gradient(158deg, #0a0c12 0%, #10141c 54%, #07080c 100%);
+}
+#screen-music::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- 1b. 页面墙：和放映厅 / 云盘同一面磨砂剧照墙 ----------
+   音乐页原来只有一层「色晕 + 深色渐变」，跟首页下滑后、放映厅那两面剧照墙
+   不是一套东西。这里把 .mz-wall（原来是个没样式的空 div）用起来，
+   参数与 .hall-wall / .drive-wall 完全一致；色晕层（#screen-music::before）
+   留着当兜底，噪点层（::after）仍然压在墙上面。 */
+#screen-music > .mz-wall {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  filter: blur(52px) saturate(1.22) brightness(.44);
+  transform: scale(1.18);
+}
+#screen-music > .mz-wall.is-thumb {
+  /* 缩图里已经烘了模糊，这里只补压暗 */
+  filter: brightness(.44);
+  transform: translateZ(0);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+body[data-fx="low"] #screen-music > .mz-wall {
+  filter: none !important;
+  transform: none !important;
+  background-color: #0b0d14 !important;
+}
+/* 2026-10-30 与首页对齐：原来 blur(52px) brightness(.44) 把音乐页磨砂墙
+   糊成灰雾、还压暗一档，和首页下滑后的透亮磨砂完全是两个观感。
+   只保留和首页完全相同的那两条，不补 brightness。 */
+body[data-fx="high"] #screen-music > .mz-wall.is-thumb {
+  -webkit-filter: blur(10px) saturate(1.15);
+  filter: blur(10px) saturate(1.15);
+  transform: translateZ(0) scale(1.04);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* 2026-10-30：音乐页的磨砂墙不再分主题（原来浅色主题把它提亮到 1.86、
+   降饱和到 .52，再给一块 #f1f3f8 的白底）。现在浅色主题的页面底、磨砂墙、
+   面板都是深色那套，这条浅色覆盖删掉。 */
+
+/* 焦点：黑环里包一层白，看起来是「描边」而不是「涂了一圈墨」 */
+.mz-song.is-focused {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 .16rem #16161A,
+    inset 0 0 0 .3rem rgba(255, 255, 255, .92),
+    0 .6rem 1.8rem rgba(8, 10, 16, .16);
+}
+.mz-chip.is-focused,
+.mz-src.is-focused,
+.mz-btn.is-focused {
+  box-shadow:
+    inset 0 0 0 .14rem #16161A,
+    inset 0 0 0 .28rem rgba(255, 255, 255, .92),
+    0 .4rem 1.2rem rgba(8, 10, 16, .14);
+}
+
+/* 渐隐：别再把最后一行洗成白色，轻微雾化就够 */
+.mz-fade {
+  background: linear-gradient(180deg,
+    rgba(246, 247, 251, 0) 0%,
+    rgba(246, 247, 251, 0) 42%,
+    rgba(244, 245, 250, .74) 100%);
+}
+
+/* ============================================================================
+   v5.2 · 压掉「水泥灰」，把焦点从粗黑框里救出来
+   ----------------------------------------------------------------------------
+   两个具体问题：
+   1. 74% 白叠在深底上，玻璃出来的是一块 #D0D2D8 的水泥灰 —— 既不透也不亮。
+      解法不是加白（那就不透了），是让模糊本身变亮：brightness 提亮被模糊的底色，
+      白降到 58%，色彩和亮度同时拿到。
+   2. 焦点环 1.9px 纯黑在白卡上就是「涂了一圈墨」。降到 1.3px + 一层柔投影，
+      从「框」变成「浮起来的卡片边缘」；远场识别靠白卡与灰底的明度差。
+   ============================================================================ */
+
+.mz {
+  background: linear-gradient(178deg, rgba(255, 255, 255, .58) 0%, rgba(240, 242, 249, .52) 100%);
+  -webkit-backdrop-filter: blur(46px) saturate(2.1) brightness(1.1);
+  backdrop-filter: blur(46px) saturate(2.1) brightness(1.1);
+  border-color: rgba(255, 255, 255, .62);
+}
+
+.mz-song.is-focused {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 .12rem rgba(22, 22, 26, .92),
+    0 1rem 2.4rem rgba(8, 10, 16, .2),
+    0 .2rem .6rem rgba(8, 10, 16, .1);
+}
+
+/* 面板里的次级块（搜索框/播放条）不要比面板更「实」：
+   它们已经是玻璃上的一块玻璃，再叠不透明白就成了补丁。 */
+.mz-search {
+  background: rgba(255, 255, 255, .66);
+}
+.mz-dock {
+  background: rgba(255, 255, 255, .5);
+}
+
+/* ============================================================================
+   v5.3 · 奶白玻璃（定稿值）
+   ----------------------------------------------------------------------------
+   v5.2 把白降到 58%，结果面板整片发灰 —— 因为光晕只在两个角落，面板主体背后
+   是纯深色，透上来就是水泥。玻璃要「亮」和「透」同时成立，只能动模糊本身：
+   brightness 把深底提亮到中灰，白色再压 80%，最终得到带一点冷色流动的奶白，
+   而不是靠堆白堆成一块死板。
+
+   数值是这么定的：暗区 ≈ 0.80×255 + 0.20×(24,30,42) = #D1D6DC，
+   光晕区 ≈ #DEE7F9。两者差 12 级亮度，看得出有东西在玻璃后面走，
+   又不会花到影响读字（正文 #16161A 在其上仍 >11:1）。
+   ============================================================================ */
+
+.mz {
+  background: linear-gradient(178deg, rgba(255, 255, 255, .82) 0%, rgba(246, 247, 251, .76) 100%);
+  -webkit-backdrop-filter: blur(46px) saturate(1.6) brightness(1.5);
+  backdrop-filter: blur(46px) saturate(1.6) brightness(1.5);
+  border-color: rgba(255, 255, 255, .7);
+  box-shadow:
+    inset 0 .1rem 0 rgba(255, 255, 255, .96),
+    inset 0 -.1rem 0 rgba(255, 255, 255, .3),
+    0 3.6rem 9rem rgba(0, 0, 0, .52),
+    0 1rem 2.4rem rgba(0, 0, 0, .3);
+}
+
+.mz-search {
+  background: rgba(255, 255, 255, .78);
+}
+.mz-dock {
+  background: rgba(255, 255, 255, .6);
+}
+
+/* ============================================================================
+   v5.4 · 细节收口
+   ----------------------------------------------------------------------------
+   1. 网易云有一部分歌用的是「白底 + 小音符」的默认封面，在浅玻璃上完全没有边界，
+      看起来像图片没加载出来。给封面补一圈 10% 的深色内描边，白图才有轮廓。
+   2. 播放条的按钮和进度条在 6.8rem 高的 bar 里偏小，轨道还被我在 v5 里调浅了
+      （.16 → .13），一并补回来。
+   3. 底部渐隐太高，静止时会把最后一行洗成半截。压到 2.2rem。
+   ============================================================================ */
+
+.mz-cov {
+  box-shadow:
+    0 .2rem .6rem rgba(8, 10, 16, .18),
+    inset 0 0 0 1px rgba(20, 22, 28, .10);
+}
+
+.mb-btn {
+  width: 3.6rem;
+  height: 3.6rem;
+  color: #16161A;
+}
+.mb-btn svg { width: 1.7rem; height: 1.7rem; }
+.mb-btn.is-main {
+  width: 4.6rem;
+  height: 4.6rem;
+  background: rgba(22, 22, 26, .06);
+}
+.mb-btn.is-main svg { width: 1.9rem; height: 1.9rem; }
+.mb-progress {
+  background: rgba(20, 22, 28, .16);
+}
+.mb-time {
+  font-size: calc(1.1rem * var(--tsp));
+  color: #4A4A55;
+}
+
+.mz-fade {
+  height: 2.2rem;
+}
+
+/* 未选中的分类胶囊字色加深一档：白底灰字在玻璃上偏弱 */
+.mz-chip { color: #3A3A44; }
+
+/* ============================================================================
+   v5.5 · 光
+   ----------------------------------------------------------------------------
+   玻璃和塑料的差别不在透明度，在「有没有光」。这里补两件事：
+   1. 面板背景最上层压一道 135° 的白色斜光（玻璃的反射面），左上亮、右下收；
+   2. 页面背景加暗角 —— 四周压沉，视线自然收到面板上。
+   都走 background 多层，不新增伪元素，不碰层叠顺序。
+   ============================================================================ */
+
+.mz {
+  background:
+    linear-gradient(132deg, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, .12) 26%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(178deg, rgba(255, 255, 255, .82) 0%, rgba(246, 247, 251, .76) 100%);
+}
+
+#screen-music::before {
+  background:
+    radial-gradient(120% 120% at 50% 40%, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, .55) 100%),
+    radial-gradient(58% 52% at 10% -4%, rgba(112, 146, 255, .52), rgba(112, 146, 255, 0) 68%),
+    radial-gradient(52% 50% at 94% 100%, rgba(255, 110, 168, .34), rgba(255, 110, 168, 0) 68%),
+    radial-gradient(44% 40% at 62% 10%, rgba(108, 240, 226, .18), rgba(108, 240, 226, 0) 70%),
+    linear-gradient(158deg, #0a0c12 0%, #10141c 54%, #07080c 100%);
+}
+
+/* ============================================================================
+   v5.6 · 底部边缘
+   ----------------------------------------------------------------------------
+   列表滚到中间时最后一行必然是半截，这是滚动容器的事实。问题在于渐隐层用的是
+   #F4F5FA 这种「接近纯白」的色 —— 叠在玻璃上就成了白雾，半截行看起来像被白布
+   蒙住，比硬切还脏。改成跟面板同族的冷灰，并且压到 1.8rem，让它读作「滑出边缘」
+   而不是「被盖住」。再给滚动容器补 1rem 下内边距，滚到底时最后一行不再贴边。
+   ============================================================================ */
+
+.mz-fade {
+  height: 1.8rem;
+  background: linear-gradient(180deg,
+    rgba(232, 235, 242, 0) 0%,
+    rgba(232, 235, 242, 0) 46%,
+    rgba(232, 235, 242, .92) 100%);
+}
+
+.mz-body {
+  padding-bottom: 1rem;
+}
+
+/* ============================================================================
+   v5.7 · 让「最后一行完整」
+   ----------------------------------------------------------------------------
+   面板可视区大约 369px，行高 6.4rem(68.3) + 间距 .8rem(8.5) 时 5 行要 384px，
+   差 15px —— 于是永远露半行，再叠上渐隐就成了「被白布蒙住」。改回 6.2rem
+   (66.2)，5 行 373px，正好落在可视区里；下内边距同时收回，别再把行往下顶。
+   封面仍是 4.8rem，行内上下留 .7rem，不挤。
+   ============================================================================ */
+
+.mz-song {
+  height: 6.2rem;
+  padding: .7rem 1.2rem .7rem .8rem;
+}
+.mz-body {
+  padding-bottom: 0;
+}
+.mz-fade {
+  height: 1.4rem;
+}
+.mz-sk-row {
+  height: 6.2rem;
+  padding: .7rem 1.2rem .7rem .8rem;
+}
+
+/* ============================================================================
+   v5.8 · 播放条出现时的那半行
+   ----------------------------------------------------------------------------
+   dock 一出来，列表可视区少 7.4rem，最后一行必然留半截贴在播放条上沿。
+   把渐隐在 has-dock 时加高到 2.6rem，让它整行淡出 —— 读作「滑到播放条下面」，
+   而不是「被播放条切断」。顺带把 dock 里的歌名收小一档：它是当前播放的信息条，
+   不该和列表里的歌名同等音量（否则整页有两个主角）。
+   ============================================================================ */
+
+.mz.has-dock .mz-fade {
+  height: 2.6rem;
+}
+
+.mb-title {
+  font-size: calc(1.32rem * var(--tsp));
+}
+.mb-artist {
+  font-size: calc(1rem * var(--tsp));
+}
+
+/* ============================================================================
+   v5.9 · 抽屉回到「一张卡片」
+   ----------------------------------------------------------------------------
+   抽屉是 left/right:1.6rem 的整宽块 —— 5 行文字横铺 890px，右边全空，
+   看上去像一块误铺的白板，比没有还差。收成 34rem 的卡片贴右下角：
+   和播放条同一侧、同宽量级，像「从这张行上翻出来的一叠操作」。
+   ============================================================================ */
+
+.mz-menu {
+  left: auto;
+  right: 1.6rem;
+  width: 34rem;
+  padding: 1rem;
+}
+.mz-menu-item {
+  height: 4.4rem;
+  padding: 0 1.4rem;
+  font-size: calc(1.35rem * var(--tsp));
+}
+.mz-menu.is-src .mz-menu-item {
+  height: 3.9rem;
+}
+/* 抽屉内第一项与顶边、最后一项与底边各留一点，别贴死 */
+.mz-menu::after {
+  content: '';
+  display: block;
+  height: .2rem;
+}
+
+/* ============================================================================
+   v5.10 · 抽屉标题
+   ----------------------------------------------------------------------------
+   抽屉盖住的就是它所属的那一行。补一行标题，用户才知道这叠操作说的是哪首；
+   歌手用 400 灰一档跟在后面，不抢标题。音源抽屉的说明太长，走第二行。
+   ============================================================================ */
+
+.mi-head {
+  padding: .3rem 1.4rem .9rem;
+  font-size: calc(1.15rem * var(--tsp));
+  font-weight: 600;
+  line-height: 1.4;
+  color: rgba(20, 22, 28, .66);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mi-head em {
+  font-style: normal;
+  font-weight: 400;
+  margin-left: .7rem;
+  font-size: calc(.95rem * var(--tsp));
+  color: rgba(20, 22, 28, .4);
+}
+.mi-head em.mi-note {
+  display: block;
+  margin: .25rem 0 0;
+  font-size: calc(.92rem * var(--tsp));
+  white-space: normal;
+}
+
+/* ============================================================================
+   v6 · 收紧尺度（约 0.7 倍）+ 三列 + 干掉底部那条横带
+   ----------------------------------------------------------------------------
+   1. 上一版尺寸是按「远场 3m」定的，实际摆在电视前面看就是太大、一屏只放得下
+      10 条。整体按 0.7 收：行高 6.2→4.4、封面 4.8→3.4、歌名 1.5→1.06。
+      面板同时把四周留白从 7.2rem 收到 5.6rem，让内容区更宽。
+   2. 两列改三列。行宽 26rem 时歌名还能放 19 个字，够用。
+   3. 底部那条横线是 .mz-fade 这个实体渐变条 —— 空态/加载态里它没有滚动内容可
+      盖，就变成一条横带浮在面板上。改成给 .mz-body 上 mask：有内容时边缘自然
+      淡出，滚到底（is-end）时把 mask 摘掉，空态就彻底没有那条线。
+   ============================================================================ */
+
+/* ---------- 面板与头部 ---------- */
+.mz {
+  left: 5.6rem;
+  right: 5.6rem;
+  top: 7.6rem;
+  bottom: 3.2rem;
+  padding: 1.1rem;
+  border-radius: 2rem;
+}
+.mz-search {
+  height: 3.4rem;
+  padding: 0 1.2rem;
+  border-radius: 1rem;
+}
+.mz-stext {
+  font-size: calc(.95rem * var(--tsp));
+}
+.mz-sico svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.mz-chip {
+  height: 2.5rem;
+  padding: 0 1.15rem;
+  margin-right: .6rem;
+  font-size: calc(.82rem * var(--tsp));
+}
+.mz-src {
+  height: 2.5rem;
+  padding: 0 1rem;
+  font-size: calc(.82rem * var(--tsp));
+  border-radius: .9rem;
+}
+.mz-src-name {
+  font-size: calc(.82rem * var(--tsp));
+}
+.mz-src-caret svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ---------- 列表：三列、0.7 倍 ---------- */
+.mz-grid.is-song {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-column-gap: 1.2rem;
+  grid-row-gap: .45rem;
+  padding: .3rem 0;
+}
+.mz-song {
+  height: 4.4rem;
+  padding: .45rem .8rem .45rem .5rem;
+  border-radius: 1rem;
+}
+.mz-song.is-focused {
+  box-shadow:
+    inset 0 0 0 .12rem rgba(22, 22, 26, .92),
+    0 .6rem 1.6rem rgba(8, 10, 16, .18);
+}
+.mz-cov {
+  width: 3.4rem;
+  height: 3.4rem;
+  margin-right: .9rem;
+  border-radius: .7rem;
+}
+.mz-cov svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.mz-name {
+  font-size: calc(1.06rem * var(--tsp));
+  line-height: 1.25;
+}
+.mz-sub {
+  margin-top: .25rem;
+  font-size: calc(.8rem * var(--tsp));
+  line-height: 1.3;
+}
+.mz-dur {
+  font-size: calc(.8rem * var(--tsp));
+}
+.mz-src-tag {
+  font-size: calc(.7rem * var(--tsp));
+  margin-top: .2rem;
+}
+.mz-end {
+  height: 2.6rem;
+  font-size: calc(.8rem * var(--tsp));
+}
+
+/* ---------- 底部：mask 取代实体渐隐条 ---------- */
+.mz-body {
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 calc(100% - 2.4rem), rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 calc(100% - 2.4rem), rgba(0, 0, 0, 0) 100%);
+}
+/* 到底了就不该再淡出；空态/加载态也走这一条，于是那条横带彻底消失 */
+.mz.is-end .mz-body {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.mz-fade {
+  display: none;
+}
+
+/* ---------- 播放条 ---------- */
+.mz-dock {
+  height: 5.2rem;
+  margin-top: .4rem;
+  padding: 0 .9rem 0 .6rem;
+  border-radius: 1.1rem;
+}
+.mb-cover {
+  width: 3.4rem;
+  height: 3.4rem;
+  margin-right: .9rem;
+  border-radius: .5rem;
+}
+.mb-title {
+  font-size: calc(.98rem * var(--tsp));
+  line-height: 1.25;
+}
+.mb-artist {
+  font-size: calc(.76rem * var(--tsp));
+}
+.mb-btn {
+  width: 2.9rem;
+  height: 2.9rem;
+  margin-right: .25rem;
+}
+.mb-btn svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.mb-btn.is-main {
+  width: 3.7rem;
+  height: 3.7rem;
+}
+.mb-btn.is-main svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.mb-progress {
+  width: 12rem;
+  height: .32rem;
+  margin-right: .9rem;
+}
+.mb-progress i {
+  height: .32rem;
+}
+.mb-time {
+  font-size: calc(.82rem * var(--tsp));
+  margin-right: .9rem;
+}
+.mb-full {
+  width: 2.7rem;
+  height: 2.7rem;
+}
+.mb-full svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.mb-main {
+  margin-right: 1rem;
+}
+.mb-transport {
+  margin-right: 1rem;
+}
+
+/* 播放条上的焦点必须显眼：它和列表行不在一套视觉里，靠背景色不够 */
+.mb-btn.is-focused,
+.mb-full.is-focused {
+  background: #fff;
+  color: #16161A;
+  box-shadow:
+    inset 0 0 0 .12rem #16161A,
+    0 .3rem .9rem rgba(8, 10, 16, .18);
+}
+
+/* ---------- 抽屉跟着收一点，但保持好读 ---------- */
+.mz-menu {
+  width: 30rem;
+  padding: .9rem;
+  border-radius: 1.5rem;
+}
+.mz-menu-item {
+  height: 3.9rem;
+  padding: 0 1.2rem;
+  font-size: calc(1.15rem * var(--tsp));
+}
+.mz-menu.is-src .mz-menu-item {
+  height: 3.4rem;
+}
+.mi-head {
+  padding: .25rem 1.2rem .7rem;
+  font-size: calc(1rem * var(--tsp));
+}
+.mi-head em {
+  font-size: calc(.85rem * var(--tsp));
+}
+.mi-head em.mi-note {
+  font-size: calc(.8rem * var(--tsp));
+}
+
+/* ============================================================================
+   v7 · 全屏歌词页 + 翻唱分组
+   ----------------------------------------------------------------------------
+   全屏页之前只有「唱片 + 歌词 + 一个返回键」：背景压得几乎全黑（封面氛围完全
+   看不见）、切歌要退回列表页、进度时间全无。这一版：
+   1. 氛围墙提亮 —— blur 里的 brightness 从 .45 提到 .62，遮罩减淡，
+      封面的颜色终于能透出来当背景光；
+   2. 底部加一条和列表页播放条同材质的玻璃控制条：
+      上一首 / 播放暂停 / 下一首 + 进度 + 时间。深色页面用深玻璃，别照抄浅色；
+   3. 焦点落点改成播放键（看歌词时最常按的），返回键继续兜底遥控 back；
+   4. 列表页翻唱分组：原唱排完后插一行「以下 N 首为翻唱 / 其他版本」，
+      翻唱行右栏标「翻唱」。
+   ============================================================================ */
+
+/* ---------- 氛围墙：让封面的颜色透出来 ---------- */
+.lc2-wall {
+  filter: blur(52px) saturate(1.35) brightness(.8);
+}
+.lc2-veil {
+  background:
+    linear-gradient(180deg, rgba(8, 8, 12, .2) 0%, rgba(8, 8, 12, .12) 46%, rgba(6, 6, 10, .66) 100%),
+    radial-gradient(120% 96% at 26% 46%, rgba(8, 8, 12, .22) 0%, rgba(8, 8, 12, .62) 66%, rgba(6, 6, 10, .92) 100%);
+}
+
+/* ---------- 顶部信息：更大更清楚 ---------- */
+.lc2-head { top: 7.5%; }
+.lc2-name {
+  font-size: calc(1.9rem * var(--tsp));
+  letter-spacing: .02em;
+}
+.lc2-artist {
+  margin-top: .55rem;
+  font-size: calc(.95rem * var(--tsp));
+  color: rgba(255, 255, 255, .58);
+}
+
+/* ---------- 歌词：当前行更亮，非当前行退后 ---------- */
+.lc-line {
+  padding: .62rem 0;
+  font-size: calc(1.5rem * var(--tsp));
+  color: rgba(255, 255, 255, .38);
+}
+.lc-line.is-on {
+  color: #fff;
+  text-shadow: 0 0 2.4rem rgba(255, 255, 255, .28);
+}
+
+/* ---------- 底部控制条 ---------- */
+.lc2-bar {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 4.6%;
+  height: 5.2rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  padding: 0 1.3rem;
+  border-radius: 1.4rem;
+  background: linear-gradient(178deg, rgba(30, 33, 46, .58) 0%, rgba(18, 20, 30, .52) 100%);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  backdrop-filter: blur(30px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, .1);
+  box-shadow:
+    inset 0 .1rem 0 rgba(255, 255, 255, .1),
+    0 1.6rem 4rem rgba(0, 0, 0, .45);
+}
+.lc-btn {
+  flex: none;
+  width: 3.4rem;
+  height: 3.4rem;
+  margin-right: .7rem;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, .08);
+  color: rgba(255, 255, 255, .86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color .13s ease-out, box-shadow .13s ease-out;
+}
+.lc-btn svg { width: 1.4rem; height: 1.4rem; }
+.lc-btn.is-main {
+  width: 4rem;
+  height: 4rem;
+  margin-right: 1rem;
+  background: #fff;
+  color: #10121a;
+}
+.lc-btn.is-main svg { width: 1.6rem; height: 1.6rem; }
+.lc-btn.is-focused {
+  background: #fff;
+  color: #10121a;
+  box-shadow:
+    inset 0 0 0 .12rem rgba(16, 18, 26, .9),
+    0 .3rem 1.2rem rgba(0, 0, 0, .4);
+}
+.lc-btn.is-main.is-focused {
+  box-shadow:
+    inset 0 0 0 .12rem rgba(16, 18, 26, .9),
+    0 0 0 .22rem rgba(255, 255, 255, .35),
+    0 .3rem 1.4rem rgba(0, 0, 0, .45);
+}
+.lc2-track {
+  flex: 1 1 auto;
+  height: .34rem;
+  margin: 0 1.1rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  overflow: hidden;
+}
+.lc2-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff;
+  transition: width .24s linear;
+}
+.lc2-time {
+  flex: none;
+  font-size: calc(.86rem * var(--tsp));
+  color: rgba(255, 255, 255, .6);
+  font-variant-numeric: tabular-nums;
+}
+.lc2-time b {
+  font-weight: 600;
+  color: rgba(255, 255, 255, .92);
+}
+
+/* 返回键不再用默认落点，样式微调与控制条呼应 */
+.lc-back.is-focused {
+  box-shadow:
+    inset 0 0 0 .12rem rgba(16, 18, 26, .9),
+    0 0 0 .22rem rgba(255, 255, 255, .35);
+}
+
+/* ---------- 列表页：翻唱分组 ---------- */
+.mz-div {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem .2rem .55rem;
+  font-size: calc(.8rem * var(--tsp));
+  color: rgba(20, 22, 28, .5);
+  letter-spacing: .04em;
+}
+.mz-div::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(20, 22, 28, .12);
+}
+.mz-src-tag.is-dim { color: rgba(20, 22, 28, .42); }
+/* ============================ 全屏歌词 ============================
+   左边一张一直在转的胶片，胶片圆心就是封面；右边歌词居中跟着走，顶上歌名歌手。
+   除此以外什么都不放 —— 进度条、时长、多余按钮都去掉了，遥控器只留一个返回。
+   ============================================================== */
+
+.overlay.is-lyric {
+  display: block;
+  background: #08080a;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.lc2-wall {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(46px) saturate(.85) brightness(.45);
+  transform: scale(1.2);
+}
+.lc2-veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: radial-gradient(120% 92% at 24% 50%, rgba(8, 8, 10, .52) 0%, rgba(8, 8, 10, .9) 64%, #08080a 100%);
+}
+.lc2-left {
+  position: absolute;
+  left: 9%;
+  top: 50%;
+  width: 34rem;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+.lc2-disc {
+  position: relative;
+  width: 34rem;
+  height: 34rem;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .06) 0, rgba(255, 255, 255, .06) 1px, rgba(255, 255, 255, 0) 1px, rgba(255, 255, 255, 0) 4px),
+    radial-gradient(circle at 50% 50%, #1e1e22 0%, #0c0c0e 58%, #191920 100%);
+  box-shadow: 0 3rem 7rem rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(255, 255, 255, .08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: lc2-spin 22s linear infinite;
+}
+.lc2-disc.is-paused { animation-play-state: paused; }
+@keyframes lc2-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.lc2-art {
+  position: relative;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  background-color: #1a1a1e;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  box-shadow: 0 0 0 .55rem rgba(0, 0, 0, .55), 0 0 0 .72rem rgba(255, 255, 255, .05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, .22);
+}
+.lc2-art svg { width: 3.4rem; height: 3.4rem; }
+.lc2-art.has-pic svg { display: none; }
+/* 圆心那个轴孔 */
+.lc2-art::after {
+  content: '';
+  position: absolute;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #0a0a0c;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .14);
+}
+.lc2-right {
+  position: absolute;
+  left: 48%;
+  right: 7%;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+}
+.lc2-head { position: absolute; top: 9%; left: 0; right: 0; }
+.lc2-name {
+  font-size: calc(2.3rem * var(--tsp));
+  font-weight: 700;
+  line-height: 1.24;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lc2-artist { margin-top: .7rem; font-size: calc(1.05rem * var(--tsp)); color: rgba(255, 255, 255, .5); }
+.lc2-lyr {
+  position: absolute;
+  top: 24%;
+  right: 0;
+  bottom: 11%;
+  left: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+}
+.lc-scroll {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  transition: transform .46s var(--ease-soft);
+  will-change: transform;
+  text-align: center;
+}
+.lc-line {
+  padding: .72rem 0;
+  font-size: calc(1.55rem * var(--tsp));
+  line-height: 1.42;
+  color: rgba(255, 255, 255, .32);
+  transition: color .3s var(--ease-soft), transform .3s var(--ease-soft);
+}
+.lc-line.is-on {
+  color: #fff;
+  font-weight: 700;
+  transform: scale(1.03);
+}
+/* 遥控器唯一的出口：角落里一个小圆钮，不抢戏 */
+.lc-back {
+  position: absolute;
+  right: 2.6rem;
+  top: 2.6rem;
+  z-index: 3;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, .5);
+  background: rgba(255, 255, 255, .08);
+  transition: background .16s var(--ease-soft), color .16s var(--ease-soft), transform .16s var(--ease-soft);
+}
+.lc-back svg { width: 1.3rem; height: 1.3rem; }
+.lc-back.is-focused {
+  background: #fff;
+  color: #101013;
+  transform: scale(1.08);
+}
+
+/* ============================================================================
+   v8 · 全屏歌词页 = 纯净胶片唱机
+   ----------------------------------------------------------------------------
+   用户拍板：底部控制条和返回按钮全部拿掉，出口只有遥控返回键；
+   复刻经典胶片唱机页 —— 封面颜色铺满整个背景、左边黑胶 + 白色唱臂、
+   右边一列歌词；歌名/歌手对齐在歌词列正上方，而不是屏幕正中。
+   ⚠ 必须放在文件末尾：上面「全屏歌词」旧段的同名规则会按层叠顺序赢过 v7，
+     之前背景调不亮就是吃了这个亏。
+   ============================================================================ */
+
+/* ---------- 背景：整面都是封面衍生的氛围色 ----------
+   2026-10-30：用户反馈「全屏歌词背景太暗」。原先是 brightness(.82) 再压一层
+   0.34~0.60 的黑纱，两层叠起来把封面色氛吃掉大半。现在壁纸轻微提亮、黑纱减半，
+   画面整体亮一档；歌词本身是灰阶（当前行 #E4E4E9），对比度仍然够。 */
+.lc2-wall {
+  /* 2026-10-30：完整模式下歌词页「非常卡」的主要来源就在这两层背景上。
+     这是一张铺满全屏的位图，挂着 blur(64px) + scale(1.25)：只要它没有被提升成
+     独立合成层，上面任何一点动静（底部律动画布每帧重绘、唱片每帧旋转、歌词行
+     位移）都会把它一起纳入重绘区，于是 64px 的全屏模糊被逐帧重算 —— 老内核上
+     一帧就是几十毫秒。
+     translateZ(0) 把它钉成纹理层：模糊只在封面换图时算一次，之后每帧只做合成。
+     模糊半径同时收到 44px：源图本来就是 canvas 预糊过的位图，44px 已经糊到看不出
+     细节，省下来的是一次性栅格化的时间和纹理内存。 */
+  filter: blur(44px) saturate(1.5) brightness(1.06);
+  transform: translateZ(0) scale(1.25);
+  will-change: transform;
+}
+.lc2-veil {
+  background: linear-gradient(180deg,
+    rgba(8, 8, 12, .14) 0%,
+    rgba(8, 8, 12, .22) 42%,
+    rgba(8, 8, 12, .32) 100%);
+}
+
+/* ---------- 左侧：黑胶 + 唱臂 ---------- */
+.lc2-left {
+  left: 7.5%;
+  width: 27rem;
+  height: 27rem;
+}
+.lc2-disc {
+  width: 27rem;
+  height: 27rem;
+  background:
+    /* 两条对角反光扇区：胶片的「光」 */
+    conic-gradient(from 215deg,
+      rgba(255, 255, 255, .1) 0deg, rgba(255, 255, 255, 0) 16deg,
+      rgba(255, 255, 255, 0) 158deg, rgba(255, 255, 255, .07) 176deg,
+      rgba(255, 255, 255, 0) 192deg, rgba(255, 255, 255, 0) 360deg),
+    repeating-radial-gradient(circle at 50% 50%,
+      rgba(255, 255, 255, .055) 0, rgba(255, 255, 255, .055) 1px,
+      rgba(255, 255, 255, 0) 1px, rgba(255, 255, 255, 0) 4px),
+    radial-gradient(circle at 50% 50%,
+      #232327 0%, #101013 52%, #1b1b20 76%, #050507 100%);
+  box-shadow:
+    0 2.6rem 6.5rem rgba(0, 0, 0, .55),
+    inset 0 0 0 1px rgba(255, 255, 255, .1),
+    inset 0 0 4rem rgba(0, 0, 0, .5);
+}
+.lc2-art { width: 46%; height: 46%; }
+
+/* 唱臂：播放 = 搭在唱片上（转 20°），暂停 = 抬起回位 */
+.lc2-arm {
+  position: absolute;
+  top: -24.5%;
+  left: 51%;
+  width: .55rem;
+  height: 43%;
+  transform-origin: 50% 8%;
+  transform: rotate(-25deg);
+  transition: transform .9s var(--ease-soft);
+  z-index: 3;
+  border-radius: .4rem;
+  background: linear-gradient(90deg, #fdfdfd 0%, #e2e2e6 60%, #c8c8ce 100%);
+  box-shadow: 0 .5rem 1.4rem rgba(0, 0, 0, .35);
+}
+/* 轴心 */
+.lc2-arm::before {
+  content: '';
+  position: absolute;
+  top: -1.15rem;
+  left: 50%;
+  width: 1.8rem;
+  height: 1.8rem;
+  margin-left: -.9rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c6c6cc 78%);
+  box-shadow: 0 .25rem .9rem rgba(0, 0, 0, .4);
+}
+/* 唱头 */
+.lc2-arm::after {
+  content: '';
+  position: absolute;
+  bottom: -1.1rem;
+  left: 50%;
+  width: 1.5rem;
+  height: 2.5rem;
+  margin-left: -.75rem;
+  border-radius: .35rem;
+  background: linear-gradient(180deg, #33333a, #1c1c22);
+  box-shadow: inset 0 0 0 .1rem rgba(255, 255, 255, .16);
+}
+.lc2-arm.is-up { transform: rotate(-36deg); }
+
+/* ---------- 右侧：歌名/歌手 + 歌词，整列垂直居中 ---------- */
+.lc2-right {
+  left: 43%;
+  right: 7%;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.lc2-head {
+  position: static;
+  text-align: center;
+  margin-bottom: 2.1rem;
+  flex: none;
+}
+.lc2-name {
+  font-size: calc(1.9rem * var(--tsp));
+  font-weight: 700;
+  line-height: 1.3;
+  color: #fff;
+  text-shadow: 0 .15rem 1rem rgba(0, 0, 0, .3);
+}
+.lc2-artist {
+  margin-top: .5rem;
+  font-size: calc(.95rem * var(--tsp));
+  color: rgba(255, 255, 255, .75);
+  text-shadow: 0 .1rem .6rem rgba(0, 0, 0, .25);
+}
+.lc2-lyr {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  height: 60%;
+  width: 100%;
+  flex: none;
+}
+.lc-line {
+  padding: .58rem 0;
+  font-size: calc(1.45rem * var(--tsp));
+  line-height: 1.42;
+  color: rgba(255, 255, 255, .44);
+  text-shadow: 0 .1rem .7rem rgba(0, 0, 0, .22);
+}
+.lc-line.is-on {
+  color: #fff;
+  font-weight: 700;
+  transform: scale(1.05);
+  text-shadow: 0 .15rem 1.1rem rgba(0, 0, 0, .35);
+}
+
+/* ---------- 隐形返回钮：焦点落点，OK 键等效返回 ---------- */
+.lc-back.is-ghost { opacity: 0; pointer-events: none; }
+.lc-back.is-ghost.is-focused { opacity: 0; box-shadow: none; background: transparent; }
+
+/* ============================================================================
+   v9 · 底部音阶律动
+   ----------------------------------------------------------------------------
+   占屏 1/8 高的连续波浪（canvas 两层正弦叠加），垫在半透明遮罩后面：
+   veil 的底部 44% 黑把它压成一层「呼吸的底光」，不抢歌词。
+   ============================================================================ */
+.lc2-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  /* v24：条带抬到 22% 屏高。原来 12.5%（90px）装不下 8% 屏高的振幅，
+     波形被压成贴着底边的 7px 细线，看着像「没在动」。 */
+  height: 22%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ============================================================================
+   v10 · 字号加大 + 纯平 2D 胶片 + 自动反色
+   ----------------------------------------------------------------------------
+   1. 字号整体上一档：歌名 1.9→2.5rem、歌手 .95→1.2rem、歌词 1.45→1.8rem
+   2. 胶片上那道斜光带是 v8 加的 conic 反光扇区，用户圈出来问「这条线是什么」
+      —— 纯平 2D 风里它就是多余的，整层删掉；唱臂/唱头也拍平成纯色
+   3. 自动反色：封面平均亮度 ≥145（原生 imgLumaAsync 算的）判定为亮底，
+      歌名/歌手/歌词整体翻成深色；拿不到亮度时维持白字 + 深影兜底
+   ============================================================================ */
+
+/* ---------- 字号 ---------- */
+.lc2-name { font-size: calc(2.5rem * var(--tsp)); }
+.lc2-artist { font-size: calc(1.2rem * var(--tsp)); margin-top: .6rem; }
+.lc-line {
+  font-size: calc(1.8rem * var(--tsp));
+  padding: .66rem 0;
+}
+.lc-line.is-on { transform: scale(1.06); }
+
+/* ---------- 纯平 2D 胶片：删斜光带，只留沟槽和底盘色 ---------- */
+.lc2-disc {
+  background:
+    repeating-radial-gradient(circle at 50% 50%,
+      rgba(255, 255, 255, .04) 0, rgba(255, 255, 255, .04) 1px,
+      rgba(255, 255, 255, 0) 1px, rgba(255, 255, 255, 0) 4px),
+    radial-gradient(circle at 50% 50%,
+      #1b1b1f 0%, #101014 55%, #141419 78%, #0b0b0e 100%);
+  box-shadow: 0 1rem 2.6rem rgba(0, 0, 0, .3);
+}
+.lc2-arm {
+  background: #f4f4f6;
+  box-shadow: 0 .3rem .8rem rgba(0, 0, 0, .28);
+}
+.lc2-arm::before {
+  background: #fff;
+  box-shadow: 0 .2rem .6rem rgba(0, 0, 0, .3);
+}
+.lc2-arm::after {
+  background: #2a2a30;
+  box-shadow: none;
+}
+
+/* ---------- 自动反色：亮封面 → 深字 ---------- */
+.overlay.is-lyric.is-bright .lc2-name {
+  color: #141419;
+  text-shadow: 0 .1rem .8rem rgba(255, 255, 255, .35);
+}
+.overlay.is-lyric.is-bright .lc2-artist {
+  color: rgba(20, 22, 28, .62);
+  text-shadow: none;
+}
+/* 歌词不再随封面亮度翻深字：统一走深色版的白灰渐变（见下方 .lc-line） */
+
+
+/* ============================================================================
+   v11 · 磨砂玻璃背景恢复 + 字号再上一档
+   ----------------------------------------------------------------------------
+   1. 背景墙不再直接铺原图（封面源图普遍很糊，放大全屏没法看）：
+      canvas 预糊化（32x18 下采样 + 双线性放大）生成 .lc2-frost 铺满全屏，
+      外面再罩一层加重的半透明遮罩 —— 远看是封面的色氛，近看没有细节。
+   2. 歌词字号整体再上一档并加粗：歌名 2.5→3.1rem/800、歌手 1.2→1.4rem、
+      歌词 1.8→2.15rem/600，当前行 800 —— 根字号 12.8px 下约 40px/18px/27px。
+   ============================================================================ */
+.lc2-frost {
+  position: absolute;
+  top: -3%;
+  right: -3%;
+  bottom: -3%;
+  left: -3%;
+  width: 106%;
+  height: 106%;
+  filter: blur(10px) saturate(1.1) brightness(.92);
+  /* 同样钉成合成层：这层也是铺满全屏的滤镜，不提升的话会被上面逐帧的
+     律动画布 / 旋转唱片反复带上重绘区，整屏 10px 模糊每帧重算一次。 */
+  transform: translateZ(0);
+  will-change: transform;
+  pointer-events: none;
+}
+.lc2-veil {
+  background: linear-gradient(180deg,
+    rgba(10, 10, 14, .34) 0%,
+    rgba(10, 10, 14, .52) 48%,
+    rgba(10, 10, 14, .78) 100%);
+}
+.lc2-name {
+  font-size: calc(3.1rem * var(--tsp));
+  font-weight: 800;
+}
+.lc2-artist {
+  font-size: calc(1.4rem * var(--tsp));
+  margin-top: .7rem;
+  font-weight: 500;
+}
+.lc-line {
+  font-size: calc(2.15rem * var(--tsp));
+  padding: .72rem 0;
+  font-weight: 600;
+}
+.lc-line.is-on {
+  font-weight: 800;
+  transform: scale(1.07);
+}
+
+/* ============================================================================
+   v12 · 搜索页头部控件字号对齐导航栏
+   ----------------------------------------------------------------------------
+   用户圈出来对比：导航（首页/直播/…）1.35rem/800，而单曲/歌手/歌单 chip 和
+   「随我」音源下拉只有 1.05/.82rem（v6 整体缩放压小的）—— 看着像两代 UI。
+   统一拉到导航同款：1.35rem/800，高度用导航同款胶囊高度。
+   ============================================================================ */
+.mz-chip {
+  height: var(--cap-h);
+  padding: 0 1.9rem;
+  font-size: calc(1.35rem * var(--tsp));
+  font-weight: 800;
+}
+.mz-chip em {
+  font-size: calc(1.1rem * var(--tsp));
+  font-weight: 500;
+  margin-left: .5rem;
+}
+.mz-src {
+  height: var(--cap-h);
+  padding: 0 1.7rem;
+  width: auto;
+  min-width: 12rem;
+  font-size: calc(1.35rem * var(--tsp));
+  font-weight: 800;
+}
+.mz-src-name {
+  font-size: calc(1.35rem * var(--tsp));
+  font-weight: 800;
+}
+.mz-src-caret svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+/* ============================================================================
+   v13 · 胶片转动修复 + 封面圆加大 + 弯唱臂
+   ----------------------------------------------------------------------------
+   1. 转动：这台 WebView 丢 CSS animation（同丢 filter），改 JS rAF 驱动
+      （app.js lcWaveStart 循环里 rotate），CSS 动画停用避免和行内 transform 打架。
+   2. 封面圆 46% → 54%（对齐参考图：封面约占胶片直径一半多）。
+   3. 唱臂：直杆换 SVG 弯臂（轴心球 + S 弯管 + 斜置唱头），绕轴心抬起/落下。
+   ============================================================================ */
+.lc2-disc {
+  animation: none;
+}
+.lc2-art {
+  width: 54%;
+  height: 54%;
+}
+.lc2-arm {
+  /* 1:1 复刻参考图（盒 48%x56% 恰好匹配 viewBox 120x140，无拉伸）：
+     轴心球悬在盘心上方 (52%, -32.5%)，唱头搭在 1 点钟方向 96% 半径处 (76%, 9%) */
+  top: -40%;
+  left: 40%;
+  width: 48%;
+  height: 56%;
+  background: none;
+  box-shadow: none;
+  /* 基础样式里遗留的 rotate(-25deg) 是直杆时代的落针角，会把唱头甩出盘外 —— 归零 */
+  transform: rotate(0deg);
+  transform-origin: 25% 13.6%;
+}
+.lc2-arm::before,
+.lc2-arm::after {
+  display: none;
+}
+.lc2-arm svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lc2-arm.is-up {
+  transform: rotate(-42deg);
+}
+
+/* ============================================================================
+   v15 · 歌词版式 1:1（右对齐）+ 对唱区分 + 歌名区 3s 收起
+   ----------------------------------------------------------------------------
+   参考图：歌词整块右对齐、右缘留白约屏宽 14%；当前行白色加粗且明显大一号，
+   其余行淡（约 42% 不透明度）同尺寸；行距约 1.45 倍字高；可见 6~7 行。
+   当前行的“大一号”用 transform: scale 实现（不改字号 → 不触发行重排、不抖）。
+   ============================================================================ */
+.lc2-right {
+  left: 46%;
+  right: 13.5%;
+}
+.lc2-lyr {
+  top: 22%;
+  bottom: 6%;
+  transition: top .45s var(--ease-soft);
+}
+.lc-scroll {
+  text-align: right;
+}
+.lc-line {
+  font-size: calc(2.4rem * var(--tsp));
+  font-weight: 500;
+  line-height: 1.42;
+  padding: .56rem 0;
+  color: rgba(255, 255, 255, .42);
+  transform-origin: 100% 50%;
+}
+.lc-line.is-on {
+  font-size: calc(2.4rem * var(--tsp));
+  font-weight: 700;
+  color: #E4E4E9;
+  transform: scale(1.18);
+}
+/* 2026-10-30：用户要求「歌词整体灰色，让正在唱的那句比没唱的亮一档」。
+   所以对唱不再分色（男冷 / 女暖 / 合唱中性都收成同一个灰），
+   当前行也从纯白降到灰白 #E4E4E9 —— 只比没唱的高一档，不抢眼。
+   自动反色（亮封面翻深字）同步停用：投影上亮度判定不稳，灰阶方案更稳。 */
+.overlay.is-lyric .lc-line.is-on { color: #E4E4E9 !important; }
+
+/* 底部光带必须压在遮罩之上，否则被压暗吃掉（参考图里它是亮的） */
+.lc2-veil { z-index: 0; }
+.lc2-wave { z-index: 1; }
+/* 遮罩底部略放亮，给光带留出对比（参考图底缘是发亮的） */
+/* 2026-10-30：这层是最后生效的 .lc2-veil（上面旧段的同名规则都被它覆盖），
+   用户要「背景尽量亮」——黑纱从 .34/.50/.60 降到 .12/.20/.30，
+   叠在已提亮的 .lc2-wall 上，整体亮一档。 */
+.lc2-veil {
+  background: linear-gradient(180deg,
+    rgba(10, 10, 14, .12) 0%,
+    rgba(10, 10, 14, .20) 52%,
+    rgba(10, 10, 14, .30) 100%);
+  /* 同一条道理：底部律动画布每帧重绘时，落在它下面的整屏渐变会被一起
+     带上重绘（老内核一次就是几百毫秒级的面板填充），钉成独立图层后
+     每帧只剩「画布自己那一块」。 */
+  transform: translateZ(0);
+}
+
+/* 顶部歌名区：进来先亮 3 秒，之后自动收起，整列歌词上移占满屏 */
+.lc2-head {
+  transition: opacity .45s var(--ease-soft), transform .45s var(--ease-soft);
+}
+.overlay.is-lyric.is-resting .lc2-head {
+  opacity: 0;
+  transform: translateY(-1.8rem);
+  pointer-events: none;
+}
+.overlay.is-lyric.is-resting .lc2-lyr {
+  top: 2%;
+}
+/* 深字（亮封面）版本：歌词同样收敛，避免半透明灰字压在浅色上发灰 */
+/* 2026-10-30：歌词上这几条「亮底翻深色」全部撤掉，改为统一灰阶
+   （见 .lc-line / .lc-line.is-on）；歌名 / 歌手仍保留自动反色。 */
+
+/* ============================================================================
+   v16 · 唱片/唱臂 1:1（参考两张状态图）+ 对唱双列 + 搜索页内部 120%
+   ----------------------------------------------------------------------------
+   1. 唱片：封面圆 54% → 72%（参考图里黑胶只留一圈窄边），轴孔做成落在封面上的
+      明显黑点（盘径 ~13%）。之前封面太小、盘面大片死黑，和那根细臂完全不搭。
+   2. 唱臂：盒子改成「唱片盒宽 × 1.3 倍高」，坐标与 SVG viewBox 1:1
+      （盘心 (50,80)、轴心球 (50,5)、唱头落在 1 点钟 0.88R）；开/关两态只差
+      绕轴心球旋转 20°：0° = 搭在盘上，20° = 抬起摆到盘外右上。
+   3. 对唱：男声贴左缘、女声贴右缘，两边向中间靠拢；「合」居中。
+   4. 搜索页：面板尺寸不动，内部排版整体 ×1.2（.mz-in 按 1/1.2 布局再放大）。
+   ============================================================================ */
+
+/* ---------- 唱片 ---------- */
+.lc2-art {
+  width: 72%;
+  height: 72%;
+  /* v26：封面「浮起来」一点——内缘一圈高光当翘起的上沿，加软投影当悬空；
+     绕盘心旋转下高光做成环对称（不做定向光，否则跟着唱片一起转会晃眼） */
+  box-shadow:
+    0 0 0 .35rem rgba(0, 0, 0, .5),
+    0 1.2rem 2.8rem rgba(0, 0, 0, .6),
+    inset 0 0 0 1px rgba(255, 255, 255, .18);
+}
+.lc2-art::after {
+  width: 18%;
+  height: 18%;
+  background: #08080a;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.lc2-disc {
+  will-change: transform;
+}
+
+/* ---------- 唱臂：与唱片同一坐标系 ---------- */
+.lc2-arm {
+  position: absolute;
+  left: 0;
+  top: -30%;
+  width: 100%;
+  height: 130%;
+  background: none;
+  box-shadow: none;
+  transform: rotate(0deg);
+  transform-origin: 50% 3.85%;      /* = 轴心球 (50,5) / 130 */
+  transition: transform .55s var(--ease-soft);
+}
+.lc2-arm.is-up {
+  transform: rotate(-20deg);        /* 抬起：绕轴心反时针摆出，唱头甩到盘外右上 */
+}
+.lc2-arm svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- 对唱：男声贴左缘、女声贴右缘 ----------
+   2026-10-30：锚点必须正好是歌词块的两条边 —— 男声行的第一个字落在左缘，
+   女声行的最后一个字落在右缘、文字向左延伸。所以这里不再给整块加
+   padding-left（会把男声顶开 1rem），也不再把 .lc2-right 放宽到 42%
+   （那会让「左对齐」变成对齐到 42% 那条线，而不是和独唱歌词同一条左缘）。
+   颜色不在这里区分：男/女/合都走 .lc-line 的普通灰白（见上方 .lc-line）。 */
+.lc-scroll.is-duet .lc-line { transform-origin: 50% 50%; }
+.lc-scroll.is-duet .lc-line.is-male { text-align: left; transform-origin: 0% 50%; }
+.lc-scroll.is-duet .lc-line.is-female { text-align: right; transform-origin: 100% 50%; }
+.lc-scroll.is-duet .lc-line.is-duet { text-align: center; }
+
+/* ---------- 搜索页内部整体 120% ---------- */
+.mz {
+  padding: 0;
+}
+.mz-in {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 83.3333%;
+  height: 83.3333%;
+  padding: 1.6rem;
+  display: flex;
+  flex-direction: column;
+  transform: scale(1.2);
+  transform-origin: 0 0;
+}
+
+/* 黑胶纹路太密会读成「灯芯绒」——参考图是一圈圈很淡的宽纹。
+   v26：径向「磁环」辐条改由 .lc2-spokes（SVG 数据 URI）单独承载。
+   2026-10-30：辐条（看着像竖向刻痕的 128 根辐射线）在 4K 屏上比环形刻线还抢眼，
+   两者反过来了。辐条透明度 .018 → .009，环形刻线 .028 → .05 并加一条暗槽，
+   现在读起来是「一圈圈刻痕 + 底下一层极淡的放射纹」。
+   再一轮：环形刻线也并进那张 SVG（渐变画 1px 硬边会断线，见下），
+   .lc2-disc 只剩盘面底色。 */
+.lc2-disc {
+  /* 2026-10-30：这里不再画环形刻线。
+     原来的 repeating-radial-gradient 是 1px 硬边色标，Chrome 按像素取色、
+     相邻像素之间没有过渡 —— 刻线在盘子左右两侧几乎是竖直的，1px 的线只能
+     在两列像素之间来回跳，环线就成了虚线；上下两侧接近水平才连贯。
+     刻线已挪到 .lc2-spokes 那张矢量 SVG（见 app.js 的 DISC_SPOKES_URI），
+     圆弧按亚像素覆盖率抗锯齿，任何角度都是连续的一圈。
+     这里只留盘面本身（中心亮、外缘回亮的径向底色）。 */
+  background:
+    radial-gradient(circle at 50% 50%, #1c1c20 0%, #0b0b0d 55%, #1a1a1f 100%);
+}
+/* 径向扇形辐条：铺满整张盘、圆角裁成盘形；垫在封面(.lc2-art)下面，只露出黑胶圆环 */
+.lc2-spokes {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* ============================================================================
+   v17 · 按参考图实测坐标校准 + 歌词铺满
+   ----------------------------------------------------------------------------
+   实测（参考图 1917x1031，盘径 330px，盘心 (283,296)）：
+     封面圆 0.61~0.64 盘径（之前设 72% 偏大，唱针会压在封面上而不是黑胶上）；
+     轴心球 ø6.7% 盘径、管宽 2.0%、唱头 9.1%x4.2%；
+     落针位 0.88R（1 点半方向），抬起位 1.24R（盘外右上）→ 绕轴心转 27°。
+   歌词：`.lc2-lyr` 原来是 position:relative + 固定 60% 高，`top` 只是位移，
+   歌名收起后底部那块屏永远用不上；改成 absolute + top/bottom，收起时铺到 1.5%~97.5%。
+   ============================================================================ */
+.lc2-art {
+  width: 64%;
+  height: 64%;
+}
+.lc2-arm.is-up {
+  transform: rotate(-27deg);
+}
+
+.lc2-lyr {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 21%;
+  bottom: 5%;
+  height: auto;
+  transition: top .45s var(--ease-soft), bottom .45s var(--ease-soft);
+}
+.overlay.is-lyric.is-resting .lc2-lyr {
+  top: 1.5%;
+  bottom: 2.5%;
+}
+
+/* 歌词从顶部起排后，顶部那条 16% 的淡出会把第一行吃掉一半 —— 收起态收到 7% */
+.overlay.is-lyric.is-resting .lc2-lyr {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 7%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 7%, #000 86%, transparent 100%);
+}
+
+/* ============================================================================
+   v18 · 歌词版式 1:1（左对齐）+ 唱臂按参考图重画
+   ----------------------------------------------------------------------------
+   参考图 1098x740 实测：
+     歌词左缘 x=511（46.5% 宽），最长行右缘 884（80.5%），无对唱时整块左对齐；
+     行长字距 26.5px = 3.6% 屏高 → 2.4rem 不变；行距 66px = 8.9% 屏高
+     → 需要 line-height 2.1 + padding .48rem 才凑出 64px（之前只有 48px，太挤）；
+     当前行比其它行高 27.5→32px（scale ≈ 1.16），缩放原点在左缘（左对齐才不会左移）；
+     当前行中心 y=368 = 49.7% 屏高，正好与盘心同高 → 滚动居中系数 0.42 改 0.5。
+   封面圆：参考图 封面ø188 / 盘ø329 = 0.568D（v17 的 0.64 偏大，黑胶只剩窄边）。
+   ============================================================================ */
+.lc2-art {
+  width: 57%;
+  height: 57%;
+}
+.lc2-right {
+  left: 46.5%;
+  right: 12%;
+}
+.lc2-right.is-duet {
+  left: 42%;
+}
+.lc-scroll {
+  text-align: left;
+}
+.lc-line {
+  font-size: calc(2.4rem * var(--tsp));
+  font-weight: 500;
+  /* 参考图行距 8.9% 屏高：2.1 × 2.4rem + 2 × .48rem ≈ 64px @720 */
+  line-height: 2.1;
+  padding: .48rem 0;
+  color: rgba(255, 255, 255, .42);
+  transform-origin: 0% 50%;
+}
+.lc-line.is-on {
+  font-size: calc(2.4rem * var(--tsp));
+  font-weight: 700;
+  color: #fff;
+  transform: scale(1.16);
+  transform-origin: 0% 50%;
+}
+/* 唱臂绕轴心球的旋转中心要跟着新球心 (50.5,3.9)/130 走 */
+.lc2-arm {
+  transform-origin: 50.5% 3%;
+}
+
+/* 歌名区：v13 把它做成了「flex 居中」的静态块，非收起态时它会飘到歌词中间叠字。
+   顶部一条，和歌词同左缘；3 秒后整条淡出（.is-resting）。 */
+.lc2-head {
+  position: absolute;
+  top: 6.5%;
+  left: 0;
+  right: 0;
+  text-align: left;
+  margin: 0;
+}
+.lc2-name {
+  font-size: calc(2.2rem * var(--tsp));
+}
+.lc2-artist {
+  font-size: calc(1.1rem * var(--tsp));
+  margin-top: .55rem;
+}
+/* 左对齐后，对唱态的歌名也跟着居中，和双列歌词对齐 */
+.lc2-right.is-duet .lc2-head {
+  text-align: center;
+}
+
+/* ============================================================================
+   v19 · 唱片/封面/唱臂/歌词留白 1:1（全屏图 1917x1031 + 唱片特写 650x803）
+   ----------------------------------------------------------------------------
+   实测（两张图盘径同为 574px，特写图盘心 (316.5,480)）：
+     盘心 (25.93%, 50.05%)、盘径 = 55.67% 屏高（v18 只有 48%）；
+     封面圆 ø330/574 = 0.574D；轴孔 0.10D；
+     轴心球 ø5.2、球心在盘心上方 1.53R；管 ø1.8；唱头 薄板ø2.7 + 夹子ø3.5；
+     歌词左缘 45.5%、行距 105.6px = 10.24% 屏高、当前行 1.13 倍；
+     首行距屏顶 13.5%、末行到 89%~100%（8 行可见）、当前行在 46% 处
+   ============================================================================ */
+.lc2-left {
+  left: 10.3%;                 /* 盘心 = 10.3% + 31.3rem/2 = 25.9% 屏宽 */
+  width: 31.3rem;              /* 31.3rem @1280x720 = 400.6px = 55.6% 屏高 */
+  height: 31.3rem;
+}
+.lc2-disc {
+  width: 31.3rem;
+  height: 31.3rem;
+}
+.lc2-art {
+  width: 57.4%;
+  height: 57.4%;
+}
+.lc2-right {
+  left: 45.5%;
+  right: 12%;
+}
+.lc-line {
+  /* 行距 ≈ 79px @720（2.16 × 2.4rem + 2 × .58rem）：比参考图的 73.7px 再松一点，
+     投影上远看更透气 */
+  line-height: 2.16;
+  padding: .58rem 0;
+}
+.lc-line.is-on {
+  transform: scale(1.13);
+}
+/* 歌词区上下留白：上 13%、下 1%（参考图首行 13.5%、末行贴到屏底渐隐）；
+   歌名还亮着的前 3 秒，歌词区让到 17%，免得首行压在歌名上 */
+.lc2-lyr {
+  top: 17%;
+  bottom: 4%;
+}
+.overlay.is-lyric.is-resting .lc2-lyr {
+  top: 13%;
+  bottom: 1%;
+}
+/* 收起态顶部不再吃掉首行：只留 2% 的淡出 */
+.overlay.is-lyric.is-resting .lc2-lyr {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 2%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 2%, #000 90%, transparent 100%);
+}
+/* 唱臂：绕球心 (51,3.7)/130 旋转；抬起 24° 甩到盘外 */
+.lc2-arm {
+  transform-origin: 51% 2.85%;
+}
+.lc2-arm.is-up {
+  transform: rotate(-24deg);
+}
+/* 歌名区：留白加大后标题也跟着上移一点，别和首行挤在一起 */
+.lc2-head {
+  top: 6%;
+}
+
+
+/* ============================================================================
+   v20 · 搜索页去 transform 缩放（字发糊的根因）+ 字号按 1.2 回填 + chip 缩回导航尺寸
+   ----------------------------------------------------------------------------
+   病根：v16 用 .mz-in{width:83.33%;transform:scale(1.2)} 把内部排版放大 20%。
+   transform 是合成层缩放 —— 光栅化在 1.0 做，再被 GPU 拉大 20%，小字号 CJK
+   在极米上就糊成一坨。改成「按真实尺寸排版」后字体是原生光栅，不再发软。
+   下面所有 px 都是 v20 实测的「视觉尺寸 = 旧计算值 × 1.2」，所以版式肉眼不变。
+   chip 反而要变小：它以前也是 1.2 倍（1.35rem→20.7px、高 50px），比导航栏
+   （1.35rem / 41.6px）大一圈，看着像两代控件 —— 拉回 --cap-h。
+   ============================================================================ */
+.mz-in {
+  width: 100%;
+  height: 100%;
+  padding: 1.92rem;
+  transform: none;
+}
+.mz-head {
+  height: 5.28rem;
+  margin-bottom: 1.92rem;
+}
+.mz-search {
+  height: 4.08rem;
+  border-radius: 1.56rem;
+}
+.mz-stext {
+  font-size: calc(1.14rem * var(--tsp));
+}
+.mz-sico,
+.mz-sico svg {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+/* ---------- chip / 音源：回到导航栏同一档 ---------- */
+.mz-chip {
+  height: var(--cap-h);
+  padding: 0 1.55rem;
+  font-size: calc(1.33rem * var(--tsp));
+  font-weight: 700;
+}
+.mz-chip em {
+  font-size: calc(1rem * var(--tsp));
+  min-width: 1.4rem;
+  margin-left: .45rem;
+}
+.mz-src {
+  height: var(--cap-h);
+  padding: 0 1.5rem;
+  width: auto;
+  min-width: 11.4rem;
+}
+.mz-src-name {
+  font-size: calc(1.33rem * var(--tsp));
+}
+.mz-src-caret svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+/* ---------- 结果列表：字号/行高/封面按 1.2 回填，名字和副标题多给一点气口 ---------- */
+.mz-grid.is-song {
+  grid-column-gap: 1.44rem;
+  grid-row-gap: .54rem;
+  padding: .36rem 0;
+}
+.mz-song {
+  height: 5.28rem;
+  padding: .54rem .96rem .54rem .6rem;
+  border-radius: 1.2rem;
+}
+.mz-cov {
+  width: 4.08rem;
+  height: 4.08rem;
+  margin-right: 1.08rem;
+  border-radius: .84rem;
+}
+.mz-name {
+  font-size: calc(1.27rem * var(--tsp));
+  line-height: 1.34;
+}
+.mz-sub {
+  margin-top: .42rem;
+  font-size: calc(.96rem * var(--tsp));
+  line-height: 1.3;
+}
+.mz-dur {
+  font-size: calc(.96rem * var(--tsp));
+}
+.mz-side {
+  width: 6.24rem;
+  margin-left: 1.44rem;
+}
+
+/* ---------- 搜索弹层：底部已有「取消 / 搜索」，键盘里那个搜索键是重复的 ---------- */
+.prompt-sheet .kb-rows > .kb-row:last-child .kb-key.is-accent {
+  display: none;
+}
+.prompt-sheet .kb-rows > .kb-row:last-child .kb-key.is-wide-2 {
+  flex: 3;
+}
+.prompt-sheet .kb-rows > .kb-row:last-child .kb-key[data-action="kb-del"] {
+  flex: 2;
+}
+
+/* ---------- 歌手 / 专辑 / 空态同样按 1.2 回填，别让它们比歌名小一圈 ---------- */
+.mz-grid.is-artist,
+.mz-grid.is-album {
+  grid-column-gap: 1.92rem;
+  grid-row-gap: 1.92rem;
+  padding: .48rem 0;
+}
+.mz-ar-face {
+  width: 9.84rem;
+  height: 9.84rem;
+}
+.mz-ar-face svg {
+  width: 3.12rem;
+  height: 3.12rem;
+}
+.mz-ar-name {
+  margin-top: 1.2rem;
+  font-size: calc(1.5rem * var(--tsp));
+}
+.mz-al-name {
+  margin-top: .96rem;
+  font-size: calc(1.26rem * var(--tsp));
+}
+.mz-al-cov svg {
+  width: 2.88rem;
+  height: 2.88rem;
+  margin: -1.44rem 0 0 -1.44rem;
+}
+.mz-src-tag {
+  font-size: calc(.84rem * var(--tsp));
+  margin-top: .24rem;
+}
+.mz-end {
+  height: 3.12rem;
+  font-size: calc(.96rem * var(--tsp));
+}
+
+/* ---------- 常听：搜索前空态那一段的小标题 ---------- */
+.mz-hit-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  padding: .2rem .36rem .84rem;
+}
+.mz-hit-head b {
+  font-size: calc(1.46rem * var(--tsp));
+  font-weight: 700;
+  color: var(--ink-1);
+}
+/* 不用 flex gap：老 WebView（Chrome 62）不支持，靠 margin 兜住 */
+.mz-hit-head em {
+  margin-left: 1rem;
+  font-style: normal;
+  font-size: calc(.96rem * var(--tsp));
+  color: var(--ink-3);
+}
+.mz-empty > b {
+  font-size: calc(2.16rem * var(--tsp));
+}
+.mz-empty > span {
+  font-size: calc(1.26rem * var(--tsp));
+  margin-top: .96rem;
+}
+
+/* ============================================================================
+   v23 · 磨砂背景 / 胶片转速 / 底部律动
+   ----------------------------------------------------------------------------
+   1) .lc2-frost 是自己画好的位图（三刀下采样 + 饱和度 + 暗角），
+      不再叠 CSS filter：Chrome 62/Mali-G51 会静默丢掉全屏 blur，
+      留着只会让「主机预览」和「真机」长得不一样。
+   2) 唱片转速改由 JS 控制（18 秒一圈），CSS 里那条 22s 动画早已被
+      v13 的 animation:none 关掉，这里显式再钉一次，避免以后有人顺手打开。
+   ============================================================================ */
+.lc2-frost {
+  filter: none;
+}
+.lc2-disc {
+  animation: none;
+  will-change: transform;
+}
+
+/* 歌词换句特效已全部撤掉（逐行错时/弹簧/浮起/距离变淡都删了）：
+   位移回到 .lc-scroll 那条 transform .46s 过渡（见上方 base 规则），
+   当前句只靠 .is-on 的亮度和 1.13 倍放大区分。
+   这里只留「整列同 700 字重」—— 换句不换字重，不产生重排跳字。 */
+.lc-line { font-weight: 700; }
+.lc-line.is-on { font-weight: 700; }
