@@ -1599,6 +1599,8 @@ public class MainActivity extends Activity {
         public void spiderAsync(final String spider, final String api, final String ext,
                                 final String op, final String a, final String b, final String c,
                                 final String cbId) {
+            /* 蜘蛛弹的网盘扫码层/系统 Toast 换皮成 Possi 风格（见 ScanUiStyler） */
+            try { ScanUiStyler.arm(MainActivity.this); } catch (Throwable ignored) { }
             new Thread(new Runnable() {
                 @Override
                 public void run() {
