@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 直播层视频视图：必须用 texture_view（SurfaceView 抓不到帧，抽屉毛玻璃要从这里取快照） -->
+<!-- 直播层视频视图：必须用 surface_view。
+     极米 Android 8 上 TextureView + Media3 播 HEVC Main10（玩偶哥哥 4K 线路都是 4K 10bit）
+     会把 10bit 画面渲成绿紫花屏；换 SurfaceView 后同一解码器输出正常。
+     抽屉毛玻璃抓帧改走 PixelCopy（API 24+，本机 26 可用），见 captureFrostFrame。 -->
 <androidx.media3.ui.PlayerView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    app:surface_type="texture_view"
+    app:surface_type="surface_view"
     app:use_controller="false" />

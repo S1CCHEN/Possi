@@ -901,8 +901,9 @@ public class PlayerActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
 
-        /* 从 XML 膨胀：surface_type=texture_view（media3 1.11.1 只能经 XML 设置 surface 类型；
-           TextureView 的视频帧经过 View 层，抽屉毛玻璃才能抓帧做模糊） */
+        /* 从 XML 膨胀：surface_type=surface_view（media3 1.11.1 只能经 XML 设置 surface 类型）。
+           极米上 TextureView 播 HEVC Main10 4K 会花屏（绿紫条纹），SurfaceView 正常；
+           抽屉毛玻璃的抓帧改走 PixelCopy，两种 Surface 都兼容。 */
         playerView = (PlayerView) android.view.LayoutInflater.from(this)
                 .inflate(R.layout.view_live_player, root, false);
         playerView.setBackgroundColor(Color.BLACK);
@@ -5232,16 +5233,21 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    /** 打开弹窗**之前**抓一屏缩小帧：TextureView 直接读；IJK 的 SurfaceView 只能 PixelCopy */
+    /** 打开弹窗**之前**抓一屏缩小帧：TextureView 直接读；SurfaceView（EXO 的 surface_view / IJK）走 PixelCopy */
     private void captureFrostFrame() {
         View src = null;
         boolean isSurface = false;
         if (ijkSurface != null && ijkSurface.getVisibility() == View.VISIBLE) {
             src = ijkSurface;
             isSurface = true;
-        } else if (playerView != null
-                && playerView.getVideoSurfaceView() instanceof android.view.TextureView) {
-            src = playerView.getVideoSurfaceView();
+        } else if (playerView != null) {
+            View vs = playerView.getVideoSurfaceView();
+            if (vs instanceof android.view.TextureView) {
+                src = vs;
+            } else if (vs instanceof android.view.SurfaceView) {
+                src = vs;
+                isSurface = true;
+            }
         }
         if (src == null) return;
         int vw = src.getWidth(), vh = src.getHeight();

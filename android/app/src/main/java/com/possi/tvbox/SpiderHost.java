@@ -43,6 +43,50 @@ final class SpiderHost {
     /** 诊断日志：极米这类机器 logcat 是关的，只能攒起来给 Web 层看 */
     private static final ArrayList<String> NOTES = new ArrayList<>();
 
+    /** 网盘扫码取消/超时后复位蜘蛛状态：词条实例之外，加固包还把“扫码超时”
+        记在 Cloud_baidu 等类的静态字段里（实测 i=true / zH=线路名 / Pan.Nl 非空），
+        不清掉的话后续 playerContent 会一直秒回“扫码超时请退出重进”，只能杀进程。 */
+    static synchronized int resetInstances() {
+        int n = INSTANCES.size();
+        INSTANCES.clear();
+        try {
+            Object plo = loader.loadClass("com.github.catvod.spider.Init").getMethod("loader").invoke(null);
+            if (plo instanceof ClassLoader) {
+                ClassLoader pl = (ClassLoader) plo;
+                resetStatic(pl, "com.github.catvod.spider.Cloud_baidu",
+                        "i", Boolean.FALSE, "zH", "");
+                resetStatic(pl, "com.github.catvod.spider.Cloud_quark",
+                        "tF", Boolean.FALSE, "N", "");
+                resetStatic(pl, "com.github.catvod.spider.Cloud_uc",
+                        "tF", Boolean.FALSE, "N", "");
+                resetStatic(pl, "com.github.catvod.spider.Pan",
+                        "ee", Boolean.FALSE, "v", Boolean.TRUE,
+                        "g9", null, "xa", Long.valueOf(0L), "Nl", null, "OW", null);
+            }
+        } catch (Throwable t) {
+            note("reset scan state err: " + root(t));
+        }
+        note("reset instances: " + n);
+        return n;
+    }
+
+    /** 反射复位 payload 类的静态字段（字段不存在/类型不符就跳过，不影响主流程） */
+    private static void resetStatic(ClassLoader pl, String cls, Object... kv) {
+        try {
+            Class<?> c = Class.forName(cls, false, pl);
+            for (int i = 0; i + 1 < kv.length; i += 2) {
+                try {
+                    java.lang.reflect.Field f = c.getDeclaredField(String.valueOf(kv[i]));
+                    f.setAccessible(true);
+                    Object v = kv[i + 1];
+                    if (v == null || f.getType().isInstance(v)) f.set(null, v);
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     static void note(String s) {
         Log.i(TAG, s);
         if (NOTES.size() > 120) NOTES.remove(0);

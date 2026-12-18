@@ -4281,3 +4281,71 @@ v25 · 首页剧照与底部之间的「台阶」消除（2026-10-30 01:15）
    · 真机搜索键盘：按键瞬时高亮、聚焦键 matrix(1.05) 放大、无过渡；@160ms/@90ms 均满帧。
    · 真机首页卡片：聚焦卡 matrix(1.07)、白环与卡边完全重合、无阴影；真实按键 p50 16.7 / p90 16.8ms。
    · 桌面冒烟与 V2.3.2 一致：拼音候选无回归，无 pageerror。
+
+================================================================
+第四十四节 · 2026-12-19 V2.3.4 饭太硬 4K 线路播不出来修复（对照影视仓）
+================================================================
+
+一、用户反馈
+   饭太硬搜索 4K 电影老是放不出来，比如《斗破苍穹年番》玩偶哥哥线路 4K 里就放不出来；
+   参考投影上伪装成华为的应用「影视仓」（com.huawei.himovceie 6.1.9），把它的源添加、
+   播放原理、播放器逻辑读透后修复 Possi。
+
+二、影视仓（TVBox OSC 系）阅读结论
+   1) 源添加：远程配置解析 sites（苹果CMS / Java csp_* 蜘蛛 / drpy JS / Python 爬虫）；
+      蜘蛛 jar 下载后 DexClassLoader 加载（饭太硬的加固壳由 Init 解出 payload）；
+      assets 里有 QuickJS + drpy2 引擎，lib 里有 Chaquopy/Python，覆盖 JS/Python 源；
+      自带 NanoHTTPD（端口 9978）做局域网远程搜索、扫码推送、代理转发。
+   2) 播放原理：spider.playerContent(flag, id, vipFlags) 返回 JSON
+      {parse, jx, url/playUrl, header, danmaku, subs}；parse=0 直接播，parse=1 交给解析器；
+      网盘源由蜘蛛内置本地代理（本机 6677，/proxy/play/夸父盘/...）出流；
+      百度（嘟嘟盘）/UC 等网盘首次登录时，蜘蛛自己用 WindowManager 弹二维码层，
+      扫码成功后把 oauth / cookie 存在本地（蜘蛛私有目录 / 共享存储），之后直接起播。
+   3) 播放器逻辑：PlayActivity 支持 Media3 ExoPlayer 与 IJK 两套内核，硬解 / 软解可切；
+      画面层用 SurfaceView（IJK 必须 SurfaceView，EXO 同样正常输出 10bit HDR 画面）。
+
+三、Possi 根因（真机逐项复现）
+   1) 详情超时太短：玩偶哥哥详情要顺着网盘目录列出所有集，年番实测 43~51 秒；
+      spiderDetail 30 秒封顶 + app.js DETAIL_TIMEOUT 20 秒，点在详情页 20 秒就判失败，
+      根本走不到播放页 —— 这是「老是放不出来」的第一层原因。
+   2) 4K 线路（嘟嘟无限2/3）= 百度网盘直链（share_id/uk/surl/fs_id/seKey）：
+      首次播放要扫百度网盘二维码；playerContent 会阻塞等扫码，Possi 30 秒就超时；
+      按返回取消后，蜘蛛把「扫码超时」缓存在 Cloud_baidu 静态字段（i=true / zH=线路名）
+      和 Pan.Nl 里，之后同一进程里每次调用都秒回「扫码超时请退出重进」，只能杀进程重进。
+   3) 就算走通了网盘线路，EXO 内核的 PlayerView 用的是 texture_view：极米 Android 8
+      上 TextureView 播 HEVC Main10 4K 会渲染成绿紫条纹花屏（解码不报错，所以自动降级
+      永远不会触发）；同一流用 IJK 的 SurfaceView 播放完全正常。
+   4) 取消扫码后自动回退线路时，同家族的「嘟嘟无限2」还会再弹一次扫码层，要按两次返回。
+
+四、V2.3.4 改动
+   1) web/js/api.js：
+      - nativeNet 超时上限 120s → 300s；
+      - spiderDetail 超时 30s → 85s（覆盖网盘源长剧 40~50 秒详情）；
+      - spiderPlayer 超时 30s → 180s（覆盖首次扫码登录等待）；
+      - 返回 msg/errMsg 含「扫码」时调用原生 spiderReset 复位扫码状态；
+        若 1.5 秒内秒回（上轮残留状态、用户没看到二维码）自动重试一次。
+   2) web/js/app.js：
+      - DETAIL_TIMEOUT 20s → 90s（大于 spiderDetail 的 82.5s 前端上限），
+        等待文案改为「正在读取片源详情（网盘源较慢，请稍候）…」；
+      - playEpisode / previewPlayableOf 遇到扫码错误：跳过同家族线路（lineFamily
+        去掉末尾序号，嘟嘟无限2/3 同族）防止二次弹码；已有内置代理命中（夸父原1）
+        就直接回退起播，不再白等；toast 显示蜘蛛真实报错 /「扫码未完成，已用内置代理线路起播」。
+   3) android SpiderHost.java + MainActivity.java：
+      - 新增 spiderReset()：清空 INSTANCES 缓存，并反射复位加固包静态状态
+        Cloud_baidu(i=false, zH="")、Cloud_quark(tF=false, N="")、Cloud_uc(tF=false, N="")、
+        Pan(ee=false, v=true, g9=null, xa=0, Nl=null, OW=null)。
+        取消扫码后无需退进程，再点播放会重新弹出二维码。
+   4) res/layout/view_live_player.xml + PlayerActivity.java：
+      - surface_type 由 texture_view 改为 surface_view；
+      - captureFrostFrame 兼容 EXO 的 SurfaceView（PixelCopy，API 24+），抽屉毛玻璃保留。
+
+五、真机验证（极米投影仪，1920×1080 / 240dpi）
+   · 饭太硬 → 玩偶哥哥 → 搜索《斗破苍穹年番》→ 点开详情：51.4 秒成功返回，
+     线路 夸父原1(39) / 夸父智1(39) / 嘟嘟无限2(224) / 嘟嘟无限3(226)。
+   · 详情页预览自动走 4K 线路 → 弹出「网盘源需使用百度网盘APP扫码登录」二维码层；
+     按返回取消 → 自动回退夸父原1起播，不再二次弹码；再点播放 → 二维码再次弹出（无需重启）。
+   · 夸父原1 同一流（3840x1608 HEVC Main10 / MKV 736MB）：
+     修复前 EXO TextureView 绿紫花屏；改 SurfaceView 后 EXO 硬解画面正常（顶部 4K / 设置面板 /
+     弹窗毛玻璃正常），IJK 硬解也正常。
+   · 说明：首次播百度网盘 4K 线路需用百度网盘 APP 扫码一次（与影视仓一致），
+     登录结果由蜘蛛存应用私有 files/mybd_oauth，后续直接起播。
