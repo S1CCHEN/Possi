@@ -62,6 +62,13 @@
             android:screenOrientation="landscape"
             android:theme="@style/PlayerTheme" />
 
+        <!-- TVBus / TVCore P2P 直播引擎服务（兼容影视仓 com.tvbus.engine.TVService，
+             内部委托给随包的 libjp.so P2P 引擎） -->
+        <service
+            android:name="com.tvbus.engine.TVService"
+            android:enabled="true"
+            android:exported="false" />
+
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"

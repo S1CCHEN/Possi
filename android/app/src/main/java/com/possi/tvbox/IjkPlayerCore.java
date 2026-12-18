@@ -38,6 +38,8 @@ public class IjkPlayerCore implements PossiPlayer {
     private int state = S_IDLE;
     private boolean playWhenReady = true;
     private float speed = 1f;
+    /** 已经下发到 native 的倍速；1x 时不要无谓调用 setSpeed（会拉起 soundtouch 重采样链） */
+    private float appliedSpeed = 1f;
     private float volume = 1f;
     private int bufferedPct;
     private boolean prepared;
@@ -110,8 +112,17 @@ public class IjkPlayerCore implements PossiPlayer {
            实测（2026-10-29 真机）给 analyzemaxduration 设几十秒会让 IJK 死等数据，
            prepare 永不返回（表现就是纯黑屏）；影视仓那套参数本来就没这三项。 */
 
+        /* IJK 的 FFmpeg 原生栈：https 直接拉会报 -10000（老版 FFmpeg 没编 TLS / 验签过不了），
+           自定义请求头也只在首跳生效；统一改走本机 /relay HTTP 中继：
+           Java 侧拉上游（HTTPS 证书、重定向、Range、Referer/Cookie、DoH 都能用），
+           m3u8 会被改写成每个分片继续走中继。http 源在未开 DoH 时保持直连，少一跳。 */
         Map<String, String> hh = headers;
-        if (hh != null && !hh.isEmpty()) {
+        String realUrl = ProxyServer.mediaRelayUrl(url, hh, false);
+        boolean relayed = realUrl != null && !realUrl.equals(url);
+        if (relayed) {
+            dbg("relay " + realUrl);
+            p.setDataSource(realUrl);
+        } else if (hh != null && !hh.isEmpty()) {
             p.setDataSource(url, hh);
         } else {
             p.setDataSource(url);
@@ -213,6 +224,7 @@ public class IjkPlayerCore implements PossiPlayer {
         pendingSeekMs = -1;
         pendingPrepare = false;
         bufferedPct = 0;
+        appliedSpeed = 1f;
         playWhenReady = play;
 
         try {
@@ -316,7 +328,10 @@ public class IjkPlayerCore implements PossiPlayer {
             dbg("surface not ready, defer prepareAsync");
         }
         if (resumeMs > 0) seekTo(resumeMs);
-        if (speed != 1f) setSpeed(speed);
+        if (Math.abs(speed - 1f) > 0.001f) {
+            appliedSpeed = -1f;
+            setSpeed(speed);
+        }
         setVolume(volume);
     }
 
@@ -456,8 +471,14 @@ public class IjkPlayerCore implements PossiPlayer {
     @Override
     public void setSpeed(float f) {
         speed = f;
+        /* commonStartTail 每次起播都会无条件调一次 setSpeed(1f)。IJK 的 setSpeed
+           会初始化 SoundTouch 变速重采样，1x 也走一遍容易让音画不同步 / 掉帧；
+           只有倍速真的变了才下发 native。 */
+        if (mp == null || android.os.Build.VERSION.SDK_INT < 23) return;
+        if (Math.abs(f - appliedSpeed) < 0.001f) return;
         try {
-            if (mp != null && android.os.Build.VERSION.SDK_INT >= 23) mp.setSpeed(f);
+            mp.setSpeed(f);
+            appliedSpeed = f;
         } catch (Throwable ignored) { }
     }
 

@@ -70,6 +70,19 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** PlayerActivity 彻底播不出来时回调：让页面按片名自动聚搜其他源 */
+    static void notifyPlayError(final String title, final String ep, final String site) {
+        MainActivity a = INSTANCE;
+        if (a == null) return;
+        try {
+            evalJs("window.__possiPlayError&&window.__possiPlayError("
+                    + org.json.JSONObject.quote(title == null ? "" : title) + ","
+                    + org.json.JSONObject.quote(ep == null ? "" : ep) + ","
+                    + org.json.JSONObject.quote(site == null ? "" : site) + ");");
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** 页面设置（图片缓存开关 / 开机自启）。跟 web 的 localStorage 分开存，
      *  因为开机自启要在 Activity 起来之前就能读到。BootReceiver 也要读，所以不加 private。 */
     static final String PREFS_SETTINGS = "possi_settings";
@@ -385,6 +398,16 @@ public class MainActivity extends Activity {
         goFullscreen();
         SpiderHost.attach(this);
         ProxyServer.start();
+        /* 安全 DNS（DoH）：必须在蜘蛛宿主开始发请求之前装好全局 ProxySelector */
+        try {
+            Doh.init(this);
+        } catch (Throwable ignored) {
+        }
+        /* P2P 直播引擎：用户上一次开启过就随启动拉起，否则按需启动 */
+        try {
+            if (P2PEngine.enabled(this)) P2PEngine.start(this);
+        } catch (Throwable ignored) {
+        }
         SubSearch.init(this);
 
         /* 图片缓存关掉时，每次冷启动把上一轮的海报缓存清掉。
@@ -1790,7 +1813,8 @@ public class MainActivity extends Activity {
                         /* 蜘蛛原画线路给的是 127.0.0.1:-1/…（代理还没起时的占位端口），
                            这里把内置代理拉起来并换成真实端口，否则 EXO 只会
                            报 IO_UNSPECIFIED / Source error，点了集数就回桌面。 */
-                        String realUrl = SpiderHost.fixProxyUrl(url);
+                        String realUrl = P2PEngine.adaptUrl(MainActivity.this,
+                                SpiderHost.fixProxyUrl(url));
                         if (FULL_HANDOFF_PLAYER != null) {
                             try { FULL_HANDOFF_PLAYER.release(); } catch (Throwable ignored) {}
                             FULL_HANDOFF_PLAYER = null;
@@ -2057,6 +2081,7 @@ public class MainActivity extends Activity {
                 o.put("img", img[0]);
                 o.put("imgCount", img[1]);
                 o.put("dex", dirSize(dexDir)[0]);
+                o.put("video", MediaCache.size(MainActivity.this));
                 o.put("free", cacheDir.getUsableSpace());
                 o.put("imgCache", getSharedPreferences(PREFS_SETTINGS, MODE_PRIVATE)
                         .getBoolean("imgCache", true));
@@ -2080,6 +2105,9 @@ public class MainActivity extends Activity {
                         }
                         if ("dex".equals(k) || "all".equals(k)) {
                             deleteChildren(new File(cacheDir, "spider_dex"));
+                        }
+                        if ("video".equals(k) || "all".equals(k)) {
+                            MediaCache.clear(MainActivity.this);
                         }
                     } catch (Throwable ignored) {
                     }
@@ -2124,6 +2152,80 @@ public class MainActivity extends Activity {
                         deleteChildren(new File(getCacheDir(), "img"));
                     }
                 }, "possi-cache").start();
+            }
+        }
+
+        /* ---------------- 安全 DNS（DoH） ---------------- */
+
+        @JavascriptInterface
+        public String getDoh() {
+            return Doh.mode(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setDoh(final String mode) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Doh.setMode(MainActivity.this, mode == null ? "off" : mode.trim());
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        }
+
+        /* ---------------- 视频磁盘缓存（EXO） ---------------- */
+
+        @JavascriptInterface
+        public boolean getVideoCache() {
+            return getSharedPreferences(PREFS_SETTINGS, MODE_PRIVATE)
+                    .getBoolean("videoCache", true);
+        }
+
+        @JavascriptInterface
+        public void setVideoCache(final boolean on) {
+            getSharedPreferences(PREFS_SETTINGS, MODE_PRIVATE)
+                    .edit().putBoolean("videoCache", on).apply();
+            if (!on) MediaCache.clear(MainActivity.this);
+        }
+
+        /* ---------------- P2P / TVBus 直播引擎 ---------------- */
+
+        @JavascriptInterface
+        public boolean getP2P() {
+            return P2PEngine.enabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setP2P(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        P2PEngine.setEnabled(MainActivity.this, on);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String p2pStatus() {
+            try {
+                return P2PEngine.status(MainActivity.this);
+            } catch (Throwable t) {
+                return "{\"enabled\":false,\"running\":false,\"port\":0,\"error\":\""
+                        + message(t).replace("\"", "'") + "\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public String p2pAdaptUrl(final String url) {
+            try {
+                return P2PEngine.adaptUrl(MainActivity.this, url);
+            } catch (Throwable t) {
+                return url == null ? "" : url;
             }
         }
 
