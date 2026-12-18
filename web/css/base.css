@@ -320,16 +320,45 @@ body.is-booting { overflow: hidden; }
 /* ============================ 页面容器 ============================ */
 
 .screens { display: block; }
-.screen { display: none; }
+/* 2026-12-19 切页架构：所有 .screen 常驻 display:block，切页只换布局位置与可见性。
+   原来用 display:none/block 切页，每次切屏都要把上一屏整棵布局树拆掉、
+   下一屏重新建样式和布局树（极米实测：放映厅 18 张卡重建 135ms + 拆首页 ~60ms，
+   切一次 170~250ms）。现在非当前屏 position:absolute; height:0; overflow:hidden;
+   opacity:0，不占滚动高度、不绘制、不拦点击，但布局树留在缓存里；
+   当前屏 position:relative 正常撑开 .screens 的滚动高度，只在 class 切换时
+   改可见性（实测再进放映厅 43ms、回首页 17ms，且不丢图片/懒加载状态）。
+   注意不要给 .screen 加 transform：会成为 fixed 后代的包含块，把磨砂背景撑坏。 */
+#stage .screens > .screen {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  z-index: 0;
+}
 /* 只做淡入，不做位移：
    只要 keyframes 里出现 transform，浏览器就会把 .screen 当成 fixed 后代的包含块，
    放映厅那面 position:fixed 的磨砂背景就会被撑成整页高（几屏），糊成一片。
    少一个 0.8rem 的滑动，换来磨砂墙稳定贴合视口，值。 */
-.screen.is-active { display: block; animation: screen-in .38s var(--ease-soft) both; }
+#stage .screens > .screen.is-active {
+  position: relative;
+  height: auto;
+  overflow: visible;
+  opacity: 1;
+  z-index: 2;
+  animation: screen-in .38s var(--ease-soft) both;
+}
 /* 整屏不透明的浮层（详情 / 播放器）打开时，把底下的页面整体停画。
    实测：详情页滚动 p50 19ms，其中约 10ms 是在画背后放映厅那 80 张卡
-   （浮层背景是半透明像素，WebView 不敢裁掉下层）；停画后 9ms、0 掉帧。 */
-body.is-veiled .screen { visibility: hidden; }
+   （浮层背景是半透明像素，WebView 不敢裁掉下层）；停画后 9ms、0 掉帧。
+   2026-12-19：不能用 visibility:hidden —— visibility 是继承属性，body 加
+   is-veiled 会让 .screen 整棵子树的每个节点重算样式（极米实测 160ms，
+   详情页打开总耗时 330ms）。改成给 #screens 整层 opacity:0：opacity 不继承，
+   只重算这一个节点，下层同样完全不画（打开耗时降到 ~43ms）。 */
+body.is-veiled #screens { opacity: 0; }
 @keyframes screen-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -784,6 +813,13 @@ html, body {
 #stage .screens {
   position: absolute;
   top: 0; right: 0; bottom: 0; left: 0; /* inset: 0 */
+  /* 压过 z-index:0 的搜索预热缓存（.overlay.is-warm），隐藏缓存既不会被看见也不挡点击，
+     真正打开时浮层 z-index:100 再盖回最上面；顶栏 60 / 进度条 55 仍然在上 */
+  z-index: 1;
+  /* 开机就把它提成独立合成层：详情/播放器打开时 body.is-veiled 只切 opacity:0，
+     不用临场建层画整屏（实测首次打开详情 157ms → 40ms 量级）。
+     只写 will-change:opacity，不要写 transform：transform 会改变 fixed 子元素的包含块。 */
+  will-change: opacity;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: none;

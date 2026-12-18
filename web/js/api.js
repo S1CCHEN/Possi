@@ -1287,13 +1287,17 @@ window.PossiAPI = (function () {
     } else {
       uri = 'data:image/jpeg;base64,' + raw;
     }
-    imgCache[slot.url] = uri;
+    imgCache[slot.key || slot.url] = uri;
     slot.resolve(uri);
   };
 
-  function imageDataUri(url, referer) {
+  /* width 可选：小缩略图传 160，原生按这个宽度缩图并单独落盘缓存（-w160.jpg），
+     避免为 40px 的圆头像去解一张 360 宽的大封面（7 张一起解在极米上要冻 300~400ms） */
+  function imageDataUri(url, referer, width) {
     if (!url) return Promise.reject(new Error('空图片地址'));
-    if (imgCache[url]) return Promise.resolve(imgCache[url]);
+    var w = width > 0 ? Math.round(width) : 0;
+    var key = w ? (url + '#w' + w) : url;
+    if (imgCache[key]) return Promise.resolve(imgCache[key]);
     var bridge = window.PossiNative;
     if (!bridge || typeof bridge.imgGetAsync !== 'function') {
       return Promise.resolve(url);
@@ -1305,9 +1309,10 @@ window.PossiAPI = (function () {
         delete imgPending[id];
         reject(new Error('timeout'));
       }, 16000);
-      imgPending[id] = { resolve: resolve, reject: reject, timer: timer, url: url };
+      imgPending[id] = { resolve: resolve, reject: reject, timer: timer, url: url, key: key };
       try {
-        bridge.imgGetAsync(url, referer || '', id);
+        if (w && typeof bridge.imgGetWAsync === 'function') bridge.imgGetWAsync(url, referer || '', id, w);
+        else bridge.imgGetAsync(url, referer || '', id);
       } catch (e) {
         clearTimeout(timer);
         delete imgPending[id];

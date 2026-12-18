@@ -900,6 +900,13 @@
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
       if (!r) continue;
+      /* 老记录里可能有整张海报的 data URI：绝不把它再塞进 DOM / 原生设置 */
+      if (r.poster && r.poster.indexOf('data:') === 0 && r.poster.length > 4096) {
+        var clean = {};
+        for (var ck in r) if (r.hasOwnProperty(ck)) clean[ck] = r[ck];
+        clean.poster = '';
+        r = clean;
+      }
       var dur = Number(r.dur) || 0;
       var pos = Number(r.pos) || 0;
       if (!r.title || !r.url || dur <= 0 || pos <= 0) continue;
@@ -1256,6 +1263,44 @@
     }
   }
 
+  /* 视口内海报背景分批挂（2026-12-19）
+     极米实测：进放映厅首屏 18 张 280 宽小海报如果一次性 bgApply，Mali 要连着
+     解 18 张图，rAF 出现 350 / 317 / 383ms 的连环冻帧（同步切页倒只有 30~90ms）。
+     低档改为每 ~34ms 挂 2 张（先同步挂第一排前 2 张保首屏），其余在一两百毫秒
+     内依次浮现，观感只多了极短的占位到出图，帧耗时从 350ms 降到 ~30ms 级。
+     中/高档机器性能足够，仍一次性挂，行为不变。 */
+  var bgPaintQ = [];
+  var bgPaintTimer = 0;
+
+  function bgPaintFlush() {
+    bgPaintTimer = 0;
+    if (!bgPaintQ.length) return;
+    var n = 2;
+    while (n-- > 0 && bgPaintQ.length) {
+      var job = bgPaintQ.shift();
+      if (job.art && job.art.__bgQ) job.art.__bgQ = 0;
+      if (!job.art || !document.contains(job.art)) continue;
+      if (job.uri) { job.art.style.backgroundImage = "url('" + job.uri + "')"; continue; }
+      if (job.art.getAttribute('data-bg') !== job.label) continue;
+      bgApply(job.art, job.url);
+    }
+    if (bgPaintQ.length) bgPaintTimer = setTimeout(bgPaintFlush, 34);
+  }
+
+  function bgPaintEnqueue(todo) {
+    if (fxLevel() !== 'low') {
+      for (var i = 0; i < todo.length; i++) bgApply(todo[i].art, todo[i].url);
+      return;
+    }
+    for (var j = 0; j < todo.length; j++) {
+      var art = todo[j].art;
+      if (!art || art.__bgQ) continue;
+      art.__bgQ = 1;
+      bgPaintQ.push({ art: art, url: todo[j].url, label: todo[j].label });
+    }
+    if (!bgPaintTimer) bgPaintFlush();
+  }
+
   function lazyScan(root) {
     var scope = root || document;
     if (!scope.querySelectorAll) return;
@@ -1268,7 +1313,7 @@
     var arts = scope.querySelectorAll('.poster-art[data-bg]');
     for (var i = 0; i < arts.length; i++) {
       var url = bgMeasure(arts[i]);
-      if (url) bgTodo.push({ art: arts[i], url: url });
+      if (url) bgTodo.push({ art: arts[i], url: url, label: arts[i].getAttribute('data-bg') });
     }
     var nodes = scope.querySelectorAll('.poster-card[data-id]');
     /* 只读不写地先过一遍：先把「哪些卡在屏幕附近」算出来，再统一改 DOM。
@@ -1285,8 +1330,8 @@
         near: !(r.bottom < -360 || r.top > vh + 360)
       });
     }
-    /* 只写：背景先挂，卡片标记随后，这一遍之后再没有 rect 读取 */
-    for (var b = 0; b < bgTodo.length; b++) bgApply(bgTodo[b].art, bgTodo[b].url);
+    /* 只写：背景分批挂（低档每 tick 2 张），卡片标记随后，这一遍之后再没有 rect 读取 */
+    if (bgTodo.length) bgPaintEnqueue(bgTodo);
     if (!todo.length) return;   /* 没有待处理的卡，连条目索引都不用建 */
     var map = {};
     var pool = allKnownItems();
@@ -1398,16 +1443,15 @@
     if (!grid) return;
     var cards = grid.querySelectorAll('.poster-card');
     if (!cards.length) return;
-    var tops = [];
-    var minTop = Infinity;
+    /* .hall-grid 是固定 6 列的 CSS Grid（screens.css），第一行永远是最前面
+       6 张卡。以前逐张读 offsetTop 再比对最小值，24 张卡就是 24 次布局查询 ——
+       而这时刚切到放映厅、整面墙还没排版，这一读直接强制一次整页 layout。
+       按列数直接标第一行，零布局查询，行为与原来一致。 */
+    var cols = 6;
+    var firstRow = Math.min(cols, cards.length);
     var i;
     for (i = 0; i < cards.length; i++) {
-      var t = cards[i].offsetTop;
-      tops.push(t);
-      if (t < minTop) minTop = t;
-    }
-    for (i = 0; i < cards.length; i++) {
-      if (Math.abs(tops[i] - minTop) <= 2) {
+      if (i < firstRow) {
         cards[i].setAttribute('data-nav-up', '.nav-item.is-current');
       } else {
         cards[i].removeAttribute('data-nav-up');
@@ -1420,7 +1464,139 @@
   /* 分块重建的令牌：每重建一次换一个新对象，旧的 rAF 链看到令牌换了就停手 */
   var hallBuild = null;
   /* 每块 24 张 = 6 列 4 行，正好盖住第一屏（含首行回导航的标线） */
-  var HALL_CHUNK = 24;
+  var HALL_CHUNK = 18;   /* 6 列 × 3 行 = 刚好铺满 720p 首屏可见区（第 3 行露一半） */
+  /* 离开放映厅时只把第一块（24 张）留在 DOM 里，其余卡片摘成游离节点；
+     回来时 24 张先立刻可聚焦，剩余按批补回（和首页 .rows 的「先一后几」同一套）。
+     2026-12-19 真机实测：放映厅 60 张卡 display:none→block 一次排版 250~290ms，
+     只留 24 张约 100ms，剩下的在首帧之后分 3 批（每批 12 张、间隔 90ms）补。 */
+  var hallTail = [];
+  var hallTailSig = '';
+  var hallFillToken = null;
+
+  function hallFillStop() { hallFillToken = null; }
+
+  function hallFillStart() {
+    if (hallFillToken || !hallTail.length) return;
+    var grid = document.querySelector('#hall-grid');
+    if (!grid) return;
+    var token = {};
+    hallFillToken = token;
+    var step = function () {
+      if (hallFillToken !== token) return;
+      if (S.route !== 'hall') { hallFillToken = null; return; }
+      var n = Math.min(12, hallTail.length);
+      for (var i = 0; i < n; i++) grid.appendChild(hallTail.shift());
+      if (hallTail.length) { setTimeout(step, 90); return; }
+      hallFillToken = null;
+      try { lazyScan(grid); } catch (e) { /* ignore */ }
+    };
+    setTimeout(step, 90);
+  }
+
+  function hallRowsTrim() {
+    hallFillStop();
+    if (hallBuild) { cancelAnimationFrame(hallBuild.raf); hallBuild = null; }
+    var grid = document.querySelector('#hall-grid');
+    if (!grid) { hallTail = []; hallTailSig = ''; return; }
+    var extra = [];
+    while (grid.children.length > HALL_CHUNK) {
+      extra.push(grid.removeChild(grid.lastChild));
+    }
+    if (extra.length) {
+      extra.reverse();
+      hallTail = extra.concat(hallTail);
+      hallTailSig = hallSig;
+    }
+  }
+
+  /* 放映厅空闲预热（2026-12-19）：首次点「放映厅」要现建 18 张卡 + 样式布局
+     （真机冷着点一次 277~667ms）。开机空闲 2 秒后趁没人操作，把整面墙先建在
+     隐藏屏里并强制排版一次（此时 screen 是 absolute height:0/opacity:0，
+     看不见也不占滚动高度），真正切过去 refreshHall 命中同一个签名直接复用。
+     任何按键/点击都会刷新 warmLastInput，把预热往后顺延，绝不抢用户输入。 */
+  var hallPrewarmTimer = 0;
+
+  function hallPrewarmTotal(list, sig) {
+    if (!list) return 0;
+    var built = 0;
+    try {
+      var sc = document.getElementById('screen-hall');
+      if (sc) built = sc.querySelectorAll('.hall-grid .poster-card').length;
+    } catch (e) { built = 0; }
+    var tailOk = hallTailSig === sig;
+    return built + (tailOk ? hallTail.length : 0);
+  }
+
+  function scheduleHallPrewarm(delay) {
+    clearTimeout(hallPrewarmTimer);
+    hallPrewarmTimer = setTimeout(function () {
+      hallPrewarmTimer = 0;
+      if (S.booting || S.route !== 'home' || S.overlay || S.stack.length || document.hidden) return;
+      if (!homeWallOn() || hallBuild) return;
+      var idleLeft = 1400 - (Date.now() - warmLastInput);
+      if (idleLeft > 0) { scheduleHallPrewarm(idleLeft); return; }
+      if (!searchWarmNode && searchWarmTimer) { scheduleHallPrewarm(800); return; }
+      var list = hallList();
+      if (!list.length) { scheduleHallPrewarm(1800); return; }
+      var sig = hallSignatureOf(list);
+      if (sig === hallSig && hallPrewarmTotal(list, sig) === list.length) return;
+      hallPrewarmNow(list, sig);
+    }, delay || 2400);
+  }
+
+  function hallPrewarmNow(list, sig) {
+    var screen = document.getElementById('screen-hall');
+    if (!screen || !list.length) return;
+    hallFillStop();
+    if (hallBuild) { cancelAnimationFrame(hallBuild.raf); hallBuild = null; }
+    hallTail = [];
+    hallTailSig = '';
+    hallSig = sig;
+    screen.innerHTML = hallHTML(true);
+    var grid = screen.querySelector('#hall-grid');
+    if (!grid) { hallSig = ''; return; }
+    /* 只把首屏 3 行（HALL_CHUNK 张）真正挂进 DOM 并强制排一次版（隐藏态一次
+       ~120ms）；其余卡片在当前任务里解析成游离节点放进 hallTail，不触发排版。
+       进放映厅时 refreshHall 看到 totalBuilt === list.length 直接复用首屏，
+       剩下 42 张按批每 90ms 补回来（hallFillStart），不会在开机空闲期连卡 4 次。 */
+    var at = Math.min(HALL_CHUNK, list.length);
+    var html = '';
+    for (var i = 0; i < at; i++) html += cardHTML(list[i], i, { below: true });
+    grid.insertAdjacentHTML('beforeend', html);
+    try { void grid.offsetHeight; } catch (e) { /* ignore */ }
+    wireHallNav();
+    if (at < list.length) {
+      var rest = '';
+      for (var j = at; j < list.length; j++) rest += cardHTML(list[j], j, { below: true });
+      var tmp = document.createElement('div');
+      tmp.innerHTML = rest;
+      var tail = [];
+      while (tmp.firstChild) {
+        var nd = tmp.removeChild(tmp.firstChild);
+        /* cardHTML 最外层是 .poster-item 包着 .poster-card，直接收元素节点 */
+        if (nd.nodeType === 1) tail.push(nd);
+      }
+      if (tail.length) {
+        hallTail = tail;
+        hallTailSig = sig;
+      }
+    }
+  }
+
+  /* 上一次画出来的放映厅「签名」—— 数据没变就不重建 DOM。
+     签名取「站点 + 载入态 + 每张卡的 id/片名/角标/海报」，任何一个变了才重画；
+     其余情况复用现有 DOM，已经挂上的海报图、data-lazy 标记、滚轴位置全都保住。 */
+  function hallSignatureOf(list) {
+    list = list || [];
+    var site = activeSite();
+    var sig = ((site || {}).key || '-') + '#' + (S.source.catLoading ? 1 : 0) + '#' + list.length;
+    for (var si = 0; si < list.length; si++) {
+      var sItem = list[si];
+      sig += '#' + sItem.id + '~' + (sItem.title || '') + '~' + (sItem.remarks || '') +
+        '~' + (sItem.pic ? String(sItem.pic).slice(0, 48) : '');
+    }
+    return sig;
+  }
 
   function refreshHall() {
     if (S.route !== 'hall') return;
@@ -1428,22 +1604,18 @@
     if (!screen) return;
     var focused = Focus.current();
 
-    /* 上一次画出来的放映厅「签名」—— 数据没变就不重建 DOM。
-       重构 80 张卡（拼字符串 + innerHTML 解析 + 排版）在模拟器上实测 30.5ms 纯主线程，
-       电视盒上是 3~5 倍，所以每按一次顶栏「放映厅」都要卡一下。
-       签名取「站点 + 载入态 + 每张卡的 id/片名/角标/海报」，任何一个变了才重画；
-       其余情况复用现有 DOM，已经挂上的海报图、data-lazy 标记、滚轴位置全都保住。 */
     var list = hallList();
-    var sig = ((activeSite() || {}).key || '-') + '#' + (S.source.catLoading ? 1 : 0) + '#' + list.length;
-    for (var si = 0; si < list.length; si++) {
-      var sItem = list[si];
-      sig += '#' + sItem.id + '~' + (sItem.title || '') + '~' + (sItem.remarks || '') +
-        '~' + (sItem.pic ? String(sItem.pic).slice(0, 48) : '');
-    }
+    var sig = hallSignatureOf(list);
     var built = screen.querySelectorAll('.hall-grid .poster-card').length;
+    /* 被摘到 hallTail 里的卡也算「已经画过」；数据没变就直接挂回来 */
+    var tailOk = hallTailSig === sig;
+    var totalBuilt = built + (tailOk ? hallTail.length : 0);
     /* 分块重建期间 built 天然小于 list.length，这不是「没画完」，别当成要重画 */
-    if (sig !== hallSig || (!hallBuild && built !== list.length)) {
+    if (sig !== hallSig || (!hallBuild && totalBuilt !== list.length)) {
       hallSig = sig;
+      hallFillStop();
+      hallTail = [];
+      hallTailSig = '';
       if (hallBuild) { cancelAnimationFrame(hallBuild.raf); hallBuild = null; }
       /* 只有「墙停在顶端」才分块。已经滚到中段时视口里的那几行可能落在后面几块，
          分块会让它们先空几帧；这种边角情况不如一次画完。 */
@@ -1471,6 +1643,13 @@
           wireHallNav();
         }
       }
+    }
+    /* 复用已有 DOM（包括开机时 hallHTML() 已经画好的那一份）也要把首行
+       「按上回顶栏」标线补齐；wireHallNav 现在零布局查询，开销可以忽略 */
+    if (!hallBuild) {
+      var g2 = screen.querySelector('#hall-grid');
+      if (g2) wireHallNav();
+      if (g2 && hallTail.length && hallTailSig === sig) hallFillStart();
     }
     /* 背景分两套：
        · 完整 / 均衡特效 → 剧照缩图铺满 + 放大插值当模糊（见 setWall 上面的注释）；
@@ -1618,6 +1797,15 @@
      两条起播路径（片源播放 nativePlay / 直连与网盘 playUrlItem）必须带同一份，
      否则「画质上限 / 缓冲预载 / 字幕字号 / 弹幕字号」只在网盘里生效，
      从片源点进去还是老样子 —— 那就是空设置。 */
+  /* 写进原生续播记录的海报：优先原网络地址，超大 data URI 直接丢弃 */
+  function posterForRecord(opts) {
+    var it = opts && opts.item;
+    var p = (opts && opts.poster) || '';
+    if (it && it.picRemote) p = it.picRemote;
+    if (p && p.indexOf('data:') === 0 && p.length > 4096) p = '';
+    return p;
+  }
+
   function playerExtra(opts) {
     opts = opts || {};
     var d = S.detail || {};
@@ -1654,8 +1842,10 @@
       dmSize: parseFloat(S.prefs.danmakuSize) || 17,
       /* 继续观看：点「继续观看」进来时带上次的位置，普通起播是 0 */
       resume: opts.resume || 0,
-      /* 海报：播放器退出时连同进度一起存进原生，首页「继续观看」用它当封面 */
-      poster: opts.poster || '',
+      /* 海报：播放器退出时连同进度一起存进原生，首页「继续观看」用它当封面。
+         优先存原网络地址：file:// 缓存会被淘汰、data: 大图会把 SharedPreferences 撑爆
+         （历史记录里一张 base64 封面几百 KB，搜索页每次打开都要把它塞进 DOM）。 */
+      poster: posterForRecord(opts),
       /* 集数：播放器的「选集 / 下一集」要靠它，换集时反过来回调 __possiPlayEp */
       eps: names,
       epIndex: epIdx,
@@ -2084,12 +2274,15 @@
           ctx.imageSmoothingEnabled = true;
           ctx.clearRect(0, 0, w, h);
           ctx.drawImage(cur, 0, 0, w, h);
-          out = cv.toDataURL('image/png');
-          /* 必须 PNG，不能 JPEG：这张图内部只有 72（详情页 32）宽的色块，
-             放大后是一大片极平滑的渐变，JPEG 的 4:2:0 色度抽样 + 8×8 量化
-             恰恰在这种平坦区域留下彩色斑块（用户说的「严重杂色」）。
-             画面再放大到全屏时斑块被一起放大，就是一片脏点。
-             PNG 无损、体积也只有几十 KB（渐变图压缩率很高），只烘焙一次。 */
+          /* 不能 JPEG：平坦渐变上 JPEG 4:2:0 会出彩色斑块（用户说的「严重杂色」）。
+             但也别死守 PNG：这张 640×360 纯渐变 PNG 要 330~380KB base64，
+             每次打开详情页都塞进 inline style（实测详情页打开 191ms 里
+             Focus.refresh 占 149ms，大头就是解析这 380KB 属性），内存也白白占着。
+             Chromium 62 支持 WebP 编码：同图 q=.92 只有 ~12KB，平坦渐变无 JPEG 色块，
+             体积缩 30 倍、观感一致；不支持 WebP 的老内核再退回 PNG。 */
+          var webp = '';
+          try { webp = cv.toDataURL('image/webp', 0.92); } catch (e2) { webp = ''; }
+          out = (webp && webp.indexOf('data:image/webp') === 0) ? webp : cv.toDataURL('image/png');
         }
       } catch (e) { /* 跨域或老内核拿不到画布就退回原图 */ }
       wallThumbCache[cacheKey] = out;
@@ -2277,6 +2470,19 @@
     try { document.documentElement.style.setProperty('--wall-src', "url('" + src + "')"); } catch (e0) { /* ignore */ }
     var a = wall.querySelector('.wall-a');
     var b = wall.querySelector('.wall-b');
+    /* 低档（兼容模式）首页只看 #stage 上的取色色晕，.home-wall 整块 display:none。
+       以前这里还会跑 canvas 降采样→三段插值→640×360 PNG→330KB base64，写进
+       隐藏的 .wall-layer 和 --mz-backdrop，每次轮播换片还要再来一遍 —— 全是白干的，
+       还把 DOM / 内存撑大。低档只算 3 个主色更新色晕，跳过缩图生成。 */
+    if (fxLevel() === 'low') {
+      try { document.documentElement.style.removeProperty('--mz-backdrop'); } catch (e0) {}
+      wallColors(src, function (cols) {
+        setTints(cols);
+        stageWallCols = cols;
+        paintStageWall(cols);
+      });
+      return;
+    }
     if (!a || !b) {
       /* 兜底：老的单层结构 */
       wall.style.backgroundImage = "url('" + src + "')";
@@ -2375,7 +2581,9 @@
     /* 没有首页就没有轮播：空转的定时器只会让低配机器做无用的取图和重排 */
     if (!homeWallOn()) return;
     S.heroTimer = setTimeout(function () {
-      if (S.stack.length || S.overlay) { restartHeroTimer(); return; }
+      /* 不在首页时轮播不转：否则人在放映厅/音乐页，后台还在换首页剧照、
+         跑取色 canvas，既抢 CPU 又把首页布局/图片缓存搅热（真机切页耗时抖动的主因之一） */
+      if (S.stack.length || S.overlay || S.route !== 'home') { restartHeroTimer(); return; }
       /* 正在用遥控翻页、或者海报墙已经滚下去看不到剧照了：这一轮跳过，
          过 10 秒再看一次。轮播是「没人动的时候自己转」的点缀，
          不该跟用户的操作抢渲染（实测抢起来时海报墙只有 25~30fps）。 */
@@ -5776,15 +5984,23 @@
     /* 豆瓣图床不带 Referer 一律回 418 —— 续播记录里存的都是豆瓣海报原址，
        直接交给 <img> 必然一个都出不来。所以网络图统一带上 referer 交原生层抓，
        抓不到再退成片名首字占位块（不留黑方块）。 */
-    var picRef = it.picRef || (/douban(io)?\.com/i.test(pic) ? 'https://movie.douban.com/' : '');
+    var picRef = it.picRef || (/douban(io)?\.com/i.test(remotePic || pic) ? 'https://movie.douban.com/' : '');
+    var remotePic = it.picRemote || '';
+    if (!remotePic && /^https?:\/\//i.test(pic)) remotePic = pic;
     var localPic = /^(file:|data:)/i.test(pic);
+    /* 豆瓣条目的 pic 已被首页补水成 360 宽 file://，但热播缩略图只显示 40px：
+       有大图本地路径又有原网络地址时，走 data-pic 让原生抓 160 宽小图，
+       别把 360 宽大图塞进 40px 圆里解码（7 张一起解要冻 300~400ms） */
+    var inlinePic = localPic && !remotePic;
     return '<button class="hot-row" data-focusable ' + attrs +
       'aria-label="' + esc(it.title) + '">' +
       '<span class="hot-idx">' + (i + 1) + '</span>' +
       '<span class="hot-thumb' + (pic ? '' : ' is-empty') + '"' +
-        (pic && localPic ? ' style="background-image:' + posterBg({ pic: pic }) + '"' : '') +
-        (pic && !localPic ? ' data-pic="' + esc(pic) + '" data-ref="' + esc(picRef) + '"' : '') + '>' +
-        (pic && !localPic ? '<img class="hot-thumb-img" src="' + esc(pic) + '" alt="">' : '') +
+        (inlinePic ? ' style="background-image:' + posterBg({ pic: pic }) + '"' : '') +
+        (remotePic ? ' data-pic="' + esc(remotePic) + '" data-ref="' + esc(picRef) + '"' : '') + '>' +
+        /* 非本地图不在 HTML 里直接挂远程 src：豆瓣带 referer 才回图，先挂就是 7 个必败请求 + 一次失败解码；
+           等 hydrateHotThumbs 拿原生缓存后的 file:// 地址再填 src */
+        (remotePic ? '<img class="hot-thumb-img" alt="">' : '') +
         '<i class="hot-ph">' + esc((it.title || '?').slice(0, 1)) + '</i>' +
       '</span>' +
       '<span class="hot-main">' +
@@ -5825,36 +6041,147 @@
      首字占位块（豆瓣那一路经常一直挂着不报错），缓存回来有图再换上去。 */
   function hydrateHotThumbs(root) {
     var nodes = root.querySelectorAll('.hot-thumb[data-pic]');
-    for (var i = 0; i < nodes.length; i++) {
-      (function (node) {
-        if (node.getAttribute('data-hyd') === 'done') return;
-        node.setAttribute('data-hyd', 'done');
-        var img = node.querySelector('.hot-thumb-img');
-        var timer = setTimeout(function () { node.classList.add('is-empty'); }, 3200);
-        function ok() {
-          clearTimeout(timer);
-          node.classList.remove('is-empty');
+    var list = Array.prototype.slice.call(nodes);
+    if (!list.length) return;
+    var idx = 0;
+
+    function hydrateOne(node) {
+      if (node.getAttribute('data-hyd') === 'done') return;
+      node.setAttribute('data-hyd', 'done');
+      var img = node.querySelector('.hot-thumb-img');
+      var timer = setTimeout(function () {
+        if (document.contains(node)) node.classList.add('is-empty');
+      }, 3200);
+      function ok() {
+        clearTimeout(timer);
+        node.classList.remove('is-empty');
+      }
+      function fail() {
+        clearTimeout(timer);
+        if (document.contains(node)) node.classList.add('is-empty');
+      }
+      API.imageDataUri(node.getAttribute('data-pic'), node.getAttribute('data-ref') || '', 160).then(function (uri) {
+        if (!document.contains(node)) { clearTimeout(timer); return; }
+        if (uri && (uri.indexOf('data:') === 0 || uri.indexOf('file:') === 0)) {
+          if (img) { img.onload = ok; img.onerror = fail; img.src = uri; }
+          else { node.style.backgroundImage = "url('" + uri + "')"; ok(); }
+        } else {
+          fail();
         }
-        function fail() {
-          clearTimeout(timer);
-          node.classList.add('is-empty');
-        }
-        if (img) {
-          img.onload = ok;
-          img.onerror = fail;
-          /* 绑定之前就已经出结果的，complete 已经为 true */
-          if (img.complete) { if (img.naturalWidth > 0) ok(); else fail(); }
-        }
-        API.imageDataUri(node.getAttribute('data-pic'), node.getAttribute('data-ref') || '').then(function (uri) {
-          if (uri && (uri.indexOf('data:') === 0 || uri.indexOf('file:') === 0)) {
-            if (img) { img.onload = ok; img.onerror = fail; img.src = uri; }
-            else { node.style.backgroundImage = "url('" + uri + "')"; ok(); }
-          } else {
-            fail();
-          }
-        }, fail);
-      })(nodes[i]);
+      }, fail);
     }
+
+    function batch() {
+      if (!document.contains(root) || !root.querySelector('.hot-cols')) return;
+      var end = Math.min(idx + 3, list.length);
+      while (idx < end) hydrateOne(list[idx++]);
+      if (idx < list.length) setTimeout(batch, 40);
+    }
+    /* 2026-12-19 极米真机实测：搜索空态 7 张热播封面如果跟着浮层首帧一起
+       解码 + 栅格化，打开搜索会多冻 100~200ms。改成浮层画出首帧后再分批
+       （每拍 3 张、间隔 40ms）补封面；占位首字先显示，观感不变但首帧轻很多。 */
+    requestAnimationFrame(function () { setTimeout(batch, 0); });
+  }
+
+  /* 搜索结果单张卡片：resultHTML 与增量渲染共用同一份模板，避免两边跑偏。
+     远程海报不再直接塞进 background-image：60~200 张结果全挂 URL，WebView 会
+     全部发请求 + 解码（真机搜「斗破」请求了 109~200 张外站大图，结果卡还经常
+     裂图/空白）。改成 data-pic 占位，等卡片滚到视口附近再由下方
+     searchObserveArt 走原生按 280 宽抓取落盘，跟首页海报同一套缓存。 */
+  function searchCardHTML(it) {
+    var meta = it.source === 'douban'
+      ? [(it.rating ? it.rating + ' 分' : ''), it.type, '豆瓣'].filter(function (x) { return !!x; })
+      : [it.year, it.remarks, it.siteName || it.type].filter(function (x) { return !!x; });
+    var pic = String(it.pic || '');
+    var artAttr = '';
+    if (pic && /^https?:\/\//i.test(pic)) {
+      artAttr = ' data-pic="' + esc(pic) + '" data-ref="' + esc(it.picRef || '') + '"';
+    } else {
+      artAttr = ' style="background-image:' + posterBg(it) + '"';
+    }
+    return '<button class="s-card" data-focusable data-action="open-detail" data-id="' + esc(it.id) + '">' +
+      '<span class="s-art"' + artAttr + '></span>' +
+      '<span class="s-title">' + esc(it.title) + '</span>' +
+      '<span class="s-meta">' + esc(meta.join(' · ')) + '</span>' +
+    '</button>';
+  }
+
+  /* ---------------- 搜索结果海报按需补水 ----------------
+     视口外（上下多留 400px）的卡不抓图；进入视口附近才排队，并发 3，
+     每张走 API.imageDataUri(..., 280) 原生小图缓存（落盘 file://，解码不进主线程）。 */
+  var searchImgIO = null;
+  var searchImgQ = [];
+  var searchImgBusy = 0;
+
+  function searchImgReset() {
+    searchImgQ.length = 0;
+    if (searchImgIO) {
+      try { searchImgIO.disconnect(); } catch (e) { /* ignore */ }
+      searchImgIO = null;
+    }
+  }
+
+  function searchImgPump() {
+    while (searchImgBusy < 4 && searchImgQ.length) {
+      (function (job) {
+        searchImgBusy++;
+        API.imageDataUri(job.pic, job.ref, 280).then(function (uri) {
+          if (uri && (uri.indexOf('data:') === 0 || uri.indexOf('file:') === 0) &&
+              job.art && document.contains(job.art)) {
+            if (fxLevel() === 'low' && !job.art.__bgQ) {
+              /* 低档跟列表海报共用分批挂载，避免几张结果海报同时解码糊一帧 */
+              job.art.__bgQ = 1;
+              bgPaintQ.push({ art: job.art, uri: uri });
+              if (!bgPaintTimer) bgPaintFlush();
+            } else if (fxLevel() !== 'low') {
+              job.art.style.backgroundImage = "url('" + uri + "')";
+            }
+          }
+        }, function () {}).then(function () {
+          searchImgBusy--;
+          searchImgPump();
+        });
+      })(searchImgQ.shift());
+    }
+  }
+
+  function searchImgEnqueue(art) {
+    if (!art || !art.getAttribute) return;
+    var pic = art.getAttribute('data-pic');
+    if (!pic) return;
+    art.removeAttribute('data-pic');
+    art.__obs = 0;
+    searchImgQ.push({ art: art, pic: pic, ref: art.getAttribute('data-ref') || '' });
+    searchImgPump();
+  }
+
+  function searchImgEnsureIO() {
+    if (searchImgIO) return searchImgIO;
+    if (typeof IntersectionObserver === 'undefined') return null;
+    searchImgIO = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (!entries[i].isIntersecting) continue;
+        var art = entries[i].target;
+        try { searchImgIO.unobserve(art); } catch (e) { /* ignore */ }
+        searchImgEnqueue(art);
+      }
+    }, { rootMargin: '400px 0px' });
+    return searchImgIO;
+  }
+
+  function searchObserveArt(art) {
+    if (!art || !art.getAttribute || !art.getAttribute('data-pic')) return;
+    if (art.__obs) return;
+    var io = searchImgEnsureIO();
+    if (!io) {
+      /* 老内核没有 IntersectionObserver：退回直接加载（和旧行为一致） */
+      var pic = art.getAttribute('data-pic');
+      art.removeAttribute('data-pic');
+      art.style.backgroundImage = "url('" + pic + "')";
+      return;
+    }
+    art.__obs = 1;
+    io.observe(art);
   }
 
   function resultsHTML() {
@@ -5888,18 +6215,7 @@
          字和封面全糊在一起，不如少放几张、每张大一圈。 */
     var kbUp = !S.search.kbHidden;
     var shown = kbUp ? items.slice(0, 9) : items;
-    var out;
-    out = '<div class="s-result-grid' + (kbUp ? ' is-kb3' : '') + '">' + shown.map(function (it) {
-      var meta = it.source === 'douban'
-        ? [(it.rating ? it.rating + ' 分' : ''), it.type, '豆瓣'].filter(function (x) { return !!x; })
-        : [it.year, it.remarks, it.siteName || it.type].filter(function (x) { return !!x; });
-      return '<button class="s-card" data-focusable data-action="open-detail" data-id="' + esc(it.id) + '">' +
-        '<span class="s-art" style="background-image:' + posterBg(it) + '"></span>' +
-        '<span class="s-title">' + esc(it.title) + '</span>' +
-        '<span class="s-meta">' + esc(meta.join(' · ')) + '</span>' +
-      '</button>';
-    }).join('') + '</div>';
-    return out;
+    return '<div class="s-result-grid' + (kbUp ? ' is-kb3' : '') + '">' + shown.map(searchCardHTML).join('') + '</div>';
   }
 
   function searchSourcesHTML() {
@@ -6439,7 +6755,7 @@
        预加载窗口（同时挂多少张图）、滚动动画时长、海报解码宽度。 */
     perf: [
       { label: '自动', desc: '推荐 · 按内核与内存自动选择' },
-      { label: '流畅优先', desc: '只挂视口附近的图、动画更短、海报按 360 宽解码：最省资源' },
+      { label: '流畅优先', desc: '只挂视口附近的图、动画更短、海报按 280 宽解码：最省资源' },
       { label: '画质优先', desc: '提前挂好上下两屏的图、动画更从容、海报按 640 宽解码' }
     ],
     /* 图形兼容：落到原生 WebView 的图层类型，改完立刻生效并写进 SharedPreferences */
@@ -8500,6 +8816,142 @@
      会把新面板一起清掉。 */
   var overlayCloseSeq = 0;
 
+  /* ============================ 搜索浮层预热缓存 ============================
+     2026-12-19 极米真机实测：搜索浮层每次打开都要重新 innerHTML + 栅格化，
+     88 个带 border-radius 的元素在这台 Mali GPU 上一次栅格要 230~400ms（冻 14~24 帧）。
+     但同一个节点只要已经栅格化过，用 opacity 0→1 显隐只需 16.7ms（零掉帧）。
+     所以这里常驻一份「空搜索态」DOM（.is-warm 透明、不接收指针、Focus 不可见），
+     打开搜索时直接拿来用并淡入；关闭时如果还是空态就原地转回缓存，
+     否则丢掉并在空闲时后台重建。换来的就是：打开搜索跟打开一个普通按钮一样跟手。 */
+  var searchWarmNode = null;
+  var searchWarmSig = '';
+  var searchWarmTimer = 0;
+  var wantWarmSearch = false;
+  /* 从搜索结果点进详情 / 其它浮层时，搜索浮层不销毁，只压到最底 opacity:0 寄存：
+     返回时原样抬回来（结果卡、已加载的小海报、滚动位置、焦点落点全在）。
+     以前返回会把 200 张结果卡重新 innerHTML 一遍（真机实测返回卡 477ms，
+     200 张外站海报重新开始下载）。 */
+  var searchParkNode = null;
+  var searchParkDepth = 0;
+  var warmLastInput = Date.now();
+  document.addEventListener('keydown', function () { warmLastInput = Date.now(); }, true);
+  document.addEventListener('pointerdown', function () { warmLastInput = Date.now(); }, true);
+
+  function resetSearchFields() {
+    S.search.query = '';
+    S.search.loading = false;
+    S.search.done = false;
+    S.search.kbHidden = false;
+    S.search.tab = 0;
+    S.search.groups = [];
+    S.search.active = '全部';
+    /* 拼音候选游标也归零，别把上次的「换一个」位置带进来 */
+    S.search.pyInput = '';
+    S.search.pyPick = 0;
+    S.search.py = null;
+    S.search.expand = '';
+    S.search.cands = [];
+    S.search.tried = '';
+    resetSearchHot();
+  }
+
+  function searchStatePristine() {
+    return S.search.query === '' && !S.search.loading && !S.search.done &&
+      S.search.kbHidden === false && S.search.tab === 0 &&
+      !(S.search.groups && S.search.groups.length) &&
+      !(S.search.cands && S.search.cands.length) &&
+      !S.search.pyInput && !S.search.expand;
+  }
+
+  /* 热播/历史内容变了（豆瓣刷新、看完了新片）缓存就不能再复用 */
+  function searchWarmSignature() {
+    var hot = '';
+    try {
+      hot = hotPickItems().map(function (it) {
+        return it.id + '|' + (it.title || '') + '|' + (it.picRemote || it.pic || '');
+      }).join(';');
+    } catch (e) { hot = ''; }
+    var hist = '';
+    try {
+      hist = resumeRecords({ ignoreSwitch: true, allowNoPoster: true }).slice(0, 7).map(function (it) {
+        return (it.title || '') + '|' + (it.poster || '') + '|' + (it.pos || 0) + '|' + (it.url || '');
+      }).join(';');
+    } catch (e2) { hist = ''; }
+    return hot + '#' + hist;
+  }
+
+  function removeWarmSearch() {
+    if (searchWarmNode && searchWarmNode.parentNode) {
+      searchWarmNode.parentNode.removeChild(searchWarmNode);
+    }
+    searchWarmNode = null;
+    searchWarmSig = '';
+  }
+
+  /* 浮层打开时暂停首页轮播进度条（10 秒 scaleY 动画），否则它每帧提交合成、
+     叠上半透明浮层后整机掉到 ~45fps；只改内联样式，避免 body class 触发整页样式重算 */
+  function setBgAnimPaused(paused) {
+    var fills = document.querySelectorAll('.hb-fill');
+    for (var i = 0; i < fills.length; i++) {
+      /* 低档通用规则 body[data-fx="low"] * { animation: none !important } 把
+         animation-play-state 也重置成 running !important，普通内联压不过它，
+         必须带 important 一起写 */
+      if (paused) fills[i].style.setProperty('animation-play-state', 'paused', 'important');
+      else fills[i].style.removeProperty('animation-play-state');
+    }
+  }
+
+  /* 只清活动浮层，保留指定的节点（keep 可以是单节点或节点数组） */
+  function removeOverlayDomExcept(keep) {
+    var root = el.overlayRoot;
+    if (!root) return;
+    var isArr = Object.prototype.toString.call(keep) === '[object Array]';
+    var kids = Array.prototype.slice.call(root.children);
+    for (var i = 0; i < kids.length; i++) {
+      if (isArr ? keep.indexOf(kids[i]) >= 0 : (keep && kids[i] === keep)) continue;
+      root.removeChild(kids[i]);
+    }
+  }
+
+  function scheduleSearchWarm(delay) {
+    clearTimeout(searchWarmTimer);
+    searchWarmTimer = setTimeout(function () {
+      searchWarmTimer = 0;
+      try {
+        if (S.booting || S.overlay || S.stack.length || document.hidden) return;
+        /* 后台重建一份缓存本身要 150~200ms 栅格：只在用户停手 0.9s 后才做，
+           免得刚按返回、正在首页连续切焦点时突然卡一下（有输入就往后顺延） */
+        var idleLeft = 900 - (Date.now() - warmLastInput);
+        if (idleLeft > 0) { scheduleSearchWarm(idleLeft); return; }
+        if (searchWarmNode && document.contains(searchWarmNode)) {
+          if (searchWarmSig === searchWarmSignature()) return;
+          removeWarmSearch();
+        }
+        resetSearchFields();
+        var tmp = document.createElement('div');
+        tmp.innerHTML = overlayHTML('search');
+        var node = tmp.firstElementChild;
+        if (!node) return;
+        /* 先确保浮层里没有活动内容，再把缓存挂到最后（z-index 压在活动浮层下） */
+        removeOverlayDomExcept(null);
+        node.classList.add('is-warm');
+        /* 显隐只用内联 opacity / z-index + data-warm：绝不能改 pointer-events ——
+           它是继承属性，切一下会让 Blink 重算整棵 196 节点子树样式（极米实测 103ms）。
+           .screens / .topbar / .page-meter 层级都在 1~60，隐藏缓存 z-index:0 压在最底下，
+           既收不到点击也不挡主干交互；真正打开时 z-index 抬到 100、opacity 放 1 即可（<1ms）。 */
+        node.style.opacity = '0';
+        node.style.zIndex = '0';
+        node.setAttribute('data-warm', '1');
+        node.setAttribute('aria-hidden', 'true');
+        el.overlayRoot.appendChild(node);
+        searchWarmNode = node;
+        searchWarmSig = searchWarmSignature();
+        node.__warmSig = searchWarmSig;
+        hydrateHotThumbs(node);
+      } catch (e) { /* 预热失败不影响正常打开（打开时会现场建） */ }
+    }, delay || 0);
+  }
+
   function renderOverlay() {
     var kind = S.stack.length ? S.stack[S.stack.length - 1] : null;
     S.overlay = kind;
@@ -8514,11 +8966,12 @@
     if (kind === 'detail' || kind === 'player') document.body.classList.add('is-veiled');
     else document.body.classList.remove('is-veiled');
     if (!kind) {
-      var closing = el.overlayRoot.firstElementChild;
+      var closing = el.overlayRoot.querySelector('.overlay:not([data-warm]):not([data-parked])');
       /* 焦点回落到主页这一步很贵（首页 300+ 张卡会整屏重排，极米实测卡住 ~700ms）。
          以前它和「清空浮层」在同一个任务里跑，退场动画被这段主线程阻塞吃掉了，
          所以按返回永远是硬切。现在先让退场动画跑，播完再清 DOM + 还焦点。 */
       var restorePage = function () {
+        setBgAnimPaused(false);
         el.meter.classList.remove('is-hidden');
         Focus.setScope(document.body);
         if (pageFocus && pageFocus.nodeType === 1 && document.contains(pageFocus)) {
@@ -8530,7 +8983,42 @@
         /* 海报墙刚关掉而当前还在首页（首页已被清空）：浮层收完立刻把落点挪到放映厅 */
         if (!homeWallOn() && S.route === 'home') go('hall');
       };
-      if (closing && !closing.classList.contains('is-leaving')) {
+      /* 收尾：清掉活动浮层；搜索如果还停在空态（没输入过东西）就直接转成
+         下一次的预热缓存（保留已经栅格化的图层，下次打开 16ms 淡入）。
+         否则丢弃，等空闲时后台重建一份。 */
+      var finishDom = function () {
+        if (closing && closing.id === 'overlay-search') searchImgReset();
+        if (searchParkNode) {
+          searchImgReset();
+          if (searchParkNode.parentNode) searchParkNode.parentNode.removeChild(searchParkNode);
+          searchParkNode = null;
+          searchParkDepth = 0;
+        }
+        var keepSearch = closing && closing.id === 'overlay-search' &&
+          searchStatePristine() && closing.__warmSig === searchWarmSignature();
+        if (keepSearch) {
+          removeOverlayDomExcept(closing);
+          closing.classList.remove('is-leaving');
+          closing.classList.add('is-warm');
+          closing.style.opacity = '0';
+          closing.style.zIndex = '0';
+          closing.setAttribute('data-warm', '1');
+          closing.setAttribute('aria-hidden', 'true');
+          searchWarmNode = closing;
+          searchWarmSig = closing.__warmSig;
+        } else {
+          var keepWarm = (searchWarmNode && document.contains(searchWarmNode)) ? searchWarmNode : null;
+          removeOverlayDomExcept(keepWarm);
+          if (!keepWarm || searchWarmSig !== searchWarmSignature()) scheduleSearchWarm(700);
+          if (S.route === 'home' && homeWallOn()) scheduleHallPrewarm(1600);
+        }
+      };
+      if (!closing) {
+        document.body.classList.remove('is-locked');
+        restorePage();
+        return;
+      }
+      if (!closing.classList.contains('is-leaving')) {
         /* 先播退场（幕布淡出 + 面板缩小淡出，见 overlays.css），播完再清 DOM。
            为什么不写死 190ms：极米那台 WebView（Chrome 62 / Mali-G51）上，
            浮层上的动画/样式变更实测要 0.2~0.4s 才真正提交（大面板首帧太贵），
@@ -8544,7 +9032,7 @@
           if (ended) return;
           ended = true;
           if (seq !== overlayCloseSeq) return;
-          el.overlayRoot.innerHTML = '';
+          finishDom();
           restorePage();
         };
         closing.addEventListener('animationend', function (e) {
@@ -8552,15 +9040,80 @@
         }, false);
         setTimeout(finishClose, 700);
       } else {
-        el.overlayRoot.innerHTML = '';
+        finishDom();
         restorePage();
       }
       document.body.classList.remove('is-locked');
       return;
     }
-    el.overlayRoot.innerHTML = overlayHTML(kind);
+    var adopted = false;
+    if (kind === 'search') {
+      var useWarm = wantWarmSearch;
+      wantWarmSearch = false;
+      if (searchParkNode && document.contains(searchParkNode) &&
+          S.stack.length === searchParkDepth) {
+        /* 从详情 / 其它浮层按返回：把寄存的搜索浮层原样抬回来（不碰滚动和 DOM） */
+        var pn = searchParkNode;
+        searchParkNode = null;
+        searchParkDepth = 0;
+        pn.removeAttribute('data-parked');
+        pn.style.opacity = '1';
+        pn.style.zIndex = '100';
+        removeOverlayDomExcept(pn);
+        adopted = true;
+      } else {
+        if (searchParkNode) {
+          if (searchParkNode.parentNode) searchParkNode.parentNode.removeChild(searchParkNode);
+          searchParkNode = null;
+          searchParkDepth = 0;
+        }
+        var wn = searchWarmNode;
+        if (useWarm && wn && document.contains(wn) &&
+            wn.__warmSig && wn.__warmSig === searchWarmSignature()) {
+          searchWarmNode = null;
+          searchWarmSig = '';
+          /* 只改内联 opacity / z-index，不动 pointer-events / class（见 scheduleSearchWarm 注释） */
+          wn.style.opacity = '1';
+          wn.style.zIndex = '100';
+          wn.removeAttribute('data-warm');
+          wn.removeAttribute('aria-hidden');
+          var scrs = wn.querySelectorAll('.result-list, .hot-list');
+          for (var si2 = 0; si2 < scrs.length; si2++) scrs[si2].scrollTop = 0;
+          removeOverlayDomExcept(wn);
+          adopted = true;
+        } else {
+          removeWarmSearch();
+          removeOverlayDomExcept(null);
+          el.overlayRoot.insertAdjacentHTML('afterbegin', overlayHTML(kind));
+        }
+      }
+    } else {
+      var prevAct = el.overlayRoot.querySelector('.overlay:not([data-warm]):not([data-parked])');
+      var kept = [];
+      if (searchWarmNode && document.contains(searchWarmNode)) kept.push(searchWarmNode);
+      if (prevAct && prevAct.id === 'overlay-search' &&
+          S.stack.length >= 2 && S.stack[S.stack.length - 2] === 'search') {
+        prevAct.setAttribute('data-parked', '1');
+        prevAct.style.opacity = '0';
+        prevAct.style.zIndex = '0';
+        searchParkNode = prevAct;
+        searchParkDepth = S.stack.length - 1;
+        kept.push(prevAct);
+      } else if (searchParkNode && document.contains(searchParkNode)) {
+        searchParkNode.style.opacity = '0';
+        searchParkNode.style.zIndex = '0';
+        kept.push(searchParkNode);
+      }
+      removeOverlayDomExcept(kept);
+      el.overlayRoot.insertAdjacentHTML('afterbegin', overlayHTML(kind));
+      if (searchParkNode && document.contains(searchParkNode)) {
+        var nv = el.overlayRoot.firstElementChild;
+        if (nv && nv.style) nv.style.zIndex = '101';
+      }
+    }
     document.body.classList.add('is-locked');
     el.meter.classList.add('is-hidden');
+    setBgAnimPaused(true);
     if (kind === 'detail') {
       frostDetailBg();
       markEpsMarquee();
@@ -8572,11 +9125,14 @@
       /* 演职人员名单后台补全（豆瓣），拿不到就保持源给的那几个名字 */
       enrichDetailCast(S.detail.item);
     }
-    var scope = el.overlayRoot.firstElementChild;
+    var scope = el.overlayRoot.querySelector('.overlay:not([data-warm]):not([data-parked])');
     Focus.setScope(scope);
     /* 搜索页是整块 innerHTML 一次画出来的，不经过 updateResults，
-       空态两列的封面补水要在这里单独挂一次 */
-    if (kind === 'search') hydrateHotThumbs(el.overlayRoot);
+       空态两列的封面补水要在这里单独挂一次；预热复用来的已经补过图 */
+    if (kind === 'search') {
+      if (!adopted) hydrateHotThumbs(el.overlayRoot);
+      if (scope) scope.__warmSig = searchWarmSignature();
+    }
     if (kind === 'settings') wireSettingsNav();
     /* 输入弹层可能带着上次的值（音乐搜索会记住关键词），
        进来先刷一次，拼音提示条才不会空着 */
@@ -8747,6 +9303,115 @@
     setTimeout(step, 30);
   }
 
+  /* ------------------------------------------------------------------
+     搜索结果增量渲染（2026-12-19）
+     搜索是多源并发的：每回来一个站，S.search.items 就变一次。
+     旧做法每次都整块 innerHTML = resultsHTML()，把已经上屏的 20/40/62 张卡
+     全删掉重建。极米实测搜索「斗破」呈阶梯状大卡顿：同步 111ms，
+     首帧 167ms，随后 264ms / 300ms / 133ms 各卡一帧（每来一组源重排重绘一次）。
+     现在按卡片 key 复用节点：新结果只把「新增的卡」分批（每帧一排）插进来，
+     已经上屏的卡（连同已解码的海报）原样保留；换数据源筛选也只是去掉/挂回节点。
+     ------------------------------------------------------------------ */
+  var searchGridSeq = 0;
+
+  function searchGridBatch(kbUp) { return kbUp ? 3 : 5; }
+
+  function updateSearchGrid(box, items, kbUp) {
+    var cls = 's-result-grid' + (kbUp ? ' is-kb3' : '');
+    var grid = box.firstElementChild;
+    if (!grid || !grid.classList || !grid.classList.contains('s-result-grid')) {
+      box.innerHTML = '<div class="' + cls + '"></div>';
+      grid = box.firstElementChild;
+      grid.__nodes = {};
+    } else if (grid.className !== cls) {
+      grid.className = cls;
+    }
+    box.__mode = 'grid';
+    box.__h = '';
+    var seq = ++searchGridSeq;
+    grid.__seq = seq;
+    var nodes = grid.__nodes || (grid.__nodes = {});
+    var desired = [];
+    var seen = {};
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {};
+      var key = String(it.id != null ? it.id : (it.title || '')) + '|' + String(it.siteName || it.type || '');
+      if (seen[key] != null) { seen[key]++; key += '#' + seen[key]; } else { seen[key] = 0; }
+      var node = nodes[key];
+      if (!node) {
+        var tpl = document.createElement('div');
+        tpl.innerHTML = searchCardHTML(it);
+        node = tpl.firstElementChild;
+        if (!node) continue;
+        node.__key = key;
+        nodes[key] = node;
+      }
+      desired.push(node);
+    }
+    /* 不再需要的卡从 DOM 摘掉，同时清掉映射，防止旧关键词的卡越攒越多 */
+    for (var k in nodes) {
+      if (!Object.prototype.hasOwnProperty.call(nodes, k)) continue;
+      var old = nodes[k];
+      var keep = false;
+      for (var d = 0; d < desired.length; d++) { if (desired[d] === old) { keep = true; break; } }
+      if (!keep) {
+        if (old.parentNode === grid) grid.removeChild(old);
+        var oldArt = old.querySelector && old.querySelector('.s-art');
+        if (oldArt && searchImgIO) {
+          try { searchImgIO.unobserve(oldArt); } catch (e) { /* ignore */ }
+          oldArt.__obs = 0;
+        }
+        delete nodes[k];
+      }
+    }
+    /* 已上屏节点顺序和期望不一致（切数据源/回全部）时按期望顺序归位 */
+    var connected = [];
+    for (var c = 0; c < desired.length; c++) {
+      if (desired[c].parentNode === grid) connected.push(desired[c]);
+    }
+    var same = true;
+    var cur = grid.firstChild;
+    for (var q = 0; q < connected.length; q++) {
+      if (connected[q] !== cur) { same = false; break; }
+      cur = cur.nextSibling;
+    }
+    if (!same) {
+      for (var m = 0; m < connected.length; m++) grid.appendChild(connected[m]);
+    }
+    /* 新增卡分帧插：第一排同步出现（焦点/首屏立刻有东西），后面的每帧补一排 */
+    var pending = [];
+    for (var p = 0; p < desired.length; p++) {
+      if (desired[p].parentNode !== grid) pending.push(desired[p]);
+    }
+    if (!pending.length) return;
+    var batchSize = searchGridBatch(kbUp);
+    var idxOf = {};
+    for (var x = 0; x < desired.length; x++) idxOf[desired[x].__key] = x;
+    function flush() {
+      if (grid.__seq !== seq || !grid.parentNode) return;
+      var n = Math.min(batchSize, pending.length);
+      var last = null;
+      for (var b = 0; b < n; b++) {
+        var node2 = pending.shift();
+        var pos = idxOf[node2.__key];
+        var anchor = null;
+        for (var a = pos + 1; a < desired.length; a++) {
+          if (desired[a].parentNode === grid) { anchor = desired[a]; break; }
+        }
+        if (anchor) grid.insertBefore(node2, anchor);
+        else grid.appendChild(node2);
+        searchObserveArt(node2.querySelector('.s-art'));
+        last = node2;
+      }
+      if (pending.length) {
+        var go2 = function () { flush(); };
+        if (window.requestAnimationFrame) requestAnimationFrame(go2);
+        else setTimeout(go2, 16);
+      }
+    }
+    flush();
+  }
+
   function updateResults() {
     var root = el.overlayRoot;
     if (!root || S.overlay !== 'search') return;
@@ -8797,12 +9462,20 @@
         var qt = '关键词：' + S.search.query;
         if (pq.textContent !== qt) pq.textContent = qt;
       } else {
-        var resHtml = resultsHTML();
-        if (box.__h !== resHtml) {
-          box.innerHTML = resHtml;
-          box.__h = resHtml;
-          box.__mode = pending ? 'pending' : 'other';
-          hydrateHotThumbs(box);
+        var view = searchGroup();
+        var vItems = view.items || [];
+        var isGrid = !!(S.search.query && !S.search.loading && S.search.done && vItems.length);
+        if (isGrid) {
+          /* 一整块 62 张的结果网格不再每次源回来都推倒重建：按 key 复用 + 新卡每帧补一排 */
+          updateSearchGrid(box, S.search.kbHidden ? vItems : vItems.slice(0, 9), !S.search.kbHidden);
+        } else {
+          var resHtml = resultsHTML();
+          if (box.__h !== resHtml) {
+            box.innerHTML = resHtml;
+            box.__h = resHtml;
+            box.__mode = pending ? 'pending' : 'other';
+            hydrateHotThumbs(box);
+          }
         }
       }
     }
@@ -8817,8 +9490,10 @@
         hint.className = 'sb-predict' + (txt ? ' is-on' : '');
       }
     }
-    /* 只有原先的焦点确实被重绘掉了才重新落点，避免把焦点从软键盘上抢走 */
-    if (focused && !document.contains(focused)) {
+    /* 只有原先的焦点确实被重绘掉了才重新落点，避免把焦点从软键盘上抢走；
+       点左侧数据源时按钮被重建属于正常，调用方会自己把焦点落回新按钮，这里别抢去结果卡 */
+    if (focused && !document.contains(focused) &&
+        !(focused.classList && focused.classList.contains('s-source'))) {
       var first = box && box.querySelector('.s-card');
       if (first) Focus.focus(first, { scroll: false });
       else Focus.refresh('.kb-key');
@@ -8927,6 +9602,14 @@
       S.search.kbHidden = true;
       updateResults();
 
+      var ratioSeen = {};
+      function adaptOnce() {
+        var key = S.search.tried || raw;
+        if (ratioSeen[key]) return;
+        ratioSeen[key] = 1;
+        adaptPosterRatio(S.search.items);
+      }
+
       /* 上屏 + 顺手把这一屏的片名喂给学习库：搜过一次，下次打首字母就出来 */
       function paint(groups, query) {
         S.search.groups = (groups || []).filter(function (g) {
@@ -8939,7 +9622,7 @@
         S.search.active = '全部';
         S.search.tried = query;
         updateResults();
-        adaptPosterRatio(S.search.items);
+        adaptOnce();
         if (S.search.items.length) learnTitles(S.search.items, 'film');
       }
 
@@ -8980,7 +9663,7 @@
               S.search.done = true;
               S.search.tried = q;
               updateResults();
-              adaptPosterRatio(S.search.items);
+              adaptOnce();
             });
           }).then(function (groups) {
             if (!live()) return true;
@@ -9155,21 +9838,8 @@
   }
 
   function openSearch() {
-    S.search.query = '';
-    S.search.loading = false;
-    S.search.done = false;
-    S.search.kbHidden = false;
-    S.search.tab = 0;
-    S.search.groups = [];
-    S.search.active = '全部';
-    /* 拼音候选游标也归零，别把上次的「换一个」位置带进来 */
-    S.search.pyInput = '';
-    S.search.pyPick = 0;
-    S.search.py = null;
-    S.search.expand = '';
-    S.search.cands = [];
-    S.search.tried = '';
-    resetSearchHot();
+    resetSearchFields();
+    wantWarmSearch = true;
     openOverlay('search');
   }
 
@@ -9793,6 +10463,10 @@
 
   /** 豆瓣条目 → 直连源匹配：谁先搜到谁先开，不再等所有站点收工 */
   function matchDouban(item) {
+    /* 这次匹配属于哪一次详情打开：用户等不及关掉详情后，后台匹配结果回来
+       不能再把详情重新弹出来（真机回归测试里 400ms 关掉、1 秒后自己又弹回来了） */
+    var owner = S.detail;
+    function alive() { return S.detail === owner && S.overlay === 'detail'; }
     var want = String(item.title || '').replace(/\s+/g, '');
     var plain = String(item.title || '').split(/[（(：:\/·]/)[0].replace(/\s+/g, '');
     var kw = plain || want;
@@ -9803,12 +10477,15 @@
     var deadline;
 
     function close(msg) {
+      if (opened) return;
       opened = true;
+      clearTimeout(deadline);
+      if (!alive()) return;
       S.detail.loading = false;
       S.detail.gate = false;
       S.detail.note = '';
       S.detail.error = msg;
-      if (S.overlay === 'detail') renderOverlay();
+      renderOverlay();
     }
 
     function pick(list) {
@@ -9823,11 +10500,13 @@
       if (opened || !hit) return;
       opened = true;
       clearTimeout(deadline);
+      if (!alive()) return;
       if (item.id) DOUBAN_MAP[item.id] = hit;
       openDetail(hit);
     }
 
     function note() {
+      if (!alive()) return;
       var el = document.querySelector('#overlay-detail .detail-loading');
       if (el) el.textContent = '正在匹配片源 · 已查 ' + groups + ' 站…';
     }
@@ -9836,6 +10515,7 @@
        命中同名立刻开；没有同名就先攒着，2.5 秒后拿第一个，别干等长尾站点 */
     function onGroup(g) {
       if (opened || !g) return;
+      if (!alive()) { opened = true; clearTimeout(deadline); return; }
       groups++;
       var exact = pick(g.items);
       if (exact) { launch(exact); return; }
@@ -9846,6 +10526,7 @@
 
     deadline = setTimeout(function () {
       if (opened) return;
+      if (!alive()) { opened = true; return; }
       if (firstHit) { launch(firstHit); return; }
       close('直连源里暂时没有《' + (item.title || '') + '》，换个片名搜一下');
     }, 10000);
@@ -9853,6 +10534,7 @@
     API.aggregateSearch(kw, searchSites(), onGroup).then(function (allGroups) {
       if (opened) return;
       clearTimeout(deadline);
+      if (!alive()) return;
       var pool = [];
       (allGroups || []).forEach(function (g) {
         for (var i = 0; i < (g.items || []).length; i++) pool.push(g.items[i]);
@@ -9862,6 +10544,7 @@
     }).catch(function (e) {
       if (opened) return;
       clearTimeout(deadline);
+      if (!alive()) return;
       close('匹配片源失败：' + (e.message || 'network'));
     });
   }
@@ -10528,7 +11211,10 @@
     BG_MARGIN = smooth ? 760 : 1400;
     window.__possiEaseScale = smooth ? 0.70 : 1.25;
     var N = window.PossiNative;
-    var w = smooth ? 360 : 640;
+    /* 流畅优先用 280 宽：首页/放映厅海报实际显示宽 ~172css × DPR1.5 ≈ 258 物理像素，
+       280 刚好还略高于 1:1，肉眼观感与 360 宽无差；解码像素少 40%，
+       首次滑过一排新海报时少一大截解码/栅格掉帧，磁盘与内存占用也同步下降。 */
+    var w = smooth ? 280 : 640;
     try {
       if (N && typeof N.setImgWidth === 'function') N.setImgWidth(w);
     } catch (e) { /* 浏览器预览时没有原生桥 */ }
@@ -11265,10 +11951,22 @@
           }
           break;
 
-        case 'search-source':
-          S.search.active = target.getAttribute('data-key') || '全部';
-          renderOverlay();
+        case 'search-source': {
+          /* 切数据源只做局部更新：以前这里 renderOverlay() 会把整个搜索浮层
+             （含全部结果卡和内联海报）推倒重建，真机点一下卡 400ms、图片全重下。
+             现在 updateSearchGrid 按 key 把不符合的卡摘掉 / 挂回，逐个源都是瞬切。 */
+          var srcKey = target.getAttribute('data-key') || '全部';
+          S.search.active = srcKey;
+          updateResults();
+          var srcBtns = el.overlayRoot.querySelectorAll('.s-source');
+          for (var sb = 0; sb < srcBtns.length; sb++) {
+            if (srcBtns[sb].getAttribute('data-key') === srcKey) {
+              Focus.focus(srcBtns[sb], { scroll: false });
+              break;
+            }
+          }
           break;
+        }
 
         case 'hall-filter':
           S.filter = target.getAttribute('data-value');
@@ -11713,6 +12411,9 @@
     Array.prototype.forEach.call(screens, function (s) {
       s.classList.toggle('is-active', s.id === 'screen-' + route);
     });
+    /* 切屏只改 class，MutationObserver 监听不到；#screens 的滚动总高变了，
+       通知 Focus 把各滚动容器的上限缓存作废 */
+    if (Focus.invalidateScroll) Focus.invalidateScroll();
     /* 低档色晕只属于首页：切走时清掉 #stage 内联背景，回首页再铺回来 */
     if (fxLevel() === 'low') paintStageWall(stageWallCols);
     /* 首页海报行「先一后几」：离开时把第一行以外的行摘掉（display:none 下不产生
@@ -11720,6 +12421,7 @@
        详见 refreshHomeRows 上面的注释。 */
     if (prevRoute === 'home' && route !== 'home') homeRowsTrim();
     else if (route === 'home' && prevRoute !== 'home') homeFillStart();
+    if (prevRoute === 'hall' && route !== 'hall') hallRowsTrim();
     var navs = document.querySelectorAll('.nav-item');
     Array.prototype.forEach.call(navs, function (n) {
       n.classList.toggle('is-current', n.getAttribute('data-route') === route);
@@ -11840,9 +12542,16 @@
       (window.requestAnimationFrame || function (fn) { setTimeout(fn, 40); })(function () {
         ticking = false;
         if (!meterOff) updateMeter();
-        /* 滚到哪里补到哪里：每 200ms 最多扫一次，够跟手又不至于每帧都遍历卡片 */
+        /* 滚到哪里补到哪里：每 200ms 最多扫一次，够跟手又不至于每帧都遍历卡片。
+           只扫当前这一屏：以前传 #screens，会把 5 个 screen 里所有 hidden 卡片
+           （ret 0×0）一起 querySelectorAll + 逐张 getBoundingClientRect，
+           而 hidden 屏的卡永远不会变 near，每次滚动都白扫一遍。 */
         var now = Date.now();
-        if (now - lazyLast > 200) { lazyLast = now; lazyScan(el.screens); }
+        if (now - lazyLast > 200) {
+          lazyLast = now;
+          var actScr = document.querySelector('#screens .screen.is-active');
+          lazyScan(actScr || el.screens);
+        }
       });
     }, { passive: true });
     window.addEventListener('resize', function () { meterMax = 0; if (!meterOff) updateMeter(); });
@@ -12032,9 +12741,16 @@
     el.screens.innerHTML =
       '<section class="screen home' + (homeWallOn() ? ' is-active' : '') + '" id="screen-home">' + homeHTML() + '</section>' +
       '<section class="screen live" id="screen-live">' + liveHTML() + '</section>' +
-      '<section class="screen hall' + (homeWallOn() ? '' : ' is-active') + '" id="screen-hall">' + hallHTML() + '</section>' +
+      /* 首页可见时放映厅先留空壳：开机少排 60 张隐藏卡，第一次进放映厅
+         再按 HALL_CHUNK=24 分块铺，避免切过去那一下一次排完整面墙 */
+      '<section class="screen hall' + (homeWallOn() ? '' : ' is-active') + '" id="screen-hall">' + (homeWallOn() ? hallHTML(true) : hallHTML()) + '</section>' +
       '<section class="screen drive" id="screen-drive">' + driveHTML() + '</section>' +
       '<section class="screen music" id="screen-music">' + musicHTML() + '</section>';
+
+    /* 开机时 hallHTML() 已经把整面墙按当时数据画出来了：把签名记下来，
+       第一次进放映厅数据没变就直接复用，不再白重建一次 80 张卡
+       （2026-12-19 真机实测 go('hall') 同步 132ms，大半耗在这份重复重建）。 */
+    try { hallSig = hallSignatureOf(hallList()); } catch (e) {}
 
     /* 首屏磨砂墙立刻换成缩图版本，别让整块 blur(46px) 在开机阶段空转 */
     var firstWall = document.getElementById('home-wall');
@@ -12352,6 +13068,11 @@
         openOverlay('guide');
       }, 900);
     }
+
+    /* 进主界面后趁空闲把「空态搜索浮层」预建+预栅格一份藏在 opacity:0 里：
+       用户第一次按搜索时直接淡入，不再现场卡 200~400ms。有引导弹层时跳过，
+       等关闭浮层时 finishDom 会再排一次。 */
+    if (!openParam && !keysParam) { scheduleSearchWarm(900); scheduleHallPrewarm(2600); }
 
     /* 启动后静默检查一次 GitHub Release 更新：每天最多一次，
        发现新版本只弹一条 toast 提示，不主动弹层打断观看。

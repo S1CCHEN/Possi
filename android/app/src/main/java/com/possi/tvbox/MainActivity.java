@@ -1290,13 +1290,28 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public void imgGetAsync(final String url, final String referer, final String cbId) {
+            imgFetchAsync(url, referer, cbId, 0);
+        }
+
+        /**
+         * 指定宽度的缩图抓取：搜索页热播/历史那些 40px 小圆封面用。
+         * 一张 360×540 JPEG 解出来 ~780KB / 18 万像素，7 张一起解在极米上要冻 300~400ms；
+         * 160 宽只有 1/5 像素量，观感在 40px 圆里完全够，首帧轻得多。
+         */
+        @JavascriptInterface
+        public void imgGetWAsync(final String url, final String referer, final String cbId, final int width) {
+            imgFetchAsync(url, referer, cbId, width);
+        }
+
+        private void imgFetchAsync(final String url, final String referer, final String cbId, final int reqW) {
+            final int width = reqW > 0 ? Math.max(64, Math.min(1280, reqW)) : imgMaxW;
             new Thread(new Runnable() {
                 @Override
                 public void run() {
                     String result;
                     try {
                         /* 先看磁盘缓存：同一个网站的海报第二次开屏就不用再抓了 */
-                        File cacheFile = imgCacheFile(url);
+                        File cacheFile = imgCacheFile(url, width);
                         if (cacheFile != null && cacheFile.exists() && cacheFile.length() > 0
                                 && cacheFile.length() <= 4 * 1024 * 1024) {
                             cacheFile.setLastModified(System.currentTimeMillis()); // 近似 LRU
@@ -1307,13 +1322,32 @@ public class MainActivity extends Activity {
                             deliverImg(cbId, "file://" + cacheFile.getAbsolutePath());
                             return;
                         }
+                        /* 旧版本缓存里有 w360/w640 的同一张图：直接读本地大图缩成新宽度，
+                           不用为换档再把整排海报重新走一遍网络（升级后首屏/首滑更顺） */
+                        if (width < 360) {
+                            int[] oldWidths = { 360, 640 };
+                            for (int oi = 0; oi < oldWidths.length; oi++) {
+                                File big = imgCacheFile(url, oldWidths[oi]);
+                                if (!big.exists() || big.length() <= 0 || big.length() > 4 * 1024 * 1024) continue;
+                                byte[] raw = readSmallFile(big);
+                                if (raw == null) continue;
+                                byte[] sm = imgShrink(raw, width);
+                                if (sm != null && sm.length > 0) {
+                                    imgCacheWrite(cacheFile, sm);
+                                    if (cacheFile.exists() && cacheFile.length() > 0) {
+                                        deliverImg(cbId, "file://" + cacheFile.getAbsolutePath());
+                                        return;
+                                    }
+                                }
+                            }
+                        }
                         byte[] data = Net.getBytes(url, Net.UA_DEFAULT, referer, 15);
                         if (data == null || data.length == 0) {
                             result = "__ERROR__:empty image";
                         } else if (data.length > 4 * 1024 * 1024) {
                             result = "__ERROR__:image too large";
                         } else {
-                            byte[] small = imgShrink(data);
+                            byte[] small = imgShrink(data, width);
                             if (small != null && small.length > 0) {
                                 imgCacheWrite(cacheFile, small);
                                 /* 写盘成功就只回路径；万一写盘失败再退回 base64 */
@@ -1323,7 +1357,10 @@ public class MainActivity extends Activity {
                                 }
                                 result = android.util.Base64.encodeToString(small, android.util.Base64.NO_WRAP);
                             } else {
-                                result = android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP);
+                                /* imgShrink 返回 null = BitmapFactory 解不开（AVIF / HEIC 等）。
+                                   WebView 也解不开，退回原图 base64 只会把几百 KB 字符串塞进 DOM
+                                   然后裂图，直接报错让页面用片名首字占位块兜底。 */
+                                result = "__ERROR__:unsupported image";
                             }
                         }
                     } catch (Throwable e) {
@@ -1418,10 +1455,14 @@ public class MainActivity extends Activity {
         }
 
         private File imgCacheFile(String url) {
+            return imgCacheFile(url, imgMaxW);
+        }
+
+        private File imgCacheFile(String url, int width) {
             File dir = new File(getCacheDir(), "img");
             if (!dir.exists()) dir.mkdirs();
-            /* 宽度进文件名：性能优化换档后不会命中上一档的缩图 */
-            return new File(dir, imgKey(url) + "-w" + imgMaxW + ".jpg");
+            /* 宽度进文件名：性能优化换档 / 小缩略图不会互相命中错档 */
+            return new File(dir, imgKey(url) + "-w" + width + ".jpg");
         }
 
         private byte[] imgCacheRead(File f) {
@@ -1489,25 +1530,51 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** 原图太大就缩到 imgMaxW 宽再压成 JPEG；本来就小 / 解不开就原样返回 */
-        private byte[] imgShrink(byte[] data) {
+        /** 读不超过 4MB 的小缓存文件（用于把旧档位缩图降采样成新档位） */
+        private byte[] readSmallFile(File f) {
+            java.io.FileInputStream in = null;
+            try {
+                long len = f.length();
+                if (!f.isFile() || len <= 0 || len > 4 * 1024 * 1024) return null;
+                in = new java.io.FileInputStream(f);
+                byte[] buf = new byte[(int) len];
+                int off = 0;
+                while (off < buf.length) {
+                    int n = in.read(buf, off, buf.length - off);
+                    if (n <= 0) break;
+                    off += n;
+                }
+                if (off <= 0) return null;
+                if (off == buf.length) return buf;
+                byte[] cut = new byte[off];
+                System.arraycopy(buf, 0, cut, 0, off);
+                return cut;
+            } catch (Throwable e) {
+                return null;
+            } finally {
+                if (in != null) { try { in.close(); } catch (Exception ignored) { } }
+            }
+        }
+
+        /** 原图太大就缩到 maxW 宽再压成 JPEG；解不开返回 null */
+        private byte[] imgShrink(byte[] data, int maxW) {
             try {
                 android.graphics.BitmapFactory.Options probe = new android.graphics.BitmapFactory.Options();
                 probe.inJustDecodeBounds = true;
                 android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, probe);
                 int w = probe.outWidth;
                 if (w <= 0) return null;
-                if (w <= imgMaxW) return data;
+                if (w <= maxW) return data;
                 int sample = 1;
-                while (w / (sample * 2) >= imgMaxW) sample *= 2;
+                while (w / (sample * 2) >= maxW) sample *= 2;
                 android.graphics.BitmapFactory.Options opt = new android.graphics.BitmapFactory.Options();
                 opt.inSampleSize = sample;
                 android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, opt);
                 if (bmp == null) return data;
                 android.graphics.Bitmap out = bmp;
-                if (bmp.getWidth() > imgMaxW) {
-                    int th = Math.max(1, Math.round(bmp.getHeight() * (imgMaxW / (float) bmp.getWidth())));
-                    out = android.graphics.Bitmap.createScaledBitmap(bmp, imgMaxW, th, true);
+                if (bmp.getWidth() > maxW) {
+                    int th = Math.max(1, Math.round(bmp.getHeight() * (maxW / (float) bmp.getWidth())));
+                    out = android.graphics.Bitmap.createScaledBitmap(bmp, maxW, th, true);
                 }
                 java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                 out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos);

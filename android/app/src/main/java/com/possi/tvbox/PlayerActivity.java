@@ -4159,6 +4159,13 @@ public class PlayerActivity extends Activity {
 
     /* ============================ 收藏 ============================ */
 
+    /** 续播记录里的封面：超大 data URI 会把 SharedPreferences 撑爆（一张几百 KB），宁可不存 */
+    private String resumePosterValue() {
+        if (mediaPoster == null || mediaPoster.isEmpty()) return "";
+        if (mediaPoster.startsWith("data:") && mediaPoster.length() > 4096) return "";
+        return mediaPoster;
+    }
+
     private void addToMyList() {
         if (mediaTitle.isEmpty()) return;
         try {
@@ -4172,7 +4179,8 @@ public class PlayerActivity extends Activity {
             it.put("url", mediaUrl);
             it.put("pos", player == null ? 0 : player.position());
             it.put("dur", player == null ? 0 : player.duration());
-            if (!mediaPoster.isEmpty()) it.put("poster", mediaPoster);
+            String rp = resumePosterValue();
+            if (!rp.isEmpty()) it.put("poster", rp);
             it.put("at", System.currentTimeMillis());
             org.json.JSONArray out = new org.json.JSONArray();
             out.put(it);
@@ -6420,7 +6428,8 @@ public class PlayerActivity extends Activity {
                 it.put("url", mediaUrl);
                 it.put("pos", pos);
                 it.put("dur", dur);
-                if (!mediaPoster.isEmpty()) it.put("poster", mediaPoster);
+                String rp = resumePosterValue();
+                if (!rp.isEmpty()) it.put("poster", rp);
                 /* 请求头一并存下：详情页预览窗要用这条记录的原地址续播，
                    不少 m3u8 少了 Referer / Cookie 就 403，只存地址等于播不出来 */
                 if (!mediaHeaders.isEmpty()) it.put("header", mediaHeaders);
