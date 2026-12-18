@@ -4661,3 +4661,70 @@ v25 · 首页剧照与底部之间的「台阶」消除（2026-10-30 01:15）
    · 搜索预判条：strip left=73/right=1207、clientWidth=scrollWidth=1135，
      候选 9 个全部完整显示，与键盘 top=157 保持 5px 间距；
    · APK：TV armv7（V2.4.1）+ Phone arm64 构建通过。
+
+====================================================================
+第五十节 · 2026-12-19 V2.5.0 播放流畅度 / 搜索丝滑 / DoH / TVBus-P2P / 多 so 装配
+====================================================================
+一、IJK / EXO 播放卡顿根因与修复
+   1) IJK 硬解档位传参错误（核心根因）
+      · startPlayback(url, headers) 原来写死 decodeIdx == 0 才算硬解：
+        用户选「硬解」档(1) 时 IJK 反而以 hardware=false 起播 → 4K 走 FFmpeg 软解，
+        必然卡顿；改为 decodeIdx != 2（自动/硬解都走 MediaCodec，仅软解档关硬解）。
+   2) IJK 播 HTTPS 直接报 -10000（黑屏，而影视仓均能播）
+      · 老版 IJK FFmpeg 原生栈没有可用 TLS/验签，直接拉 https 源会立刻失败；
+        新增本机 /relay HTTP 媒体中继（ProxyServer）：
+        - Java 侧负责 HTTPS 证书、重定向、Range、Referer/Cookie 统一请求头；
+        - m3u8 自动把分片 / 密钥 / 初始化段 URI 改写到中继，HLS 的 headers/https 一并生效；
+        - 开启 DoH 后 IJK 也通过中继共享安全 DNS；普通 http 未开 DoH 不绕路。
+      · 真机：IJK 内核起播 https 测试片从 -10000 黑屏 → 正常出画面（00:02 截图验证）。
+   3) IJK 1x 也初始化 SoundTouch：commonStartTail 每次无条件调 setSpeed(1f)，
+      现改为倍速真正变化才下发 native，避免 1x 下音画重采样引起掉帧/不同步。
+   4) 失败兜底：IJK 硬解报错自动落一次 FFmpeg 软解重试；EXO 解码失败 → IJK 硬解；
+      全部失败时自动通知页面按片名聚搜其他片源（详见第三节）。
+   5) EXO 流畅度/缓存
+      · 接入 Media3 SimpleCache 视频磁盘缓存：512MB 上限 LRU 淘汰，分片落盘复用；
+        设置 · 高级可开关「视频磁盘缓存」，缓存管理统计含视频缓存，清空一并清理；
+      · LoadControl 目标缓冲按时长动态估算 32~80MB（4K 高码率不再只靠 40MB 撑），
+        起播/重缓冲门槛 1.2s/2.5s，关掉 backBuffer 给老盒子省内存；
+      · SeekParameters.CLOSEST_SYNC：长 GOP 片源拖动/续播按最近关键帧秒出画面；
+      · 装配 libffmpegJNI.so（Media3 FFmpeg 音频扩展 so）与 libjp.so，TV 包约 36MB。
+二、影视仓搜索为什么丝滑 + Possi 搜索优化
+   · 分析：影视仓 FastSearchActivity 是原生 RecyclerView，无 WebView/DOM 开销；
+     多线程可调并发（mobile_thread_count，默认 6）+ 进度「搜索(x/x)」；
+     模糊/精确搜索切换；结果按源聚合、先回先上屏；本地缓存 + 失败自动聚搜；
+     输入候选/历史纯本地毫秒级。
+   · Possi 落地（保留 V2.4.0 预热/增量渲染/常驻布局树优化）：
+     - 搜索并发线程可调：2/4/6/8/12/16（默认 6）；
+     - 加载态显示实时并发进度「done/total」与刚完成源名，只改文字节点不重建 DOM；
+     - 模糊/精确匹配：精确模式按词过滤片名（缓存键区分模式）；
+     - 最近搜索历史：本地存储、去重置顶、可设上限 10~100、可关闭/一键清空，
+       搜索空态顶部显示历史 chips 点一下复搜；
+     - 播放彻底失败 → 自动聚搜并跳过失败站点，直接打开其他源详情（90 秒最多 2 次），
+       6 秒内无其他源则退回搜索页展示结果。
+三、安全 DNS（DoH）与本地代理增强
+   · 设置 · 高级 · 网络与搜索新增「安全 DNS（DoH）」：关闭 / 阿里(dns.alidns.com) /
+     腾讯(doh.pub) / 360(doh.360.cn)；阿里/腾讯走 JSON + wire 双通道，360 走 wire。
+   · JVM 默认 ProxySelector 指向本机 ProxyServer（6678 起）：
+     - CONNECT 隧道 + 普通 HTTP 代理转发，先 DoH 解析目标 IP 再连接；
+     - 蜘蛛包 OkHttp、原生 Net/HttpURLConnection、EXO、IJK 中继共用同一套安全 DNS；
+     - DoH 失败自动回退系统 DNS 并短缓存，避免整网卡死；
+     - 本机回环与 DoH 服务器域名自动直连不走代理。
+   · ProxyServer 每个连接独立守护线程，重写请求头/响应读取，支持长连接流式透传。
+四、TVBus / TVCore P2P 直播引擎与多 so 装配
+   · 拆包结论（影视仓 6.1.9）：com.tvbus.engine.TVCore 虽声明 loadLibrary("tvcore")，
+     但 APK 并未带 libtvcore.so，业务代码也未引用；真正随包并初始化的 P2P 引擎是
+     com.p2p.P2PClass + libjp.so（v1.8.18.60，荐片 P2P，本地 HTTP 服务）。
+   · Possi 装配：
+     - 打包 libjp.so + libffmpegJNI.so（armeabi-v7a）；按 JNI 符号还原 com.p2p.P2PClass；
+     - 新增 P2PEngine 适配层：开关「P2P 直播引擎」（默认开启，可手动关），状态查询（端口/版本/本地地址），
+       专用协议 p2p:// / tvbus:// / jp:// 自动改写到本地 P2P 服务，http(s) 频道不变；
+     - 新增 com.tvbus.engine.TVCore / TVListener / TVService 兼容层并在 Manifest 注册，
+       内部委托 P2PEngine，第三方按影视仓接口调用不再 UnsatisfiedLinkError；
+     - 设置页显示 P2P 状态（点一下实时刷新）。
+   · 真机：P2P 引擎启动成功，端口 8089，版本 v1.8.18.60；
+     DoH 三模式 + 关闭四种状态网络请求均正常；IJK 中继与 EXO 缓存落盘验证通过。
+五、已知边界
+   · 影视仓 QuickJS JS 源（drpy2/cat.js）依赖完整 QuickJS 宿主运行时与独立 JS 桥，
+     本轮仅装配原生库/播放链路，JS 源适配留待单独阶段；
+   · libtvcore.so 原包不存在，TVCore 兼容层基于随包真实可用的 libjp.so 实现；
+   · Phone arm64 包无 32 位 libjp.so，P2P 引擎在 arm64 上会显示不可用，其余功能正常。

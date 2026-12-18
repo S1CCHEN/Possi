@@ -9,10 +9,12 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.PlayerView;
@@ -59,7 +61,11 @@ public class ExoPlayerCore implements PossiPlayer {
                 .setDefaultRequestProperties(props)
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000)
-                .setReadTimeoutMs(15000);
+                .setReadTimeoutMs(20000);
+
+        /* 磁盘缓存：看过的分片落盘（上限 512MB，LRU 淘汰），弱网/回看/拖动时少重新拉流。
+           开关在设置 · 高级 · 视频缓存；关掉时直接走上游，不落盘。 */
+        DataSource.Factory upstream = MediaCache.enabled(ctx) ? MediaCache.wrap(ctx, http) : http;
 
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(ctx)
                 .setEnableDecoderFallback(true)
@@ -70,9 +76,16 @@ public class ExoPlayerCore implements PossiPlayer {
         }
 
         int bufMax = bufferSec > 0 ? Math.max(8000, bufferSec * 1000) : 25000;
+        int bufMin = Math.min(15000, bufMax / 2);
+        /* 4K 码率比 1080P 高一截：默认 40MB 目标缓冲在高码率下只能撑一两秒。
+           按时长估一个 2MB/s 的预算，32~80MB 之间；同时把起播/重缓冲门槛压低，
+           少一点「缓冲够了又卡住」的锯齿。backBuffer 清零，老盒子内存留给前向缓冲。 */
+        int targetBytes = Math.min(80 * 1024 * 1024,
+                Math.max(32 * 1024 * 1024, (bufMax / 1000) * 2 * 1024 * 1024));
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(Math.min(12000, bufMax / 2), bufMax, 1500, 3000)
-                .setTargetBufferBytes(40 * 1024 * 1024)
+                .setBufferDurationsMs(bufMin, bufMax, 1200, 2500)
+                .setTargetBufferBytes(targetBytes)
+                .setBackBuffer(0, false)
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build();
 
@@ -84,11 +97,17 @@ public class ExoPlayerCore implements PossiPlayer {
         }
 
         ExoPlayer p = new ExoPlayer.Builder(ctx, renderers)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(upstream))
                 .setLoadControl(loadControl)
                 .setTrackSelector(trackSelector)
                 .setHandleAudioBecomingNoisy(true)
                 .build();
+        /* 拖动/起播续播按最近关键帧定位：长 GOP 片源（电视剧/综艺常见）不用再等解码器
+           一路解到目标帧，进度条拖完几乎立刻出画面。 */
+        try {
+            p.setSeekParameters(SeekParameters.CLOSEST_SYNC);
+        } catch (Throwable ignored) {
+        }
 
         p.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

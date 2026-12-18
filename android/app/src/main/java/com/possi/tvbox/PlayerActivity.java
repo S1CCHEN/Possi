@@ -307,6 +307,10 @@ public class PlayerActivity extends Activity {
     private boolean softFallbackTried;
     /** 这一集是否已经因为解码失败自动切过一次 IJK 内核（避免死循环重试） */
     private boolean ijkFallbackTried;
+    /** IJK 硬解失败后是否已经自动落过一次 FFmpeg 软解（避免死循环重试） */
+    private boolean ijkSoftTried;
+    /** 最终失败后是否已经派发过一次自动聚搜换源 */
+    private boolean autoSwitchDispatched;
     /** IJK 内核下 applyScale 要用的视频宽高（EXO 由 PlayerView 自己维护） */
     private int videoW;
     private int videoH;
@@ -714,6 +718,8 @@ public class PlayerActivity extends Activity {
         resumeMs = 0;
         softFallbackTried = false;
         ijkFallbackTried = false;
+        ijkSoftTried = false;
+        autoSwitchDispatched = false;
         extSubs.clear();
         extSubNames.clear();
         applyExtra(intent.getStringExtra(EXTRA_EXTRA));
@@ -2691,6 +2697,7 @@ public class PlayerActivity extends Activity {
                     /* 换内核 = 换解码引擎，自动降级标记全部重置 */
                     ijkFallbackTried = false;
                     softFallbackTried = false;
+                    ijkSoftTried = false;
                     savePlayerPrefs();
                     toast("播放内核：" + V_KERNEL[idx]);
                     paintControls();
@@ -3553,7 +3560,10 @@ public class PlayerActivity extends Activity {
     }
 
     private void startPlayback(String url, String headers) {
-        startPlayback(url, headers, decodeIdx == 0);
+        /* 自动(0) / 硬解(1) 都走 MediaCodec；只有软解(2) 才让 IJK 走 FFmpeg。
+           以前这里写的是 decodeIdx == 0：一旦用户手动选了「硬解」，IJK 反而被当成
+           软解起播，4K 直接卡成幻灯片 —— 这是 IJK 明显比影视仓卡的根因之一。 */
+        startPlayback(url, headers, decodeIdx != 2);
     }
 
     private void startPlayback(String url, String headers, boolean hardware) {
@@ -3732,6 +3742,28 @@ public class PlayerActivity extends Activity {
             });
             return;
         }
+        /* IJK 硬解失败（芯片解不了 / 花屏 / 报错）：自动落 FFmpeg 软解重试一次，
+           不要直接把错误卡甩给用户 —— 以前这里少了一层兜底，IJK 报错就等于播放结束。 */
+        if (player != null && player.kernel() == PossiPlayer.KERNEL_IJK
+                && decodeIdx != 2 && !ijkSoftTried) {
+            ijkSoftTried = true;
+            final long pos = player.position();
+            final boolean wasPlaying = player.isPlaying() || player.playWhenReady();
+            decodeIdx = 2;
+            toast("IJK 硬解失败，已自动切 FFmpeg 软解重试");
+            handler.post(new Runnable() {
+                @Override
+                public void run() {
+                    releaseCore();
+                    startPlayback(mediaUrl, mediaHeaders, false);
+                    if (player != null) {
+                        if (pos > 0) player.seekTo(pos);
+                        player.setPlayWhenReady(wasPlaying);
+                    }
+                }
+            });
+            return;
+        }
         showError(codeName, message);
     }
 
@@ -3823,11 +3855,34 @@ public class PlayerActivity extends Activity {
         if (message != null && !message.isEmpty()) {
             msg += "\n" + message;
         }
-        msg += "\n\n返回后可在详情页换一条线路，或在「播放设置」里切换播放内核";
+        msg += "\n\n正在为你自动聚搜其他可用片源…";
         errorView.setText(msg);
         errorCard.setVisibility(View.VISIBLE);
         if (playGlyph != null) playGlyph.setAlpha(0f);
         openOverlay(false);
+        /* 播放彻底失败（EXO→IJK→软解都试过）：通知页面按片名并发聚搜其他站点，
+           找到可用线路会直接 play2 回来（singleTop，本页无缝换源）。 */
+        if (!liveMode && !autoSwitchDispatched) {
+            autoSwitchDispatched = true;
+            final String t = mediaTitle;
+            final String ep = mediaEpName;
+            final String site = siteName;
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        MainActivity.notifyPlayError(t, ep, site);
+                    } catch (Throwable ignored) {
+                    }
+                    if (!finishing) {
+                        try {
+                            finish();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }, 1200L);
+        }
     }
 
     /* ============================ 画面 / 解码 ============================ */

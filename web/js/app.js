@@ -113,7 +113,9 @@
     /* 扫码推送源仓库：url = 原生起的局域网接收页地址 */
     qr: { url: '', error: '', done: false, running: false },
     /* 扫码导入音源：done 是本次已导入的个数 */
-    lxQr: { url: '', error: '', done: 0 }
+    lxQr: { url: '', error: '', done: 0 },
+    /* P2P / TVBus 直播引擎状态缓存（设置页点刷新时由原生返回） */
+    p2p: { info: null }
   };
 
   /* 音乐相关偏好的默认值：老用户存下来的 prefs 里没有这几个键，
@@ -128,6 +130,52 @@
   S.music.source = S.prefs.musicSrc;
   S.music.mode = S.prefs.musicMode === 'dav' ? 'dav' : 'online';
   try { if (PM().setPlaySrc) PM().setPlaySrc(S.prefs.musicPlaySrc); } catch (e) { /* 音乐模块还没就绪 */ }
+
+  /* V2.5.0 新增偏好默认值：搜索线程 / 匹配模式 / 安全 DNS / 视频磁盘缓存 / P2P 引擎 */
+  if (S.prefs.searchThreads === undefined || S.prefs.searchThreads === '') S.prefs.searchThreads = 6;
+  if (!S.prefs.searchMode) S.prefs.searchMode = '模糊匹配';
+  if (S.prefs.searchMode === '模糊') S.prefs.searchMode = '模糊匹配';
+  if (S.prefs.searchMode === '精确') S.prefs.searchMode = '精确匹配';
+  if (!S.prefs.doh) S.prefs.doh = 'off';
+  if (S.prefs.videoCache === undefined || S.prefs.videoCache === '') S.prefs.videoCache = true;
+  /* P2P 直播引擎默认开启（影视仓也是 App.onCreate 就初始化 P2P），
+     设置里可关；arm64 手机没有 32 位 libjp.so 时原生侧会安全降级为未运行 */
+  if (S.prefs.p2pOn === undefined || S.prefs.p2pOn === '') S.prefs.p2pOn = true;
+  if (S.prefs.searchHistOn === undefined || S.prefs.searchHistOn === '') S.prefs.searchHistOn = true;
+  if (!S.prefs.searchHistMax) S.prefs.searchHistMax = 30;
+
+  function syncSearchConfig() {
+    try {
+      API.setSearchConfig({
+        threads: parseInt(S.prefs.searchThreads, 10) || 6,
+        exact: S.prefs.searchMode === '精确匹配'
+      });
+    } catch (e) { /* 浏览器预览 / API 未就绪 */ }
+  }
+
+  function syncNativeTuning(keys) {
+    var N = window.PossiNative;
+    if (!N) return;
+    var all = !keys;
+    function want(k) { return all || keys.indexOf(k) >= 0; }
+    try {
+      if (want('doh') && N.setDoh) {
+        var curDoh = (S.prefs.doh || 'off');
+        var changed = !N.getDoh || curDoh !== N.getDoh();
+        if (changed) N.setDoh(curDoh);
+      }
+    } catch (e) { }
+    try {
+      if (want('videoCache') && N.setVideoCache) {
+        N.setVideoCache(!!S.prefs.videoCache && S.prefs.videoCache !== '0');
+      }
+    } catch (e) { }
+    try {
+      if (want('p2pOn') && N.setP2P) N.setP2P(!!S.prefs.p2pOn && S.prefs.p2pOn !== '0');
+    } catch (e) { }
+  }
+  syncSearchConfig();
+  try { syncNativeTuning(); } catch (e) { }
 
   /* 当前应用版本：优先读原生 PackageManager（和 build.gradle 保持一致），
      浏览器预览时退回 data.js 的占位版本。关于页和更新检测都用它。 */
@@ -3021,6 +3069,15 @@
   }
 
   /** 把频道表 + 直播源表交给原生播放器的直播模式 */
+  function p2pAdaptUrl(u) {
+    if (!S.prefs.p2pOn) return u || '';
+    try {
+      var N = window.PossiNative;
+      if (N && N.p2pAdaptUrl) return N.p2pAdaptUrl(u || '') || u || '';
+    } catch (e) { }
+    return u || '';
+  }
+
   function playLive(channels, index) {
     if (!channels || !channels.length) { toast('这个直播源没有可用频道'); return; }
     var list = liveSources();
@@ -3029,7 +3086,7 @@
       index: i,
       sourceIndex: S.live.sourceIndex || 0,
       channels: channels.map(function (c) {
-        return { name: c.name || '', url: c.url || '', group: c.group || '', logo: c.logo || '' };
+        return { name: c.name || '', url: p2pAdaptUrl(c.url || ''), group: c.group || '', logo: c.logo || '' };
       }),
       sources: list.map(function (l) { return { key: l.key, name: l.name }; })
     };
@@ -6029,11 +6086,45 @@
   }
 
   function discoverHTML() {
-    return '<div class="hot-cols">' +
+    var hist = searchHistory();
+    var histHTML = '';
+    if (hist.length) {
+      histHTML = '<div class="search-hist">' +
+        '<div class="hot-col-title">最近搜索<span class="search-hist-sub">点一下再搜一次</span></div>' +
+        '<div class="search-hist-row">' + hist.slice(0, 10).map(function (q) {
+          return '<button class="live-group search-hist-chip" data-focusable data-action="search-hist" data-q="' +
+            esc(q) + '">' + esc(q) + '</button>';
+        }).join('') + '</div>' +
+      '</div>';
+    }
+    return histHTML + '<div class="hot-cols">' +
       hotColHTML('热播', '豆瓣 · 这周大家都在看', hotPickItems(), 'hot') +
       hotColHTML('历史播放', '接着上次看到的地方',
         resumeRecords({ ignoreSwitch: true, allowNoPoster: true }).slice(0, 7), 'hist') +
     '</div>';
+  }
+
+  /* 搜索关键词历史：只存本地 localStorage，最多 30 条，重复搜索会提到最前 */
+  var SEARCH_HIST_KEY = 'possi_search_hist';
+  function searchHistory() {
+    try {
+      var a = JSON.parse(localStorage.getItem(SEARCH_HIST_KEY) || '[]');
+      return Array.isArray(a) ? a.filter(function (x) { return !!x; }) : [];
+    } catch (e) { return []; }
+  }
+  function recordSearchHistory(q) {
+    if (S.prefs.searchHistOn === false || S.prefs.searchHistOn === '0') return;
+    var v = String(q || '').replace(/^\s+|\s+$/g, '');
+    if (!v) return;
+    if (v.length > 40) v = v.slice(0, 40);
+    var max = parseInt(S.prefs.searchHistMax, 10) || 30;
+    max = Math.max(5, Math.min(100, max));
+    var a = searchHistory().filter(function (x) {
+      return String(x).toLowerCase() !== v.toLowerCase();
+    });
+    a.unshift(v);
+    if (a.length > max) a = a.slice(0, max);
+    try { localStorage.setItem(SEARCH_HIST_KEY, JSON.stringify(a)); } catch (e) { }
   }
 
   /* 搜索空态两列的封面补水：网络地址（豆瓣/百度反链）直连要么 403 要么一直挂着，
@@ -6188,7 +6279,13 @@
     /* 空态（还没输字）：整块换成两列竖排，见上面的 discoverHTML */
     if (!S.search.query) return discoverHTML();
     if (S.search.loading) {
-      return '<div class="rl-empty">正在各个数据源并发搜索…</div>';
+      var pg = S.search.progress;
+      var pgNum = pg && pg.total ? ' ' + (pg.done || 0) + '/' + pg.total : '';
+      return '<div class="rl-empty rl-empty-col">' + icon('search') +
+        '<span id="rl-load-main">正在各个数据源并发搜索…' + pgNum + '</span>' +
+        '<span class="rl-hint" id="rl-load-sub">并发线程 ' +
+          (parseInt(S.prefs.searchThreads, 10) || 6) + ' · 先返回的源先上屏</span>' +
+      '</div>';
     }
     /* 打了字但还没点「搜索」：不要拿热门搜索的 8 张图冒充结果。
        给两行文字挂 id，updateResults 里边打边改 textContent，
@@ -6623,11 +6720,13 @@
     /* 首页底部海报展示（设置 · 显示）：默认开，关掉后主页只剩剧照轮播 */
     posterRail: 1,
     /* 文字清晰（设置 · 外观）：关掉首页小字模糊投影 + 半透明白提实白 */
-    crispText: 1
+    crispText: 1,
+    /* EXO 视频磁盘缓存 / P2P 直播引擎（V2.5.0） */
+    videoCache: 1, p2pOn: 1, searchHistOn: 1
   };
   /* 存数字的偏好（菜单里用 '8' / '20' 这种字符串当 value，落库转成数字，
      不然 cacheDays 的 '0'（永久）会被当成布尔 false，变成「关」） */
-  var NUM_PREFS = { buffer: 1, subSize: 1, danmakuSize: 1, cacheDays: 1, musicBit: 1 };
+  var NUM_PREFS = { buffer: 1, subSize: 1, danmakuSize: 1, cacheDays: 1, musicBit: 1, searchThreads: 1, searchHistMax: 1 };
 
   function prefValue(key) {
     var v = S.prefs[key];
@@ -6683,6 +6782,14 @@
         if (key === 'bootStart' && N && N.setBootStart) N.setBootStart(!!S.prefs.bootStart);
       } catch (e) { /* 浏览器里预览时没有原生桥，忽略 */ }
     }
+    if (key === 'doh' || key === 'videoCache' || key === 'p2pOn') {
+      syncNativeTuning([key]);
+      if (key === 'doh') {
+        var dN = window.PossiNative;
+        if (dN && dN.setDoh) toast('安全 DNS 已切换，后续网络请求生效');
+      }
+    }
+    if (key === 'searchThreads' || key === 'searchMode') syncSearchConfig();
   }
 
   /* o: { value, info, action, attrs, cls }
@@ -6775,6 +6882,33 @@
       { label: '高清', desc: '优先请求 720P 档位' },
       { label: '超清', desc: '优先请求 1080P 档位' },
       { label: '4K', desc: '优先请求 2160P 档位，片源和带宽都要够' }
+    ],
+    /* 搜索并发 / 匹配模式（对齐影视仓 FastSearchActivity 的线程数与精确搜索） */
+    searchThreads: [
+      { label: '2 线程', value: '2', desc: '源站很弱或老盒子：最稳，慢一点但不容易把源打挂' },
+      { label: '4 线程', value: '4', desc: '保守并发，弱网 / 老旧电视推荐' },
+      { label: '6 线程', value: '6', desc: '默认：快慢兼顾，和影视仓默认线程数一致' },
+      { label: '8 线程', value: '8', desc: '站点多、带宽好时更快出结果' },
+      { label: '12 线程', value: '12', desc: '极限并发：大量站点同时返回，界面刷新更频繁' },
+      { label: '16 线程', value: '16', desc: '仅在高性能设备尝试；某些源站可能限流' }
+    ],
+    searchMode: [
+      { label: '模糊匹配', desc: '源站返回什么就显示什么，命中率最高（默认）' },
+      { label: '精确匹配', desc: '过滤掉片名不含关键词的条目，结果更干净但可能漏掉别名影片' }
+    ],
+    searchHistMax: [
+      { label: '10 条', value: '10', desc: '只留最近 10 次搜索' },
+      { label: '20 条', value: '20', desc: '只留最近 20 次搜索' },
+      { label: '30 条', value: '30', desc: '默认，只留最近 30 次搜索' },
+      { label: '50 条', value: '50', desc: '保留更多历史关键词' },
+      { label: '100 条', value: '100', desc: '上限 100 条，超过自动截断' }
+    ],
+    /* 安全 DNS（DoH）：交给本机代理统一解析，蜘蛛包 / EXO / 原生网络共用 */
+    doh: [
+      { label: '关闭（系统 DNS）', value: 'off', desc: '使用系统默认 DNS，兼容性最好' },
+      { label: '阿里 DNS', value: 'alidns', desc: 'dns.alidns.com 加密查询，CDN 调度更准' },
+      { label: '腾讯 DNS', value: 'dnspod', desc: 'doh.pub 加密查询，备用线路' },
+      { label: '360 DNS', value: '360', desc: 'doh.360.cn 加密查询' }
     ],
     motion: [
       { label: '开', value: '1', desc: '苹果式 1.07 倍缩放与柔和阴影，手感最好' },
@@ -7112,10 +7246,30 @@
           setSwitchRow('hwDecode', '优先硬件解码') +
           setSwitchRow('autoPlay', '自动播放') +
           setRow('buffer', '缓冲预载') +
+          /* EXO 磁盘缓存：媒体分片落盘复用，弱网 / 拖动 / 回看更稳 */
+          setSwitchRow('videoCache', '视频磁盘缓存') +
           setRow('cache', '缓存管理', { value: cacheLabel(), action: 'open-cache' }) +
           setRow('cacheDays', '缓存保留天数') +
           setSwitchRow('imgCache', '图片缓存') +
         '</div>' +
+        '<div class="panel-note">视频磁盘缓存会把看过的分片存到本机（上限 512MB，自动淘汰），' +
+          '4K 弱网回看、拖动更快；在「缓存管理」里可一键清空。硬解失败会自动落软解重试。</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<div class="panel-h">' + icon('compass') + '网络与搜索</div>' +
+        '<div class="set-grid">' +
+          setRow('doh', '安全 DNS（DoH）') +
+          setRow('searchThreads', '搜索并发线程') +
+          setRow('searchMode', '搜索匹配方式') +
+          setSwitchRow('searchHistOn', '记住搜索历史') +
+          setRow('searchHistMax', '搜索历史上限') +
+          setRow('searchHistClear', '清空搜索历史', { value: '点一下清掉', action: 'search-hist-clear' }) +
+          setSwitchRow('p2pOn', 'P2P 直播引擎') +
+          setRow('p2pStatus', 'P2P 引擎状态', { value: p2pStatusLabel(), action: 'p2p-refresh' }) +
+        '</div>' +
+        '<div class="panel-note">安全 DNS 走加密查询解析片源与接口域名，开启后蜘蛛包 / EXO / 原生网络共用；' +
+          'IJK/FFmpeg 原生 socket 仍用系统 DNS。搜索线程越多并发越高，老盒子建议 4~6。' +
+          'P2P 引擎（TVBus/TVCore 兼容层 + libjp.so）开启后支持 p2p://、tvbus://、jp:// 直播协议。</div>' +
       '</div>' +
       '<div class="panel">' +
         '<div class="panel-h">' + icon('power') + '系统</div>' +
@@ -7163,7 +7317,18 @@
     if (!S.cache) return '计算中…';
     /* 浏览器里预览没有原生目录，别显示成「0 B」骗人 */
     if (S.cache.preview) return '预览环境';
-    return fmtSize((S.cache.img || 0) + (S.cache.dex || 0));
+    return fmtSize((S.cache.img || 0) + (S.cache.dex || 0) + (S.cache.video || 0));
+  }
+
+  /** P2P / TVBus 引擎状态行文案（点一下会实时刷新） */
+  function p2pStatusLabel() {
+    if (!S.prefs.p2pOn) return '已关闭';
+    var info = S.p2p && S.p2p.info;
+    if (!info) return '点一下刷新状态';
+    if (info.running) {
+      return '运行中 · 端口 ' + info.port + (info.version ? ' · ' + info.version : '');
+    }
+    return info.error ? ('未运行 · ' + info.error) : '未运行';
   }
 
   function fmtSize(bytes) {
@@ -8379,6 +8544,92 @@
     detailPrev.ep = d.episodes[idx];
     detailPrev.epName = d.episodes[idx].name || '';
     playEpisode(d.item, d.episodes[idx]);
+  };
+
+  /* 播放器把 EXO→IJK→软解全试完还是失败（PlayerActivity 回调）：
+     按片名自动聚合搜索，优先挑一个「不是刚失败站点」的结果直接打开详情并起播；
+     4K 网盘源/死源播不出来时会自动换到别的线路，而不是把错误卡留在屏上。
+     同一片名+集数 90 秒内最多自动换 2 次，避免在几个坏源之间来回跳。 */
+  var __autoSwitchGuard = { key: '', t: 0, n: 0 };
+  window.__possiPlayError = function (title, ep, site) {
+    var t = String(title || '').replace(/^\s+|\s+$/g, '');
+    if (!t) return;
+    var k = t + '|' + String(ep || '');
+    var now = Date.now();
+    if (__autoSwitchGuard.key !== k || now - __autoSwitchGuard.t > 90000) {
+      __autoSwitchGuard.key = k;
+      __autoSwitchGuard.t = now;
+      __autoSwitchGuard.n = 0;
+    }
+    __autoSwitchGuard.n++;
+    if (__autoSwitchGuard.n > 2) {
+      toast('这部片暂时没有更多可用片源');
+      return;
+    }
+    toast('《' + t + '》当前片源播放失败，正在自动聚搜其他片源…');
+    function closeLayers() {
+      try {
+        var guard = 0;
+        while (S.overlay && guard < 4) {
+          if (!closeOverlay()) break;
+          guard++;
+        }
+      } catch (e) { }
+    }
+    closeLayers();
+    var handled = false;
+    var guardTimer = null;
+    var want = t.replace(/\s+/g, '').toLowerCase();
+    function normTitle(s) {
+      return String(s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, '').toLowerCase();
+    }
+    function pickFrom(group) {
+      if (!group || !group.items || !group.items.length) return null;
+      /* 跳过刚失败的站点（按名称或 key 匹配） */
+      if (site && (group.name === site || group.key === site)) return null;
+      var exact = null, loose = null;
+      for (var i = 0; i < group.items.length; i++) {
+        var it = group.items[i];
+        var nt = normTitle(it && it.title);
+        if (!nt) continue;
+        if (nt === want) { exact = it; break; }
+        if (!loose && nt.indexOf(want) >= 0) loose = it;
+      }
+      /* 只认片名对得上的结果：源站对无关关键词有时也会塞默认列表，
+         拿第一条会把「故障测试」这种搜索词开成毫不相干的剧 */
+      return exact || loose;
+    }
+    var altJob = (typeof ensureSource === 'function' ? ensureSource().catch(function () { return null; }) : Promise.resolve(null))
+      .then(function () {
+        return API.aggregateSearch(t, searchSites(), function (g) {
+          if (handled) return;
+          var pick = pickFrom(g);
+          if (!pick) return;
+          handled = true;
+          if (guardTimer) clearTimeout(guardTimer);
+          var srcName = pick.siteName || g.name || '其他片源';
+          toast('已找到其他片源：' + srcName + '，正在打开…');
+          try {
+            openDetail(pick);
+          } catch (e) {
+            searchByTitle(t);
+          }
+        }, function () { });
+      });
+    /* 6 秒还没找到可用结果：退回搜索页把结果铺给用户自己挑 */
+    guardTimer = setTimeout(function () {
+      if (handled) return;
+      handled = true;
+      closeLayers();
+      searchByTitle(t);
+    }, 6000);
+    altJob.catch(function () {
+      if (handled) return;
+      handled = true;
+      if (guardTimer) clearTimeout(guardTimer);
+      closeLayers();
+      searchByTitle(t);
+    });
   };
 
   window.__possiRepoServer = function (url) {
@@ -9600,9 +9851,27 @@
       S.search.done = false;
       S.search.active = '全部';
       S.search.tried = '';
+      S.search.progress = null;
+      recordSearchHistory(raw);
       /* 点了搜索就把软键盘收起来 —— 结果要占满整片区域，两行海报看得全 */
       S.search.kbHidden = true;
       updateResults();
+
+      /* 搜索进度：只改加载态那两行文字，不重建结果 DOM（避免越搜越卡） */
+      function onSearchProgress(p) {
+        if (!live()) return;
+        S.search.progress = p;
+        var main = document.getElementById('rl-load-main');
+        if (main) {
+          main.textContent = '正在各个数据源并发搜索… ' + (p.done || 0) + '/' + (p.total || 0) +
+            (p.cached ? ' · 来自缓存' : '');
+        }
+        var sub = document.getElementById('rl-load-sub');
+        if (sub) {
+          sub.textContent = p.site ? ('刚完成：' + p.site) :
+            ('并发线程 ' + (parseInt(S.prefs.searchThreads, 10) || 6) + ' · 先返回的源先上屏');
+        }
+      }
 
       var ratioSeen = {};
       function adaptOnce() {
@@ -9635,7 +9904,7 @@
            这时候不该让用户「什么都搜不到」——预测本身是对的，是源的问题 */
         if (i >= tries.length) {
           var lastQ = tries[0] || raw;
-          return API.aggregateSearch(lastQ, [], function () {}).then(function (groups) {
+          return API.aggregateSearch(lastQ, [], function () {}, onSearchProgress).then(function (groups) {
             if (!live()) return true;
             paint(groups, lastQ);
             return S.search.items.length > 0;
@@ -9666,7 +9935,7 @@
               S.search.tried = q;
               updateResults();
               adaptOnce();
-            });
+            }, onSearchProgress);
           }).then(function (groups) {
             if (!live()) return true;
             paint(groups, q);
@@ -9676,7 +9945,7 @@
         }
 
         /* 后续候选安静地搜：屏幕上已经有「正在搜索」，别再闪来闪去 */
-        return API.aggregateSearch(q, searchSites(), function () {}).then(function (groups) {
+        return API.aggregateSearch(q, searchSites(), function () {}, onSearchProgress).then(function (groups) {
           if (!live()) return true;
           paint(groups, q);
           if (S.search.items.length) return true;
@@ -12159,6 +12428,17 @@
           }
           break;
 
+        case 'search-hist': {
+          var hq = target.getAttribute('data-q') || '';
+          if (!hq) break;
+          S.search.query = hq;
+          S.search.kbHidden = true;
+          S.search.done = false;
+          try { updateSearchQuery(); } catch (e) { }
+          runSearch({ focusFirst: true });
+          break;
+        }
+
         case 'search-submit':
           if (S.overlay === 'prompt') { savePrompt(); }
           else if (S.overlay === 'search') {
@@ -12175,6 +12455,7 @@
           break;
 
         case 'set-pick': {
+          /* set-pick 里拿到 pk / val 后会走 setPref（其中已同步 DoH/缓存/P2P/搜索配置） */
           var pk = target.getAttribute('data-key');
           var pv = target.getAttribute('data-value');
           var pm = S.setMenu;
@@ -12359,6 +12640,27 @@
           runDavTest();
           break;
 
+        case 'search-hist-clear':
+          try { localStorage.removeItem(SEARCH_HIST_KEY); } catch (e) { }
+          toast('已清空搜索历史');
+          break;
+
+        case 'p2p-refresh': {
+          var PN = window.PossiNative;
+          if (!PN || !PN.p2pStatus) { toast('当前环境没有 P2P 引擎'); break; }
+          try {
+            if (S.prefs.p2pOn && PN.setP2P) PN.setP2P(true);
+            var info = JSON.parse(PN.p2pStatus() || '{}');
+            S.p2p.info = info;
+            toast(info.running ? ('P2P 引擎运行中 · 127.0.0.1:' + info.port) :
+              ('P2P 引擎未运行' + (info.error ? '：' + info.error : '')));
+            refreshSettingsMain();
+          } catch (e) {
+            toast('P2P 状态读取失败');
+          }
+          break;
+        }
+
         case 'noop':
           break;
 
@@ -12375,6 +12677,7 @@
               if (key === 'bootStart' && N && N.setBootStart) N.setBootStart(!!S.prefs.bootStart);
             } catch (e) { /* 无原生桥时忽略 */ }
           }
+          if (key === 'videoCache' || key === 'p2pOn') syncNativeTuning([key]);
           var sw = target.querySelector('.switch');
           if (sw) sw.classList.toggle('is-on', !!S.prefs[key]);
           applyPrefs();

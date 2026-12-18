@@ -1356,17 +1356,48 @@ window.PossiAPI = (function () {
     });
   }
 
-  /** sites: 额外要搜的站点；onGroup: 每搜完一个站点就回调一次（边搜边出结果） */
-  function aggregateSearch(kw, sites, onGroup) {
+  /* 搜索参数（由 app.js 的设置同步过来）：
+     threads = 并发线程数（对齐影视仓 mobile_thread_count，2~16，默认 6）
+     exact   = 精确匹配：只保留片名包含关键词的条目；模糊模式保留全部 */
+  var SEARCH_CFG = { threads: 6, exact: false };
+  function setSearchConfig(cfg) {
+    if (!cfg) return;
+    var t = parseInt(cfg.threads, 10);
+    if (t >= 2 && t <= 16) SEARCH_CFG.threads = t;
+    if (cfg.exact !== undefined) SEARCH_CFG.exact = !!cfg.exact;
+  }
+
+  /** 精确匹配过滤：去掉 HTML 标签后按空格拆词，片名必须包含所有词 */
+  function filterExact(items, kw) {
+    var terms = String(kw || '').toLowerCase().replace(/<[^>]+>/g, ' ')
+      .split(/\s+/).filter(function (x) { return !!x; });
+    if (!terms.length) return items || [];
+    return (items || []).filter(function (it) {
+      var t = String((it && it.title) || '').toLowerCase();
+      for (var i = 0; i < terms.length; i++) {
+        if (t.indexOf(terms[i]) < 0) return false;
+      }
+      return true;
+    });
+  }
+
+  /** sites: 额外要搜的站点；onGroup: 每搜完一个站点就回调一次（边搜边出结果）
+      onProgress: 有站点完成/出错时回调 {done,total,site}；缓存命中会一次性回调满进度 */
+  function aggregateSearch(kw, sites, onGroup, onProgress) {
     /* 同一个关键词 2 分钟内再搜，直接拿缓存先上屏：
-       电视上反复搜索很常见，没必要每次把几十个站点再问一遍 */
-    var ck = String(kw || '').toLowerCase();
+       电视上反复搜索很常见，没必要每次把几十个站点再问一遍。
+       缓存键带精确/模糊模式，切模式后不吃旧结果。 */
+    var exact = !!SEARCH_CFG.exact;
+    var ck = String(kw || '').toLowerCase() + (exact ? '|exact' : '');
     var hit = SEARCH_CACHE[ck];
     if (hit && Date.now() - hit.t < 120000 && hit.groups.length) {
       if (onGroup) {
         hit.groups.forEach(function (g) {
           try { onGroup(g); } catch (e) { /* 渲染出错不影响其它站点 */ }
         });
+      }
+      if (onProgress) {
+        try { onProgress({ done: hit.groups.length, total: hit.groups.length, cached: true }); } catch (e) { }
       }
       return Promise.resolve(hit.groups);
     }
@@ -1392,13 +1423,24 @@ window.PossiAPI = (function () {
         pool.push(base[j]);
       }
     }
-    /* 并发从 4 提到 6：CMS 接口很轻，同时打 6 条没问题；
-       死站点现在 10 秒就淘汰（以前 20 秒），整条流水线快一倍。
-       总预算 40 秒，没轮到的直接放弃（已出结果的照常留在屏上）。 */
-    var LIMIT = 6;
+    /* 并发数可调（影视仓 FastSearchActivity 的 mobile_thread_count 同款思路）：
+       默认 6；站点多/网络好可以在设置里调到 8~12，老盒子/源站弱就降到 2~4。
+       死站点 10 秒淘汰，总预算 40 秒，没轮到的直接放弃（已出结果的照常留在屏上）。 */
+    var LIMIT = Math.max(2, Math.min(16, SEARCH_CFG.threads || 6));
     var deadline = Date.now() + 40000;
     var next = 0;
     var groups = [];
+    var total = pool.length;
+    var doneCount = 0;
+    if (onProgress) {
+      try { onProgress({ done: 0, total: total }); } catch (e) { }
+    }
+    function noteDone(site) {
+      doneCount++;
+      if (onProgress) {
+        try { onProgress({ done: doneCount, total: total, site: site && site.name }); } catch (e) { }
+      }
+    }
 
     /* 不要用 Promise.all 一把梭：spider 站点要跑加固包里的网络请求，
        慢的一个能拖到几十秒，整批结果全被它卡住 —— 谁先回来谁先上屏。 */
@@ -1409,13 +1451,20 @@ window.PossiAPI = (function () {
       next++;
       return searchOne(site, kw).then(function (g) {
         g.order = idx;
-        groups.push(g);
+        if (exact && g && g.items && g.items.length) {
+          var before = g.items.length;
+          g.items = filterExact(g.items, kw);
+          if (before && !g.items.length) g.exactFiltered = before;
+        }
+        if (g && g.items && g.items.length) groups.push(g);
+        noteDone(site);
         if (onGroup && g && g.items && g.items.length) {
           try { onGroup(g); } catch (e) { /* 渲染出错不能影响其它站点 */ }
         }
         return worker();
       }, function () {
         /* searchOne 自己已经 catch 了，这里只是兜底，保证链不断 */
+        noteDone(site);
         return worker();
       });
     }
@@ -1662,6 +1711,7 @@ window.PossiAPI = (function () {
     spiderPlayer: spiderPlayer,
     builtinSites: builtinSites,
     aggregateSearch: aggregateSearch,
+    setSearchConfig: setSearchConfig,
     doubanList: doubanList,
     doubanRows: doubanRows,
     doubanCast: doubanCast,

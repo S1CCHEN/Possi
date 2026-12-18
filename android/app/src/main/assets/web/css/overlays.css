@@ -1286,6 +1286,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 搜索历史 chips：沿用直播分组胶囊的观感，一行排不下自动换行 */
+.search-hist { flex: none; margin-bottom: .55rem; }
+.search-hist .hot-col-title { padding-bottom: .45rem; }
+.search-hist-sub {
+  font-size: calc(.74rem * var(--tsp));
+  font-weight: 400;
+  color: rgba(255, 255, 255, .42);
+  margin-left: .55rem;
+}
+.search-hist-row { display: flex; flex-wrap: wrap; gap: .45rem; }
+.search-hist-chip { flex: none; padding: .32rem .8rem; font-size: calc(.86rem * var(--tsp)); }
+body[data-theme="light"] .search-hist .hot-col-title { color: rgba(20, 21, 26, .88); }
+body[data-theme="light"] .search-hist-sub { color: rgba(20, 21, 26, .48); }
 .hot-list {
   flex: 1;
   min-height: 0;
