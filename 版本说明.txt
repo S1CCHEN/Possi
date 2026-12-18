@@ -4158,3 +4158,80 @@ v25 · 首页剧照与底部之间的「台阶」消除（2026-10-30 01:15）
    · 资产：Possi-TV_armv7_V2.3.1.apk、Possi-Phone_arm64_V2.3.1.apk，固定签名 possi-sign.jks。
    · 同步 web/ → android/app/src/main/assets/web/：css/fx.css、js/app.js、js/focus.js、js/data.js。
    · 发布后可在已装 V2.3.0 的投影仪上走「设置→关于→软件更新」端到端验证原生下载/安装。
+
+================================================================
+第四十二节 · 2026-12-19 搜索窗口卡顿与播放器底部按钮裁切修复（V2.3.2）
+================================================================
+
+一、用户反馈
+   1) 几个搜索窗口非常卡：电影搜索页（打首字母那个）、音乐搜索；
+   2) 怀疑还是聚焦缩放最占资源；
+   3) 全屏播放页面底部进度条下面的按钮底部被裁切缺失。
+
+二、真机实测：确实是聚焦缩放（用户判断正确）
+   设备同前（极米 1920×1080 / 240dpi / Chrome 62 / 低档 fx=low）。
+   1) 电影搜索页（61 个可聚焦项，软键盘 51 键）：
+       基线：       avg 21.4ms / p50 16.7 / p90 33.3 / max 83.2ms
+       仅去缩放：   avg 16.7ms / p50 16.7 / p90 16.7 / max 16.7ms（满帧）
+       仅去阴影：   avg 18.0ms / p90 16.8 / max 50ms
+       两者都去：   avg 16.7 / p90 16.7 / max 16.7
+       CDP computed style 抓到聚焦键仍是 transform: matrix(1.05,...)（.kb-key.is-focused），
+       上一版低档只关了 .poster-card / .s-card 的缩放，搜索键盘、候选条
+       （.s-cand 1.04）、.hot-row/.s-source（1.02）、设置按钮等全都没关。
+       实际上 Focus.move 单次同步耗时 14.9ms/键（含样式冲刷），去缩放后 5.5ms；
+       缩放层让每次移动都产生合成层重建，是搜索页卡顿的主因。
+   2) 音乐搜索弹层（prompt，54 个可聚焦项，51 键）：
+       基线 avg 18.6 / p90 17 / max 50ms；仅去缩放后 avg 16.7 / max 17ms。
+   3) 打字卡顿（另一根因，不是缩放）：
+       每键 pinyin 解析在未命中回退时全表扫 5700 行：
+       film SHDX 21.8ms、SH 9.5ms；music SHDX 17.0ms；
+       同时搜索框待搜索提示每键重建 innerHTML、音乐搜索候选/hint 每键无条件写 DOM，
+       布局耗时 10~37ms，打字期间 rAF 峰值 66~233ms。
+
+三、修复
+   1) web/css/fx.css 低档：
+       `body[data-fx="low"] .is-focused { transform: none !important; }`
+       —— 一次关掉所有聚焦缩放（卡片/键盘键/候选/热播行/设置行等），
+       焦点可见性仍由白底反色 + 共享焦点环（瞬时落位）保证。
+   2) web/js/pinyin.js：
+       - build() 预计算每行首字母 A–Z 位图 MASKS 与「首字母+长度」桶 NEARB；
+       - scanLoose 先按位图过滤（缺任一字母跳过）+ 长度剪枝；
+       - scanNear 只扫等长同首字母桶，不再扫全表；
+       - scanPrefix 前缀结果上限 90 条（最终候选上限 12）。
+   3) web/js/app.js：
+       - 搜索页待搜索态（rl-pending）改为静态节点 + 更新两处 textContent，
+         不再每键重建含搜索图标的整块 innerHTML；
+       - updatePromptValue 的 hint / strip 加 `__h` 缓存，内容没变不写 DOM；
+       - imePush / updateSearchQuery 加值比较，值没变不触碰 input / classList。
+   4) web/css/overlays.css：给 #prompt-strip 与 #search-strip 同样固定 2.6rem 占位，
+       音乐搜索候选出现/消失不再改变弹层高度触发整层重排。
+   5) 播放器底部按钮被裁切：
+       - 根因一：native 底栏 barLayer 底部安全距仅 dp(30)（+面板 6dp = 1080p 上约 54px ≈ 5%），
+         电视/投影过扫描（overscan 3%~5%）刚好把按钮行下半截切掉；
+         抬到 dp(46)（+6dp=78px ≈ 7.2%），并补全 bottomBar / barLayer 的
+         setClipChildren(false) 链路；
+       - 根因二：PlayerActivity.animate() 底栏显示分支只在 alpha<0.5 时归零
+         translationY；浮层半隐时再次唤出会让底栏永久向下偏 dp(18) 压向屏幕底边；
+         现在任何 alpha 进来都保证 translateY → 0；
+       - web 播放器浮层 .player-bar：bottom 6vh → calc(8vh + env(safe-area-inset-bottom))。
+
+四、验证
+   · 桌面冒烟：拼音候选（film SHD=生活大爆炸 / FZLM 复仇者联盟 / MCDJJ 漫长的季节 /
+     SPD 蜘蛛侠；music SHD 4 候选 / ZJL 周杰伦）全部与修改前一致；SHDX 不再长时间扫描；
+     搜索待搜索态图标节点保持同一 DOM，仅文字更新；音乐搜索 hint/strip 正常；
+     无 pageerror。
+   · 真机（见下轮复测数据）。
+
+五、V2.3.2 真机复测数据（极米投影仪，1920×1080 / 240dpi / 低档）
+   · 电影搜索页键盘连按（8 次右移）：avg 16.8ms / p50 16.7 / p90 16.7 / max 33.4ms
+     （修复前 avg 21.4 / p90 33.3 / max 83.2）；Focus.move 同步耗时 14.9 → 5.2ms/键。
+   · 音乐搜索弹层键盘连按：avg 16.9 / p50 16.7 / p90 16.7 / max 50ms（修复前 max 50，
+     聚焦键 computed transform 已为 none，白底反色焦点仍清晰可见）。
+   · 打字：事件 JS 从 11~58ms 降到 4~5ms（热态）；拼音解析 SHDX 影视 21.8→11.8ms、
+     音乐 17.0→10.6ms；候选条保留固定高度，结果提示原位改 textContent，
+     音乐搜索提示/候选加 __h 缓存 + #prompt-strip 固定占位，并给搜索/弹层各区块加
+     contain: layout style 隔离重排。
+   · 原生播放器底部：barLayer paddingBottom 30→46dp；按钮行实测底边距屏幕底部
+     约 78px（约 7.2%，可抵抗 3%~5% 电视过扫描），截图为完整白色胶囊无平边/缺失。
+   · 桌面冒烟：拼音候选与修改前一致（film SHD=生活大爆炸、FZLM=复仇者联盟、
+     MCDJJ=漫长的季节、SPD=蜘蛛侠；music SHD 4 候选、ZJL=周杰伦），无 pageerror。

@@ -1450,11 +1450,23 @@
    现在空着也占同一高度，打字期间布局完全不动（只换里面的胶囊节点）。
    负 margin 把多出来的缝收掉大半，和原来的间距差 1rem 以内。
    只作用于搜索页：音乐搜索那个 prompt 弹层（#prompt-strip）保持原样。 */
-#search-strip {
+#search-strip,
+#prompt-strip {
   height: 2.6rem;
   margin: -.5rem 0 -.3rem;
 }
-#search-strip:empty { display: flex; }
+#search-strip:empty,
+#prompt-strip:empty { display: flex; }
+/* 2026-12-19：打字时只重排候选条 / 输入栏 / 结果区自己，别把整张
+   搜索页（含 51 键软键盘和结果网格）一起拖进布局；Chrome 62 支持 contain。 */
+.search-sheet .search-bar,
+.search-sheet .s-strip,
+.search-sheet .search-left,
+.search-sheet .kb-panel,
+.prompt-sheet .search-bar,
+.prompt-sheet .s-strip,
+.prompt-sheet .kb-panel,
+.prompt-sheet .prompt-actions { contain: layout style; }
 .s-strip-t {
   font-size: calc(.8rem * var(--tsp));
   color: rgba(255, 255, 255, .5);

@@ -966,7 +966,13 @@ public class PlayerActivity extends Activity {
            必须在 buildInfoBlock 之前建好 —— 信息卡是往它里面挂的。 */
         barLayer = new LinearLayout(this);
         barLayer.setOrientation(LinearLayout.VERTICAL);
-        barLayer.setPadding(dp(48), 0, dp(48), dp(30));
+        /* 2026-12-19：底部留白 30dp → 46dp。极米/多数电视开机后 HDMI / 投影画面
+           有约 3%~5% 的过扫描（overscan），1080p 上就是 32~54px；原来底栏
+           实际距屏幕底边只有约 54px，过扫描刚好把按钮行底部切掉一条。
+           抬到 46dp（240dpi 下 69px）+ barPanel 6dp = 78px（约 7.2%），
+           留出安全区后按钮整颗都在画面内。 */
+        barLayer.setPadding(dp(48), 0, dp(48), dp(46));
+        barLayer.setClipChildren(false);
         root.addView(barLayer, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View push = new View(this);
@@ -1304,6 +1310,10 @@ public class PlayerActivity extends Activity {
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
         bottomBar.setAlpha(0f);
+        /* 裁剪链补全：barPanel / ctrlRow / left / right 早已关闭裁剪，
+           但 bottomBar 和 barLayer 还是默认 clipChildren=true，焦点态/描述字
+           的溢出仍可能在这里被切掉一条 */
+        bottomBar.setClipChildren(false);
 
         /* 面板本体。以前底栏是「无托盘」的裸排版，全压在渐变纱上，
            看着轻但控件之间没有边界，几十个文字按钮摊平了很难扫读。
@@ -1755,13 +1765,17 @@ public class PlayerActivity extends Activity {
         if (v == null) return;
         v.animate().cancel();
         /* 底栏多给一点点上滑位移：从下往上「推」出来，比单纯淡入有分量。           只在「从无到有」时做，否则连按 OK 会让底栏一抖一抖 */
-        if (v == bottomBar && show && v.getAlpha() < 0.5f) {
-            v.setTranslationY(dp(18));
-            v.animate().alpha(1f).translationY(0f).setDuration(260L).start();
-            return;
-        }
-        if (v == bottomBar && !show) {
-            v.animate().alpha(0f).translationY(dp(18)).setDuration(180L).start();
+        if (v == bottomBar) {
+            if (show) {
+                /* 从完全隐藏弹出时保留上滑起步；如果浮层还在半隐状态被再次唤出
+                   （alpha >= 0.5，旧逻辑跳过这一支直接 alpha 动画），translationY
+                   会永远停在 dp(18)，整条底栏永久往下偏 18dp 压到屏幕底边外。
+                   现在无论从哪个 alpha 进来，都保证 translationY 归 0。 */
+                if (v.getAlpha() < 0.5f) v.setTranslationY(dp(18));
+                v.animate().alpha(1f).translationY(0f).setDuration(260L).start();
+            } else {
+                v.animate().alpha(0f).translationY(dp(18)).setDuration(180L).start();
+            }
             return;
         }
         v.animate().alpha(show ? 1f : 0f).setDuration(200L).start();

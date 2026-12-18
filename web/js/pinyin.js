@@ -219,6 +219,15 @@
   /* ---------------- 静态索引的二分表 ---------------- */
 
   var ordIni = null, ordFull = null;
+  /* 宽松匹配的加速表（build 时一次算好，只增加约 1ms 启动成本）：
+     · MASKS[i]：该行首字母串的 A–Z 位图，子序列匹配前先按位图过滤，
+       少了任一必需字母直接跳过，省掉 90% 的 isSubsequence 调用；
+     · NEARB[首字母+长度]：近似匹配要求「等长且首字母相同」，按桶取候选
+       只扫几行，不再扫完整张 5700 行表；
+     · PREFIX_MAX：前缀命中只留前 90 条（最终候选最多 12 条），
+       输入 SH 这类高频前缀时不再为几百条命中全量建对象 + 全量排序。 */
+  var MASKS = null, NEARB = null;
+  var PREFIX_MAX = 90;
 
   function build() {
     if (ordIni) return;
@@ -235,6 +244,20 @@
       var x = E[a][K_FULL], y = E[b][K_FULL];
       return x < y ? -1 : x > y ? 1 : (a - b);
     });
+    MASKS = new Array(N);
+    NEARB = {};
+    for (var j = 0; j < N; j++) {
+      var ini = E[j][K_INI] || '';
+      var m = 0;
+      for (var k = 0; k < ini.length; k++) {
+        var cc = ini.charCodeAt(k);
+        if (cc >= 65 && cc <= 90) m |= 1 << (cc - 65);
+        else if (cc >= 97 && cc <= 122) m |= 1 << (cc - 97);
+      }
+      MASKS[j] = m;
+      var bucketKey = ini.charAt(0) + ini.length;
+      (NEARB[bucketKey] || (NEARB[bucketKey] = [])).push(j);
+    }
   }
 
   /** 二分找第一个 >= q 的位置，然后顺着往下扫，扫到不是前缀为止 */
@@ -245,7 +268,7 @@
       if (E[ord[m]][col] < q) lo = m + 1;
       else hi = m;
     }
-    for (var i = lo; i < ord.length; i++) {
+    for (var i = lo; i < ord.length && out.length < PREFIX_MAX; i++) {
       var idx = ord[i];
       var key = E[idx][col];
       if (key.lastIndexOf(q, 0) !== 0) break;
@@ -292,15 +315,18 @@
 
   var LOOSE_MAX = 60;
 
-  function scanLoose(q, seen, out) {
+  function scanLoose(q, qmask, seen, out) {
     var added = 0;
     for (var i = 0; i < N && added < LOOSE_MAX; i++) {
       var row = E[i];
       var name = row[K_NAME];
       if (seen[name]) continue;
-      if (isSubsequence(q, row[K_INI])) {
+      if ((MASKS[i] & qmask) !== qmask) continue;
+      var key = row[K_INI];
+      if (key.length <= q.length) continue;
+      if (isSubsequence(q, key)) {
         seen[name] = 1;
-        out.push({ key: row[K_INI], name: name, ord: i, kind: kindOfRow(row), learned: false, tier: 1 });
+        out.push({ key: key, name: name, ord: i, kind: kindOfRow(row), learned: false, tier: 1 });
         added++;
       }
     }
@@ -319,14 +345,21 @@
 
   function scanNear(q, seen, out) {
     var added = 0;
-    for (var i = 0; i < N && added < LOOSE_MAX; i++) {
-      var row = E[i];
-      var name = row[K_NAME];
-      if (seen[name]) continue;
-      if (nearOne(q, row[K_INI])) {
-        seen[name] = 1;
-        out.push({ key: row[K_INI], name: name, ord: i, kind: kindOfRow(row), learned: false, tier: 2 });
-        added++;
+    /* nearOne 要求长度相同、首字母相同、长度 >= 3：直接查桶，不再扫全表 */
+    if (q.length >= 3) {
+      var bucket = NEARB[q.charAt(0) + q.length];
+      if (bucket) {
+        for (var bi = 0; bi < bucket.length && added < LOOSE_MAX; bi++) {
+          var idx = bucket[bi];
+          var row = E[idx];
+          var name = row[K_NAME];
+          if (seen[name]) continue;
+          if (nearOne(q, row[K_INI])) {
+            seen[name] = 1;
+            out.push({ key: row[K_INI], name: name, ord: idx, kind: kindOfRow(row), learned: false, tier: 2 });
+            added++;
+          }
+        }
       }
     }
     loadLearned();
@@ -459,7 +492,12 @@
     if (hit.length < 4) {
       var seen = {};
       for (var si = 0; si < hit.length; si++) seen[hit[si].name] = 1;
-      scanLoose(up, seen, hit);
+      var qmask = 0;
+      for (var qi = 0; qi < up.length; qi++) {
+        var qc = up.charCodeAt(qi);
+        if (qc >= 65 && qc <= 90) qmask |= 1 << (qc - 65);
+      }
+      scanLoose(up, qmask, seen, hit);
       if (hit.length < 4) scanNear(up, seen, hit);
     }
     if (!hit.length) {

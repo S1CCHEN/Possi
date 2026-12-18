@@ -5863,12 +5863,14 @@
     if (S.search.loading) {
       return '<div class="rl-empty">正在各个数据源并发搜索…</div>';
     }
-    /* 打了字但还没点「搜索」：不要拿热门搜索的 8 张图冒充结果 */
+    /* 打了字但还没点「搜索」：不要拿热门搜索的 8 张图冒充结果。
+       给两行文字挂 id，updateResults 里边打边改 textContent，
+       不再每按一个字母都重建整块 innerHTML（含重新解析搜索图标）。 */
     if (!S.search.done) {
       /* 候选已经钉在搜索栏正下方（#search-strip），这里只提示「还没搜」 */
       return '<div class="rl-empty rl-empty-col">' + icon('search') +
-        '<span>按「搜索」开始查找' + (S.search.expand ? '：' + esc(S.search.expand) : '') + '</span>' +
-        '<span class="rl-hint">关键词：' + esc(S.search.query) + '</span>' +
+        '<span id="rl-pend-main">按「搜索」开始查找' + (S.search.expand ? '：' + esc(S.search.expand) : '') + '</span>' +
+        '<span class="rl-hint" id="rl-pend-q">关键词：' + esc(S.search.query) + '</span>' +
       '</div>';
     }
     var view = searchGroup();
@@ -8680,7 +8682,10 @@
   function updateSearchQuery() {
     imePush(S.search.query || '');
     var field = el.overlayRoot && el.overlayRoot.querySelector('#search-field');
-    if (field) field.classList.toggle('has-value', !!S.search.query);
+    if (field) {
+      var hv = !!S.search.query;
+      if (field.classList.contains('has-value') !== hv) field.classList.toggle('has-value', hv);
+    }
   }
 
   /* ------------------------------------------------------------------
@@ -8782,11 +8787,23 @@
     }
     var box = root.querySelector('#search-results');
     if (box) {
-      var resHtml = resultsHTML();
-      if (box.__h !== resHtml) {
-        box.innerHTML = resHtml;
-        box.__h = resHtml;
-        hydrateHotThumbs(box);
+      var pending = !!(S.search.query && !S.search.loading && !S.search.done);
+      if (pending && box.__mode === 'pending' && box.querySelector('#rl-pend-main')) {
+        /* 待搜索态：只改两行文字，不动整块 DOM，省掉每键一次 innerHTML + 重排 */
+        var pm = box.querySelector('#rl-pend-main');
+        var pt = '按「搜索」开始查找' + (S.search.expand ? '：' + S.search.expand : '');
+        if (pm.textContent !== pt) pm.textContent = pt;
+        var pq = box.querySelector('#rl-pend-q');
+        var qt = '关键词：' + S.search.query;
+        if (pq.textContent !== qt) pq.textContent = qt;
+      } else {
+        var resHtml = resultsHTML();
+        if (box.__h !== resHtml) {
+          box.innerHTML = resHtml;
+          box.__h = resHtml;
+          box.__mode = pending ? 'pending' : 'other';
+          hydrateHotThumbs(box);
+        }
       }
     }
     /* 边打边翻译：字母串一旦对上索引，这里立刻显示「SHD → 说好的幸福呢」 */
@@ -9017,19 +9034,33 @@
     /* 屏幕键盘打的字回写给真实输入框（输入框有焦点时不碰它，见 imePush） */
     imePush(S.prompt.value || '');
     var field = root.querySelector('#prompt-field');
-    if (field) field.classList.toggle('has-value', !!S.prompt.value);
+    if (field) {
+      var hv = !!S.prompt.value;
+      if (field.classList.contains('has-value') !== hv) field.classList.toggle('has-value', hv);
+    }
     /* 音乐搜索框也要边打边翻译，规则跟搜索页完全一致 */
     var hint = root.querySelector('#prompt-predict');
     if (hint) {
       var r = resolveQuery(S.prompt.value, 'music');
       var txt = (r.hit && S.prompt.value && r.q !== S.prompt.value) ? pyHintText(r) : '';
-      hint.innerHTML = txt ? esc(txt) : '';
-      hint.className = 'sb-predict' + (txt ? ' is-on' : '');
+      var hintHtml = txt ? esc(txt) : '';
+      if (hint.__h !== hintHtml) {
+        hint.innerHTML = hintHtml;
+        hint.__h = hintHtml;
+      }
+      var hcls = 'sb-predict' + (txt ? ' is-on' : '');
+      if (hint.className !== hcls) hint.className = hcls;
       S.prompt.py = txt ? r : null;
     }
-    /* 音乐搜索的候选条同样钉在输入框正下方 */
+    /* 音乐搜索的候选条同样钉在输入框正下方：内容没变就不写 DOM */
     var strip = root.querySelector('#prompt-strip');
-    if (strip) strip.innerHTML = promptStripHTML();
+    if (strip) {
+      var stripHtml = promptStripHTML();
+      if (strip.__h !== stripHtml) {
+        strip.innerHTML = stripHtml;
+        strip.__h = stripHtml;
+      }
+    }
   }
 
   /**
@@ -9047,7 +9078,8 @@
   function imePush(v) {
     var el = imeEl();
     if (!el || ime.composing || document.activeElement === el) return;
-    el.value = String(v == null ? '' : v);
+    var s = String(v == null ? '' : v);
+    if (el.value !== s) el.value = s;
   }
 
   function appendChar(ch) {

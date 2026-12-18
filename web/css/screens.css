@@ -720,11 +720,15 @@
   position: absolute;
   left: 6vw;
   right: 6vw;
-  bottom: 6vh;
+  /* 2026-12-19：底部再加一截安全距 + 尊重手势条安全区。
+     6vh 在 720p 上只有 43px，电视过扫描 / 投影梯形校正会把按钮行底边切掉；
+     抬到 8vh 并叠加 safe-area，按钮整颗都在画面里。 */
+  bottom: calc(8vh + env(safe-area-inset-bottom, 0px));
   z-index: 3;
   display: flex;
   flex-direction: column;
   gap: 1.4rem;
+  overflow: visible;
 }
 
 .player-seek {

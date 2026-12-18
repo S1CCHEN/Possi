@@ -407,13 +407,17 @@ body[data-fx="low"] #screen-home .home-wall {
 
 /* 2026-12-18 真机（极米 Chrome 62 / Mali-G51）再次定位：低档里真正拖慢的是
    合成层与聚焦重绘 —— fixed 墙（上方已挪到 #stage）和聚焦缩放各自都会让
-   每按一次方向键重绘/重合成整屏。低档关掉卡片 7% 放大与 will-change，
-   焦点改由共享焦点环（纯白描边、瞬移，见下方 .focus-ring 低档规则）指示：
-   实测遥控连按 p50 16.7ms / p90 16.7ms / max 33ms（稳定 60fps）。
-   观感差异只有少了一档 7% 放大，焦点白框反而更清晰。 */
+   每按一次方向键重绘/重合成整屏。低档关掉所有聚焦放大（首页卡片、搜索
+   .kb-key 1.05、.hot-row / .s-source / .s-cand 等）与卡片 will-change，
+   焦点改由底色反色 + 共享焦点环（纯白描边、瞬移，见下方 .focus-ring 低档
+   规则）指示：真机实测搜索键盘连按从 avg 21.4 / p90 33.3 / max 83ms
+   降到 avg 16.7 / p90 16.7 / max 16.7ms（稳定 60fps），音乐搜索弹层同样
+   从 max 50ms 降到 16.7ms。观感差异只有少了一档 5%~7% 放大，焦点白框反而更清晰。 */
+body[data-fx="low"] .is-focused {
+  transform: none !important;
+}
 body[data-fx="low"] .poster-card.is-focused,
 body[data-fx="low"] .s-card.is-focused {
-  transform: none !important;
   will-change: auto !important;
 }
 
