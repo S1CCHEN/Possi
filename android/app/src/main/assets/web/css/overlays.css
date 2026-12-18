@@ -1453,7 +1453,17 @@
 #search-strip,
 #prompt-strip {
   height: 2.6rem;
-  margin: -.5rem 0 -.3rem;
+  /* 底部不能再吃负 margin：Chromium 62 没有 flex gap，.no-flexgap 用
+     margin-bottom 模拟行距，这里的 -0.3rem 会把行距抵掉，
+     候选条就压到下面的键盘 / 结果区上（投影仪实测叠进去 3.84px）。 */
+  margin: -.5rem 0 0;
+}
+.no-flexgap #search-strip,
+.no-flexgap #prompt-strip { margin-bottom: .4rem; }
+/* 搜索页键盘在右侧时，候选条只占左侧（数据源 + 结果区）宽度，
+   别横跨到 46rem 的键盘列上 */
+.search-sheet:not(.is-nokb) #search-strip {
+  margin-right: calc(46rem + 1.5rem);
 }
 #search-strip:empty,
 #prompt-strip:empty { display: flex; }
