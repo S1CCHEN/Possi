@@ -246,11 +246,17 @@ window.Focus = (function () {
       if (opts.scroll !== false) scrollToEl(el);
       return;
     }
+    /* 真机实测：在切换 .is-focused 之后马上读 getBoundingClientRect /
+       getComputedStyle，会强制把整页样式与布局同步刷新一遍（极米上 4~20ms/次）。
+       所以把要用的几何信息全部提前到改类名之前读好：此时上一帧已经渲染完，
+       读取几乎零成本；改完类名后只写样式，不做任何同步布局查询。 */
+    var r = opts.rect || el.getBoundingClientRect();
+    var br = getComputedStyle(el).borderTopLeftRadius;
+    if (opts.scroll !== false) scrollToEl(el);
     if (current) current.classList.remove('is-focused');
     current = el;
     el.classList.add('is-focused');
-    ringTo(el);
-    if (opts.scroll !== false) scrollToEl(el);
+    ringTo(el, r, br);
     document.dispatchEvent(new CustomEvent('focus:change', { detail: { el: el } }));
   }
 
@@ -271,10 +277,11 @@ window.Focus = (function () {
   var ringShown = false;
   var ringScrolling = false;
   var ringTrackTimer = 0;
-  var ringFitTimer = 0;
   var ringRaf = 0;
   var ringW = 0;
   var ringH = 0;
+  var ringBR = '';
+  var ringTf = '';
 
   function ringMode() {
     /* body.no-ring 是保险开关：真机上如果环的追踪反而拖慢滚动，
@@ -304,25 +311,32 @@ window.Focus = (function () {
   }
 
   /* snap=true：贴上就不松开过渡（滚动用）；false：走滑动过渡（焦点切换用） */
-  function ringPlace(el, snap) {
+  function ringPlace(el, snap, rect, preBr) {
     var rg = ringHost();
-    var r = el.getBoundingClientRect();
+    var r = rect || el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) { ringHide(); return; }
+    /* 先把要读的样式读完，再统一写焦点环的样式：
+       真机（极米 Chrome 62）实测，每写一次 style 再读一次布局都会触发一次
+       全页样式/布局刷新；width/height/圆角在同一行卡片间根本不变，
+       把它们缓存起来、只更新 transform。读属性优先用 focus() 在改类名之前
+       预先取好的快照（rect / preBr），保证这里零布局查询。 */
+    var br = preBr !== undefined ? preBr : getComputedStyle(el).borderTopLeftRadius;
     var first = !ringShown;
     if (snap || first) rg.classList.add('is-tracking');
     /* 换焦点时立即恢复可见：滚动淡出只针对「焦点不动、内容在滚」的情况 */
     clearTimeout(ringTrackTimer);
-    ringScrolling = false;
-    rg.classList.remove('is-scrolling');
-    ringW = Math.round(r.width);
-    ringH = Math.round(r.height);
-    rg.style.width = ringW + 'px';
-    rg.style.height = ringH + 'px';
-    /* 卡片四个角本来就一致，只读左上角，省 3 次样式查询 */
-    var br = getComputedStyle(el).borderTopLeftRadius;
-    if (br) rg.style.borderRadius = br;
-    rg.style.transform = 'translate3d(' + Math.round(r.left) + 'px,' + Math.round(r.top) + 'px,0)';
-    rg.classList.add('is-on');
+    if (ringScrolling) {
+      ringScrolling = false;
+      rg.classList.remove('is-scrolling');
+    }
+    var w = Math.round(r.width);
+    var h = Math.round(r.height);
+    if (ringW !== w) { ringW = w; rg.style.width = w + 'px'; }
+    if (ringH !== h) { ringH = h; rg.style.height = h + 'px'; }
+    if (br && ringBR !== br) { ringBR = br; rg.style.borderRadius = br; }
+    var tf = 'translate3d(' + Math.round(r.left) + 'px,' + Math.round(r.top) + 'px,0)';
+    if (ringTf !== tf) { ringTf = tf; rg.style.transform = tf; }
+    if (!ringShown) rg.classList.add('is-on');
     ringShown = true;
     if (first) {
       /* 读一次布局把环按到位再放开过渡，
@@ -332,26 +346,9 @@ window.Focus = (function () {
     }
   }
 
-  function ringTo(el) {
+  function ringTo(el, rect, preBr) {
     if (!ringWanted(el)) { ringHide(); return; }
-    ringPlace(el, false);
-    /* 焦点卡自己有 transform: scale(1.07)，切换那一刻量到的是放大前的尺寸。
-       等缩放过渡结束（0.11s）再贴一次，环才正好包住放大的卡片。
-       这次贴合用 is-tracking 瞬移，否则位置微调会再多滑一段。 */
-    clearTimeout(ringFitTimer);
-    ringFitTimer = setTimeout(function () {
-      if (!ringShown || !ringEl || !current || !ringMode()) return;
-      if (current !== el || !document.contains(el)) return;
-      var r = el.getBoundingClientRect();
-      if (r.width < 2 || r.height < 2) return;
-      ringEl.classList.add('is-tracking');
-      ringW = Math.round(r.width);
-      ringH = Math.round(r.height);
-      ringEl.style.width = ringW + 'px';
-      ringEl.style.height = ringH + 'px';
-      ringEl.style.transform = 'translate3d(' + Math.round(r.left) + 'px,' + Math.round(r.top) + 'px,0)';
-      requestAnimationFrame(function () { if (ringEl) ringEl.classList.remove('is-tracking'); });
-    }, 140);
+    ringPlace(el, false, rect, preBr);
   }
 
   /* 滚动时环淡出，停下来再定位。
@@ -381,7 +378,8 @@ window.Focus = (function () {
     ringH = Math.round(r.height);
     ringEl.style.width = ringW + 'px';
     ringEl.style.height = ringH + 'px';
-    ringEl.style.transform = 'translate3d(' + Math.round(r.left) + 'px,' + Math.round(r.top) + 'px,0)';
+    ringTf = 'translate3d(' + Math.round(r.left) + 'px,' + Math.round(r.top) + 'px,0)';
+    ringEl.style.transform = ringTf;
     ringEl.classList.remove('is-scrolling');
     requestAnimationFrame(function () { if (ringEl) ringEl.classList.remove('is-tracking'); });
   }
@@ -454,11 +452,44 @@ window.Focus = (function () {
     return score;
   }
 
+  /* 横向轨道快速路径：同一 .rail-track 里卡片是按 DOM 顺序单排排列的，
+     左右键只需要找当前卡前/后最近的一个可见可聚焦项，不必像 move() 那样
+     把整页 80+ 个可聚焦元素的 rect 全量读一遍。
+     真机实测（极米 Chrome 62）：一次 move() 里 collect() 要读 ~73 次
+     getBoundingClientRect，主线程被同步布局查询占掉 30ms+，每按一次掉到 30fps；
+     这里只读 2~3 次 rect，主线程耗时降到几毫秒。找不到时返回 null，
+     交回原来的全量几何打分逻辑，行为保持不变。 */
+  function railNeighbor(dir) {
+    if (!current || !current.closest) return null;
+    var rail = current.closest('.rail-track');
+    if (!rail || !rail.contains(current)) return null;
+    var nodes = rail.querySelectorAll(SEL);
+    var idx = -1;
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i] === current) { idx = i; break; }
+    }
+    if (idx < 0) return null;
+    var curR = current.getBoundingClientRect();
+    if (curR.width < 2 || curR.height < 2) return null;
+    var cc = curR.top + curR.height / 2;
+    var step = dir === 'left' ? -1 : 1;
+    for (var j = idx + step; j >= 0 && j < nodes.length; j += step) {
+      var cand = nodes[j];
+      if (cand.hasAttribute('data-nav-skip')) continue;
+      var cr = cand.getBoundingClientRect();
+      if (!isVisible(cand, cr)) continue;
+      /* 只认与当前卡在同一视觉行的邻居（兼容轨道里夹了竖排小控件的情况） */
+      if (cr.top > cc || cr.bottom < cc) continue;
+      return { el: cand, rect: cr };
+    }
+    return null;
+  }
+
   function move(dir) {
-    var pairs = collect();
-    if (!pairs.length) return false;
-    if (!current || !isVisible(current)) {
-      focus(pairs[0].el);
+    if (!current || !document.contains(current) || !isVisible(current)) {
+      var firsts = collect();
+      if (!firsts.length) return false;
+      focus(firsts[0].el);
       return true;
     }
 
@@ -474,6 +505,15 @@ window.Focus = (function () {
       var hard = scopeEl.querySelector(custom);
       if (hard && isVisible(hard)) { focus(hard); return true; }
     }
+
+    /* 横向：先走同轨道 DOM 顺序的快速路径 */
+    if (!custom && (dir === 'left' || dir === 'right')) {
+      var near = railNeighbor(dir);
+      if (near) { focus(near.el, { rect: near.rect }); return true; }
+    }
+
+    var pairs = collect();
+    if (!pairs.length) return false;
 
     var c = null;
     var i;

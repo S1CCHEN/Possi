@@ -4105,3 +4105,56 @@ v25 · 首页剧照与底部之间的「台阶」消除（2026-10-30 01:15）
    · Playwright 模拟 GitHub Release v2.4.0：关于行、发现新版本浮层、下载 URL 按 ABI 选择、
      33.3% 进度、取消、下载完成自动安装、已是最新分支均通过，0 个页面报错。
    · 本机无 Android 设备，原生下载/安装器/权限跳转未真机实测。
+
+================================================================
+第四十一节 · 2026-12-18 真机卡顿根因定位与低档合成优化（V2.3.1）
+================================================================
+
+一、背景
+   · 用户反馈 V2.3.0 装极米投影仪后仍然很卡，怀疑是毛玻璃；并提到另一个流畅的
+     “Aeral”应用。本机全盘、GitHub 仓库与投影仪已装应用（pm list packages -3）
+     均未找到名为 Aeral / Aerial 的项目或包，待用户提供其源码/APK 位置后再对比。
+
+二、真机诊断（192.168.1.34:5555，XGIMI TV / Android 8.0 / WebView Chrome 62 /
+   Mali-G51 / 1280×720 CSS 视口 / dpr 1.5；设备偏好 fx=兼容模式即 low）
+   · 不是毛玻璃：兼容模式下 filter/backdrop-filter/blur 已全部关闭，计算样式确认为
+     none；单独去掉 hero-bg mask 对层数与帧率几乎无影响。
+   · 不是 JS 主线程：旧 focus.js 的 Focus.move() 每键 60+ 次 getBoundingClientRect
+     同步布局读（17.9～51.5ms/键）；改为 rail 邻居快速路径 + 提前读几何 + 焦点环
+     样式写缓存后降到 ~3–5ms/键，但 rAF 仍 p90 50ms → 瓶颈在渲染/合成。
+   · 合成层爆炸（主因一）：CDP LayerTree 快照显示首页基线 60 层（33 层绘内容，
+     合成总面积 14.9 屏）；`position:fixed` 的整屏 `.home-wall` 与滚动内容重叠，
+     Chrome 62 额外拆出 20+ 层；隐藏它后降到 32 层 / 5.8 屏。
+   · 聚焦缩放（主因二）：低档 `.poster-card.is-focused` 的 `transform:scale(1.07)`
+     与 `will-change:transform` 每次按键重建/重绘卡片图层，还会带动整屏重合成。
+   · 焦点环过渡（主因三）：低档 `.focus-ring` 0.13s transform 过渡期间每帧都要重合成；
+     且原有的 `body[data-fx="low"] :not(.is-focused){box-shadow:none!important}` 把共享
+     焦点环一起隐藏了，低档过去只能靠卡片放大提示焦点。
+   · 消融实测（遥控连按 →，间隔 0.16s，CDP rAF）：
+       基线（旧墙+缩放+环过渡不可见）        avg ~30ms / p90 50ms
+       隐藏墙+stage 背景+去缩放+无环         avg 17.3 / p90 16.8
+       隐藏墙+stage 背景+去缩放+可见瞬时环    avg 17.0–17.7 / p50 16.7 / p90 16.7（≈60fps）
+       保留缩放                              avg 24 / p90 50（缩放是重要成本）
+   · DPR 降 1.0 测试无改善（反更差），不走降分辨率。
+
+三、修复（仅低档；中/高档保持原样）
+   · web/css/fx.css：
+       - 低档首页 `.home-wall{display:none!important}`，背景改由 #stage 绘制；
+       - 低档 `.poster-card.is-focused / .s-card.is-focused { transform:none; will-change:auto }`；
+       - 低档 `.focus-ring` 恢复白色双描边 `box-shadow` 并 `transition:none`（瞬时落位），
+         焦点白框清晰可见，补偿取消卡片放大后的焦点指示。
+   · web/js/app.js：新增 stageWallCols / paintStageWall()，把原墙的
+     `linear-gradient(rgba(7,7,10,.22),rgba(7,7,10,.22)) + wallGradient(cols)` 与 #101014
+     底色画到 #stage；在 setWall（含兜底分支）、go(route)、applyPrefs 切档处接入，
+     非首页/非低档自动清空，回首页重铺。home-wall DOM 保留，不破坏 wall 采集逻辑。
+   · web/js/focus.js：新增 railNeighbor() 横向轨道快速路径（同视觉行相邻可聚焦卡）；
+     focus() 先读 rect / 圆角再切类；ringPlace 支持传入预读几何并缓存宽高/圆角/transform，
+     减少每键同步布局读。
+   · web/js/data.js：版本回退号更新 V2.3.1。
+   · 观感取舍：低档聚焦卡片不再放大 7%，焦点由更清晰的白框（瞬时移动）指示；
+     首页背景色晕/压暗/渐变与原墙等价；中/高档不变。实拍对比仅焦点卡尺寸/描边不同。
+
+四、打包与发布（V2.3.1，versionCode 4）
+   · 资产：Possi-TV_armv7_V2.3.1.apk、Possi-Phone_arm64_V2.3.1.apk，固定签名 possi-sign.jks。
+   · 同步 web/ → android/app/src/main/assets/web/：css/fx.css、js/app.js、js/focus.js、js/data.js。
+   · 发布后可在已装 V2.3.0 的投影仪上走「设置→关于→软件更新」端到端验证原生下载/安装。

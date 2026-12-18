@@ -2206,6 +2206,24 @@
            'linear-gradient(160deg, #0d1017 0%, #10141d 50%, #0a0c11 100%)';
   }
 
+  /* 低档（兼容模式）首页背景：把原 `.home-wall` 的色晕 + 22% 压暗直接画到
+     #stage 的背景上，隐藏那面 fixed 整屏墙。真机 CDP 实测 fixed 墙会让首页
+     多拆出 20+ 个合成层（33 层 / 14.9 屏面积），搬走后只剩 12 层 / 5.8 屏；
+     #stage 与原来 fixed 墙同为 1280×720 视口尺寸，渐变与压暗逐像素对应。 */
+  var stageWallCols = null;
+  var LOW_WALL_SCRIM = 'linear-gradient(rgba(7,7,10,.22),rgba(7,7,10,.22))';
+  function paintStageWall(cols) {
+    var stage = document.getElementById('stage');
+    if (!stage) return;
+    if (fxLevel() === 'low' && S.route === 'home' && homeWallOn()) {
+      stage.style.backgroundColor = '#101014';
+      stage.style.backgroundImage = cols ? (LOW_WALL_SCRIM + ', ' + wallGradient(cols)) : '';
+    } else {
+      stage.style.backgroundColor = '';
+      stage.style.backgroundImage = '';
+    }
+  }
+
   /* 音乐页的「透视主页」底图（2026-10-30）：直接复用首页那张磨砂墙图。
      只在拿到 data URL 时才写进 CSS 变量 —— 跨域退回原图时 thumb === src，
      那是个很长的远程地址，塞进变量等于让音乐页再下载一次；
@@ -2262,7 +2280,11 @@
     if (!a || !b) {
       /* 兜底：老的单层结构 */
       wall.style.backgroundImage = "url('" + src + "')";
-      wallColors(src, setTints);
+      wallColors(src, function (cols) {
+        setTints(cols);
+        stageWallCols = cols;
+        paintStageWall(cols);
+      });
       wallThumb(src, function (thumb) {
         if (!thumb || thumb === src) return;
         wall.style.backgroundImage = "url('" + thumb + "')";
@@ -2294,6 +2316,8 @@
         if (token !== wallSwapToken) return;
         wall.style.backgroundImage = wallGradient(cols);
         setTints(cols);
+        stageWallCols = cols;
+        paintStageWall(cols);
       });
       /* 淡出结束就把旧层清空：.is-raw 那层是整屏 46px 模糊，别让它一直占着 */
       setTimeout(function () {
@@ -10484,6 +10508,10 @@
         var _w = document.getElementById('home-wall');
         var _s = heroWallSrc();
         if (_w && _s) { heroWallKey = ''; setWall(_w, _s); }
+        paintStageWall(stageWallCols);
+        if (fxLevel() === 'low' && !stageWallCols && _s) {
+          wallColors(_s, function (cols) { stageWallCols = cols; paintStageWall(cols); });
+        }
       }
     } catch (e3) { /* 首页数据还没到时忽略 */ }
     applyPerf();
@@ -11617,6 +11645,8 @@
     Array.prototype.forEach.call(screens, function (s) {
       s.classList.toggle('is-active', s.id === 'screen-' + route);
     });
+    /* 低档色晕只属于首页：切走时清掉 #stage 内联背景，回首页再铺回来 */
+    if (fxLevel() === 'low') paintStageWall(stageWallCols);
     /* 首页海报行「先一后几」：离开时把第一行以外的行摘掉（display:none 下不产生
        排版），回来时再逐帧挂 —— 否则回到首页那一下要把 78 张卡一次排完（真机 ~350ms）。
        详见 refreshHomeRows 上面的注释。 */

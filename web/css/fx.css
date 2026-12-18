@@ -397,11 +397,25 @@ body[data-fx="low"] #screen-home .home-wall {
   background-color: #101014 !important;
   transform: none !important;
   opacity: 1 !important;
+  /* 2026-12-18：低档不再保留这面 fixed 整屏墙。极米真机用 CDP 数合成层发现：
+     这面墙与滚动内容重叠，Chrome 62 会把首页额外拆出 20+ 个合成层
+     （33 个内容层 / 14.9 屏合成面积）；把它隐藏、把同一条色晕 + 同一条 22%
+     压暗改画到 #stage 背景（见 app.js paintStageWall）后只剩 12 层 / 5.8 屏，
+     观感等价（同尺寸同渐变同压暗），遥控连按从 p90 50ms 回到 16.7ms。 */
+  display: none !important;
 }
 
-/* 2026-10-29 二次修正：聚焦缩放必须保留 —— 低档关掉它之后遥控光标
-   几乎不可辨（用户实测反馈）。缩放只重绘选中那一张卡，成本可控；
-   低档下没有 transition，缩放是瞬间到位，但位置指示没问题。 */
+/* 2026-12-18 真机（极米 Chrome 62 / Mali-G51）再次定位：低档里真正拖慢的是
+   合成层与聚焦重绘 —— fixed 墙（上方已挪到 #stage）和聚焦缩放各自都会让
+   每按一次方向键重绘/重合成整屏。低档关掉卡片 7% 放大与 will-change，
+   焦点改由共享焦点环（纯白描边、瞬移，见下方 .focus-ring 低档规则）指示：
+   实测遥控连按 p50 16.7ms / p90 16.7ms / max 33ms（稳定 60fps）。
+   观感差异只有少了一档 7% 放大，焦点白框反而更清晰。 */
+body[data-fx="low"] .poster-card.is-focused,
+body[data-fx="low"] .s-card.is-focused {
+  transform: none !important;
+  will-change: auto !important;
+}
 
 /* 低档关掉海报卡片的阴影（每张一个 0.5rem 模糊投影，几十张叠起来很贵） */
 body[data-fx="low"] .poster-card,
@@ -861,9 +875,14 @@ body:not([data-fx="low"]) [data-focusable] {
 /* 滚动结束重新定位时要「贴上」，不能带过渡（否则框会从旧位置滑过来） */
 .focus-ring.is-tracking { transition: none; }
 
-/* 白名单放行：环自己的过渡必须留着，不然它就是死的 */
+/* 2026-12-18：低档恢复焦点环的可见性（上面 `body[data-fx="low"] :not(.is-focused)`
+   的 box-shadow:none !important 之前把它一起干掉了，所以过去低档只能靠卡片放大
+   提示焦点），同时把过渡关掉：0.13s 的 transform 过渡期间每帧都要重合整屏，
+   极米实测 p90 33ms；直接落位后 p90 16.7ms，跟手且不卡。 */
 body[data-fx="low"] .focus-ring {
-  transition: transform .13s cubic-bezier(.22, .8, .3, 1), opacity .12s linear !important;
+  box-shadow: 0 0 0 .14rem rgba(255, 255, 255, .92),
+              0 0 0 .34rem rgba(255, 255, 255, .12) !important;
+  transition: none !important;
 }
 body[data-fx="low"] .focus-ring.is-tracking {
   transition: none !important;
