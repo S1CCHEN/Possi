@@ -405,17 +405,14 @@ body[data-fx="low"] #screen-home .home-wall {
   display: none !important;
 }
 
-/* 2026-12-18 真机（极米 Chrome 62 / Mali-G51）再次定位：低档里真正拖慢的是
-   合成层与聚焦重绘 —— fixed 墙（上方已挪到 #stage）和聚焦缩放各自都会让
-   每按一次方向键重绘/重合成整屏。低档关掉所有聚焦放大（首页卡片、搜索
-   .kb-key 1.05、.hot-row / .s-source / .s-cand 等）与卡片 will-change，
-   焦点改由底色反色 + 共享焦点环（纯白描边、瞬移，见下方 .focus-ring 低档
-   规则）指示：真机实测搜索键盘连按从 avg 21.4 / p90 33.3 / max 83ms
-   降到 avg 16.7 / p90 16.7 / max 16.7ms（稳定 60fps），音乐搜索弹层同样
-   从 max 50ms 降到 16.7ms。观感差异只有少了一档 5%~7% 放大，焦点白框反而更清晰。 */
-body[data-fx="low"] .is-focused {
-  transform: none !important;
-}
+/* 2026-12-19 真机真实按键路径复测结论（推翻了上一版"缩放本身最贵"的粗糙结论）：
+   真正让遥控连按掉到 30fps 的不是缩放，而是缩放连同 .11s 的 transform/背景过渡 ——
+   每次换焦点都要连续重绘 7 帧左右；把过渡彻底关掉后，瞬时缩放本身很便宜：
+     · 搜索键盘 1.05 瞬时缩放：avg 16.9 / p50 16.7 / p90 16.7 / max 33.3ms
+     · 首页海报 1.07 瞬时缩放：avg 17.1 / p50 16.7 / p90 16.7 / max 33.3ms
+   所以低档保留各组件的原始聚焦缩放（观感与之前一致），只做两件事：
+     1) 去掉聚焦缩放卡片的 will-change（避免每次移动临时建/拆合成层）；
+     2) 低档所有过渡统一为 none（见下面第 4 条），焦点反馈零延迟、瞬时到位。 */
 body[data-fx="low"] .poster-card.is-focused,
 body[data-fx="low"] .s-card.is-focused {
   will-change: auto !important;
@@ -425,6 +422,17 @@ body[data-fx="low"] .s-card.is-focused {
 body[data-fx="low"] .poster-card,
 body[data-fx="low"] .s-card,
 body[data-fx="low"] .poster-art { box-shadow: none !important; }
+/* 2026-12-19：焦点态的白底反色 / 缩放已经足够醒目，去掉这些带大半径模糊
+   （.kb-key 1.8rem、.hot-row 2rem、.btn-play 4rem）的聚焦投影，避免每次换焦点
+   重算一次高斯卷积；低档观感只是少了柔光，光标位置反而更干脆。 */
+body[data-fx="low"] .kb-key.is-focused,
+body[data-fx="low"] .hot-row.is-focused,
+body[data-fx="low"] .s-source.is-focused,
+body[data-fx="low"] .s-cand.is-focused,
+body[data-fx="low"] .btn-play.is-focused,
+body[data-fx="low"] .btn-round.is-focused {
+  box-shadow: none !important;
+}
 
 /* --------------------------------------------------------------------------
    2026-10-29 极简性能档追加。
@@ -793,10 +801,12 @@ body[data-fx="low"] .overlay.is-leaving .sheet {
 body[data-fx="low"] .source-pill.is-loading .src-dot { animation: srcPulse 1s infinite !important; }
 body[data-fx="low"] .chip-btn.chip-lx.is-busy { animation: lx-breath 1.4s ease-in-out infinite !important; }
 
-/* 4) 焦点反馈：只放行 transform + 颜色。
-      绝对不能用 `all`，也绝不能带 box-shadow —— 焦点光晕是
-      `0 0 0 1px + --focus-glow`，过渡它等于每帧做一次模糊卷积，
-      这是本档唯一会真花钱的过渡，必须挡在外面。 */
+/* 4) 焦点反馈：低档一律瞬时到位，不再放行 .11s 过渡。
+      真机用真实方向键（不是直接调 Focus.move）复测发现：只要 .kb-key 还挂着
+      `transition: transform/background-color/color .11s`，遥控连按的 rAF 就只到
+      p90 33.2ms / avg 18.5ms，而且颜色渐变要 110ms 才到位，手感发黏；
+      把过渡改成 none 后：avg 16.7 / p50 16.7 / p90 16.7 / max 16.7ms。
+      缩放本身保留（低档各组件的 .is-focused 放大规则不动），只是瞬间到位。 */
 body[data-fx="low"] .poster-card,
 body[data-fx="low"] .s-card,
 body[data-fx="low"] .btn-play,
@@ -810,8 +820,11 @@ body[data-fx="low"] .kb-key,
 body[data-fx="low"] .sugg-tab,
 body[data-fx="low"] .sheet-btn,
 body[data-fx="low"] .chip-btn,
-body[data-fx="low"] .fb-btn {
-  transition: transform .11s ease-out, background-color .11s ease-out, color .11s ease-out !important;
+body[data-fx="low"] .fb-btn,
+body[data-fx="low"] .s-cand,
+body[data-fx="low"] .s-source,
+body[data-fx="low"] .hot-row {
+  transition: none !important;
 }
 
 
@@ -861,6 +874,9 @@ body:not([data-fx="low"]) [data-focusable] {
   z-index: 40;
   pointer-events: none;
   border-radius: .9rem;
+  /* 环按卡片的聚焦缩放比例一起放大（transform-origin 放左上角，
+     由 focus.js 用 translate3d 平移到缩放后的左上角再 scale） */
+  transform-origin: 0 0;
   /* 只画描边（spread-only，没有模糊半径）：环每帧都在跟光标移动，
      带 1.8rem 模糊的话就是每帧一次高斯卷积 —— 真机实测 p50 从 5ms 掉到 32ms。
      纯 spread 的描边重绘成本接近画一个圆角矩形边框。 */

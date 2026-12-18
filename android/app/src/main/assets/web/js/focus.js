@@ -310,10 +310,53 @@ window.Focus = (function () {
     ringShown = false;
   }
 
+  /* 低档卡片的聚焦缩放倍率与变换原点（对应 CSS 原始规则）：
+       · .poster-card：scale(1.07)，transform-origin: center bottom（screens.css:245）
+         —— 向上长高，所以环的 y 要按整个高度差往上挪；
+       · .s-card：scale(1.07)，默认 transform-origin: center center。
+     焦点环是单个固定层，跟着一起 translate3d + scale 即可，
+     不需要在换焦点时再读一次缩放后的布局。 */
+  function ringCfg(el) {
+    if (el && el.classList) {
+      if (el.classList.contains('poster-card')) return { s: 1.07, ox: 0.5, oy: 1 };
+      if (el.classList.contains('s-card')) return { s: 1.07, ox: 0.5, oy: 0.5 };
+    }
+    return { s: 1, ox: 0.5, oy: 0.5 };
+  }
+
+  /* 已聚焦且带缩放的卡片，getBoundingClientRect 返回的是放大后的框；
+     按 CSS 的变换原点反推未缩放的原始框，才能保证焦点环与卡片严丝合缝。 */
+  function rawRingRect(r, cfg) {
+    if (cfg.s === 1) return r;
+    var w = r.width / cfg.s;
+    var h = r.height / cfg.s;
+    return {
+      left: r.left + w * cfg.ox * (cfg.s - 1),
+      top: r.top + h * cfg.oy * (cfg.s - 1),
+      width: w,
+      height: h
+    };
+  }
+
+  /* 把未缩放的原始框 + 缩放倍率/原点换算成环的宽高与 transform。
+     环的 transform-origin 固定为 0 0，先平移到放大后框的左上角，再 scale。 */
+  function ringBox(r, cfg) {
+    var s = cfg.s;
+    var w = Math.round(r.width);
+    var h = Math.round(r.height);
+    var x = Math.round(r.left - r.width * cfg.ox * (s - 1));
+    var y = Math.round(r.top - r.height * cfg.oy * (s - 1));
+    return {
+      w: w, h: h,
+      tf: 'translate3d(' + x + 'px,' + y + 'px,0)' + (s !== 1 ? ' scale(' + s + ')' : '')
+    };
+  }
+
   /* snap=true：贴上就不松开过渡（滚动用）；false：走滑动过渡（焦点切换用） */
   function ringPlace(el, snap, rect, preBr) {
     var rg = ringHost();
-    var r = rect || el.getBoundingClientRect();
+    var cfg = ringCfg(el);
+    var r = rect || rawRingRect(el.getBoundingClientRect(), cfg);
     if (r.width < 2 || r.height < 2) { ringHide(); return; }
     /* 先把要读的样式读完，再统一写焦点环的样式：
        真机（极米 Chrome 62）实测，每写一次 style 再读一次布局都会触发一次
@@ -329,12 +372,13 @@ window.Focus = (function () {
       ringScrolling = false;
       rg.classList.remove('is-scrolling');
     }
-    var w = Math.round(r.width);
-    var h = Math.round(r.height);
+    var box = ringBox(r, cfg);
+    var w = box.w;
+    var h = box.h;
     if (ringW !== w) { ringW = w; rg.style.width = w + 'px'; }
     if (ringH !== h) { ringH = h; rg.style.height = h + 'px'; }
     if (br && ringBR !== br) { ringBR = br; rg.style.borderRadius = br; }
-    var tf = 'translate3d(' + Math.round(r.left) + 'px,' + Math.round(r.top) + 'px,0)';
+    var tf = box.tf;
     if (ringTf !== tf) { ringTf = tf; rg.style.transform = tf; }
     if (!ringShown) rg.classList.add('is-on');
     ringShown = true;
@@ -373,14 +417,9 @@ window.Focus = (function () {
     if (!document.contains(current)) { ringHide(); return; }
     var r = current.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) { ringHide(); return; }
-    ringEl.classList.add('is-tracking');
-    ringW = Math.round(r.width);
-    ringH = Math.round(r.height);
-    ringEl.style.width = ringW + 'px';
-    ringEl.style.height = ringH + 'px';
-    ringTf = 'translate3d(' + Math.round(r.left) + 'px,' + Math.round(r.top) + 'px,0)';
-    ringEl.style.transform = ringTf;
-    ringEl.classList.remove('is-scrolling');
+    /* 统一走 ringPlace：它内部会把"已缩放后的框"还原成原始框，
+       再按 ringScale 重新拼 translate3d + scale，尺寸/缓存口径一致 */
+    ringPlace(current, true);
     requestAnimationFrame(function () { if (ringEl) ringEl.classList.remove('is-tracking'); });
   }
 
