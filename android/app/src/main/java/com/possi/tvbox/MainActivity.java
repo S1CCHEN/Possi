@@ -130,13 +130,21 @@ public class MainActivity extends Activity {
     private ExoPlayerCore previewCore;
     /** 当前小窗正在播的地址 + 起播点：同一个源只是挪了位置时不重建播放器 */
     private String previewSource = "";
+    private String previewHeadersRaw = "";
     private long previewSourceStart = 0;
     /** 小窗最后起播的地址 + 起播点：排查「预览是不是从上次进度开始」时用 */
     static volatile String PREVIEW_DEBUG = "";
     /** 全屏播放器点返回时交过来的那个播放器（同一个进程，画面 / 声音不用重拉流）；
         页面那边接住（previewAdopt）之后就转给 previewHanded，这里清空 */
     static volatile androidx.media3.common.Player HANDOFF_PLAYER;
+    /** 详情小窗点全屏时反向交给 PlayerActivity 的同一个播放器 */
+    static volatile androidx.media3.common.Player FULL_HANDOFF_PLAYER;
     private androidx.media3.common.Player previewHanded;
+    /** 最近一次交给全屏播放器的地址/请求头：交回小窗后再次全屏、续播记录都要用 */
+    private String lastPlayedUrl = "";
+    private String lastPlayedHeaders = "";
+    /** 从详情进了全屏播放器、等它退场：回来时即使没有接棒也要通知页面收尾 */
+    private boolean awaitingPlayerReturn = false;
 
     /** 冷启动启动图：和 web/css/boot.css 的开屏页同构。
      *
@@ -667,7 +675,21 @@ public class MainActivity extends Activity {
         AppUpdater.resumeInstallIfPending(this);
         /* 播放器交棒通常发生在 PlayerActivity 的 onStop/onDestroy 里，
            比这里晚一步，所以两边都问一次：这里先试，接棒那一刻再试 */
-        if (HANDOFF_PLAYER != null) askPageAdoptHandoff();
+        if (HANDOFF_PLAYER != null) {
+            awaitingPlayerReturn = false;
+            askPageAdoptHandoff();
+        } else if (awaitingPlayerReturn && webView != null) {
+            /* 全屏退场但没得接（IJK / 已播完 / 出错）：也要通知页面把小窗收尾，
+               别让页面一直以为全屏还在播 */
+            webView.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!awaitingPlayerReturn) return;
+                    awaitingPlayerReturn = false;
+                    askPageAdoptHandoff();
+                }
+            }, 520L);
+        }
     }
 
     /** 通知页面把小窗接住（页面不在详情页时会自己调 previewStop 把播放器放掉） */
@@ -725,7 +747,8 @@ public class MainActivity extends Activity {
                 Math.max(1, Math.round(w * sx)), Math.max(1, Math.round(h * sy)));
         lp.leftMargin = Math.round(x * sx);
         lp.topMargin = Math.round(y * sy);
-        previewRadius = Math.max(6, Math.round(lp.width * 0.0285f));
+        /* 网页 .detail-preview 宽 43.8rem、圆角 1rem：按同一比例换算，圆角才完全重合 */
+        previewRadius = Math.max(6, Math.round(lp.width / 43.8f));
         previewBox.setLayoutParams(lp);
         previewBox.invalidateOutline();
         boolean onScreen = lp.topMargin + lp.height > 0 && lp.topMargin < viewH;
@@ -741,6 +764,7 @@ public class MainActivity extends Activity {
         long start = Math.max(0, o.optLong("start", 0));
         String headers = o.optString("headers", "");
         String real = SpiderHost.fixProxyUrl(url);
+        previewHeadersRaw = headers == null ? "" : headers;
         /* 同一个片源只是滚动换了位置 / 从暂停里回来：不重建播放器，画面不闪 */
         if (previewCore != null && previewSource.equals(real)
                 && Math.abs(start - previewSourceStart) < 5000) {
@@ -808,7 +832,12 @@ public class MainActivity extends Activity {
             try { HANDOFF_PLAYER.release(); } catch (Throwable ignored) {}
             HANDOFF_PLAYER = null;
         }
+        if (FULL_HANDOFF_PLAYER != null) {
+            try { FULL_HANDOFF_PLAYER.release(); } catch (Throwable ignored) {}
+            FULL_HANDOFF_PLAYER = null;
+        }
         previewSource = "";
+        previewHeadersRaw = "";
         previewSourceStart = 0;
         if (previewBox != null) previewBox.setVisibility(View.GONE);
     }
@@ -816,6 +845,9 @@ public class MainActivity extends Activity {
     /** PlayerActivity 退场时把小窗播放器交过来：挂着等页面接（页面可能还没 resume） */
     static void offerHandoff(final androidx.media3.common.Player p) {
         if (p == null) return;
+        if (HANDOFF_PLAYER != null && HANDOFF_PLAYER != p) {
+            try { HANDOFF_PLAYER.release(); } catch (Throwable ignored) {}
+        }
         HANDOFF_PLAYER = p;
         final MainActivity a = INSTANCE;
         if (a == null) {
@@ -823,12 +855,20 @@ public class MainActivity extends Activity {
             HANDOFF_PLAYER = null;
             return;
         }
+        a.awaitingPlayerReturn = false;
         a.runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 a.askPageAdoptHandoff();
             }
         });
+    }
+
+    /** PlayerActivity 进场取走详情小窗反向交过来的播放器 */
+    static androidx.media3.common.Player takeFullHandoff() {
+        androidx.media3.common.Player p = FULL_HANDOFF_PLAYER;
+        FULL_HANDOFF_PLAYER = null;
+        return p;
     }
 
     /** 把交过来的播放器贴到小窗里（页面传来矩形；同一实例，接着播不重拉流） */
@@ -853,10 +893,18 @@ public class MainActivity extends Activity {
         previewView.setPlayer(p);
         previewHanded = p;
         HANDOFF_PLAYER = null;
-        previewSource = "";
-        previewSourceStart = 0;
+        awaitingPlayerReturn = false;
+        if (lastPlayedUrl != null && !lastPlayedUrl.isEmpty()) previewSource = lastPlayedUrl;
+        if (lastPlayedHeaders != null && !lastPlayedHeaders.isEmpty()) previewHeadersRaw = lastPlayedHeaders;
+        try {
+            androidx.media3.common.MediaItem mi = p.getCurrentMediaItem();
+            if (mi != null && mi.localConfiguration != null && mi.localConfiguration.uri != null) {
+                previewSource = mi.localConfiguration.uri.toString();
+            }
+        } catch (Throwable ignored) {}
         long pos = 0;
         try { pos = p.getCurrentPosition(); } catch (Throwable ignored) {}
+        previewSourceStart = pos;
         PREVIEW_DEBUG = "handoff @" + pos;
         try {
             p.setPlayWhenReady(true);
@@ -1743,6 +1791,13 @@ public class MainActivity extends Activity {
                            这里把内置代理拉起来并换成真实端口，否则 EXO 只会
                            报 IO_UNSPECIFIED / Source error，点了集数就回桌面。 */
                         String realUrl = SpiderHost.fixProxyUrl(url);
+                        if (FULL_HANDOFF_PLAYER != null) {
+                            try { FULL_HANDOFF_PLAYER.release(); } catch (Throwable ignored) {}
+                            FULL_HANDOFF_PLAYER = null;
+                        }
+                        lastPlayedUrl = realUrl;
+                        lastPlayedHeaders = headers == null ? "" : headers;
+                        awaitingPlayerReturn = true;
                         i.putExtra(PlayerActivity.EXTRA_URL, realUrl);
                         i.putExtra(PlayerActivity.EXTRA_TITLE, title == null ? "" : title);
                         i.putExtra(PlayerActivity.EXTRA_HEADERS, headers == null ? "" : headers);
@@ -1809,6 +1864,77 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String previewDebug() {
             return PREVIEW_DEBUG;
+        }
+
+        /** 详情小窗点播放 / 聚焦确认：把正在播的同一个 ExoPlayer 直接交给全屏，
+            不重新问蜘蛛要地址、不重拉流。成功返回 true；没有可交的小窗返回 false */
+        @JavascriptInterface
+        public boolean previewToFull(final String title, final String extra) {
+            final boolean[] ok = {false};
+            final java.util.concurrent.CountDownLatch latch =
+                    new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        androidx.media3.common.Player p = null;
+                        if (previewHanded != null) {
+                            p = previewHanded;
+                            previewHanded = null;
+                            if (previewView != null) previewView.setPlayer(null);
+                        } else if (previewCore != null) {
+                            ExoPlayerCore core = previewCore;
+                            previewCore = null;
+                            /* 只摘监听 / 画面绑定，不释放播放器 */
+                            p = core.detachForHandoff();
+                        }
+                        if (p == null) {
+                            ok[0] = false;
+                            latch.countDown();
+                            return;
+                        }
+                        String url = previewSource;
+                        if (url == null || url.isEmpty()) url = lastPlayedUrl;
+                        if (url == null || url.isEmpty()) {
+                            try { p.release(); } catch (Throwable ignored) {}
+                            ok[0] = false;
+                            latch.countDown();
+                            return;
+                        }
+                        if (previewBox != null) previewBox.setVisibility(View.GONE);
+                        if (HANDOFF_PLAYER != null && HANDOFF_PLAYER != p) {
+                            try { HANDOFF_PLAYER.release(); } catch (Throwable ignored) {}
+                            HANDOFF_PLAYER = null;
+                        }
+                        FULL_HANDOFF_PLAYER = p;
+                        lastPlayedUrl = url;
+                        lastPlayedHeaders = previewHeadersRaw == null ? "" : previewHeadersRaw;
+                        awaitingPlayerReturn = true;
+                        long pos = 0;
+                        try { pos = p.getCurrentPosition(); } catch (Throwable ignored) {}
+                        PREVIEW_DEBUG = "toFull @" + pos;
+                        Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                        i.putExtra(PlayerActivity.EXTRA_URL, url);
+                        i.putExtra(PlayerActivity.EXTRA_TITLE, title == null ? "" : title);
+                        i.putExtra(PlayerActivity.EXTRA_HEADERS, lastPlayedHeaders);
+                        i.putExtra(PlayerActivity.EXTRA_EXTRA, extra == null ? "" : extra);
+                        i.putExtra(PlayerActivity.EXTRA_ADOPT_PLAYER, true);
+                        i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        startActivity(i);
+                        ok[0] = true;
+                    } catch (Throwable t) {
+                        if (FULL_HANDOFF_PLAYER != null) {
+                            try { FULL_HANDOFF_PLAYER.release(); } catch (Throwable ignored) {}
+                            FULL_HANDOFF_PLAYER = null;
+                        }
+                        ok[0] = false;
+                    }
+                    latch.countDown();
+                }
+            });
+            try { latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS); }
+            catch (Throwable ignored) {}
+            return ok[0];
         }
 
         /** 接棒：把全屏播放器交回来的那个实例贴到小窗里。返回 false 让页面走普通续播 */

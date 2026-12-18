@@ -8376,6 +8376,8 @@
       toast('这一集暂时取不到');
       return;
     }
+    detailPrev.ep = d.episodes[idx];
+    detailPrev.epName = d.episodes[idx].name || '';
     playEpisode(d.item, d.episodes[idx]);
   };
 
@@ -10214,7 +10216,10 @@
      原生按 WebView 实际宽高换算，页面缩放怎么变都对得齐）。
      起播点：有「继续观看」记录且同名片子 → 上次那条地址 + 进度；
      没有 → 第一个线路的第一集，从头播。 */
-  var detailPrev = { key: '', token: 0, raf: 0, failKey: '' };
+  var detailPrev = { key: '', token: 0, raf: 0, failKey: '', ep: null, epName: '', handoffKey: '' };
+  /* 已经解析过的播放地址（同一详情里刚播过 / 刚预览过）：网盘线路下次预览直接复用，
+     不再触发一次 playerContent / 扫码层 */
+  var PREVIEW_CACHE = {};
 
   function previewBridge() {
     var N = window.PossiNative;
@@ -10241,6 +10246,7 @@
     detailPrev.key = '';
     detailPrev.token++;
     detailPrev.failKey = '';
+    detailPrev.handoffKey = '';
   }
 
   /** 滚动 / 焦点变化后把新位置报给原生：每帧最多一次，不重建播放器 */
@@ -10286,31 +10292,19 @@
       if (!cands.length) cands = [{ from: ep.from || '', playId: ep.url || ep.id || '', lineNo: 0 }];
       return new Promise(function (resolve) {
         var i = 0;
-        var proxyHit = null;
-        var scanBlocked = {};
         function next() {
-          while (i < cands.length && scanBlocked[lineFamily(cands[i].from)]) i++;
-          if (i >= cands.length) { resolve(proxyHit); return; }
+          if (i >= cands.length) { resolve(null); return; }
           var c = cands[i++];
           API.spiderPlayer(cfg.spider, site, c.from, c.playId).then(function (res) {
             var url = (res && (res.url || res.playUrl)) || '';
             var needParse = res && (res.parse === 1 || res.parse === '1');
             var msg = String((res && (res.msg || res.errMsg)) || '');
-            if (msg.indexOf('扫码') >= 0) {
-              if (proxyHit) { resolve(proxyHit); return; }
-              var fam = lineFamily(c.from);
-              if (fam) scanBlocked[fam] = 1;
-              next();
-              return;
-            }
+            /* 一旦出现扫码就直接收手，不再顺延去试其它线路：
+               同片多条网盘线路会每试一条弹一次二维码 */
+            if (msg.indexOf('扫码') >= 0) { resolve(null); return; }
             if (!url || needParse) { next(); return; }
-            if (isLocalProxyUrl(url) && cands.length > 1) {
-              if (!proxyHit) proxyHit = { url: url, header: spiderHeaderText(res.header) };
-              next();
-              return;
-            }
             resolve({ url: url, header: spiderHeaderText(res.header) });
-          }).catch(next);
+          }, next);
         }
         next();
       });
@@ -10327,7 +10321,36 @@
     var lines = d.lines || [];
     var line = lines[d.lineIdx || 0] || lines[0] || null;
     var eps = (line && line.eps) || d.episodes || [];
-    return previewPlayableOf(item, eps[0] || null);
+    var ep0 = eps[0] || null;
+    if (isCloudLine(line)) {
+      /* 百度等需要扫码的网盘线路：只在之前已经拿到过可播地址（刚播过这一集）时
+         才用小窗预览；没播过就保持海报，不能为了预览把二维码弹出来 */
+      var cached = previewCacheGet(item, ep0);
+      return Promise.resolve(cached);
+    }
+    return previewPlayableOf(item, ep0).then(function (hit) {
+      return (hit && hit.url) ? { url: hit.url, header: hit.header || '', ep: ep0 } : null;
+    });
+  }
+
+  /** 按续播记录里的集名，在当前详情（可能稍后才加载完）里找对应那一集 */
+  function findEpByResumeName(name) {
+    var want = String(name || '').replace(/\s+/g, '');
+    if (!want) return null;
+    var d = S.detail || {};
+    var lines = d.lines || [];
+    var i, j;
+    for (i = 0; i < lines.length; i++) {
+      var eps = (lines[i] && lines[i].eps) || [];
+      for (j = 0; j < eps.length; j++) {
+        if (String(eps[j].name || '').replace(/\s+/g, '') === want) return eps[j];
+      }
+    }
+    var deps = d.episodes || [];
+    for (j = 0; j < deps.length; j++) {
+      if (String(deps[j].name || '').replace(/\s+/g, '') === want) return deps[j];
+    }
+    return null;
   }
 
   /** 「继续观看」命中的那一集：记录里有集名就用当前详情重新解析地址。
@@ -10335,34 +10358,26 @@
       解析不出来再退回记录里的原地址，仍然不行交给预览失败回调重来。 */
   function previewResumePlayable(item, resume) {
     var want = String((resume && resume.epName) || '').replace(/\s+/g, '');
-    var ep = null;
-    if (want) {
-      var d = S.detail || {};
-      var lines = (d.lines && d.lines.length) ? d.lines : (item.lines || []);
-      /* 记录里带了线路就优先在同一条线路里找，找不到再全扫 */
-      var i, j, k;
-      for (i = 0; i < lines.length && !ep; i++) {
-        if (resume.from && lines[i].from !== resume.from) continue;
+    var ep = findEpByResumeName(want);
+    if (!ep && want) {
+      var lines = (item && item.lines) || [];
+      for (var i = 0; i < lines.length && !ep; i++) {
         var eps = (lines[i] && lines[i].eps) || [];
-        for (j = 0; j < eps.length; j++) {
+        for (var j = 0; j < eps.length; j++) {
           if (String(eps[j].name || '').replace(/\s+/g, '') === want) { ep = eps[j]; break; }
-        }
-      }
-      if (!ep && resume.from) {
-        for (k = 0; k < lines.length && !ep; k++) {
-          var eps2 = (lines[k] && lines[k].eps) || [];
-          for (j = 0; j < eps2.length; j++) {
-            if (String(eps2[j].name || '').replace(/\s+/g, '') === want) { ep = eps2[j]; break; }
-          }
         }
       }
     }
     function direct() {
-      return (resume && resume.url) ? { url: resume.url, header: resume.header || '' } : null;
+      return (resume && resume.url) ? { url: resume.url, header: resume.header || '', ep: ep } : null;
     }
     if (!ep) return Promise.resolve(direct());
+    if (isCloudEpisode(ep)) {
+      var cached = previewCacheGet(item, ep);
+      return Promise.resolve(cached || direct());
+    }
     return previewPlayableOf(item, ep).then(function (hit) {
-      return (hit && hit.url) ? hit : direct();
+      return (hit && hit.url) ? { url: hit.url, header: hit.header || '', ep: ep } : direct();
     }, function () { return direct(); });
   }
 
@@ -10376,14 +10391,18 @@
     if (!el || !item) { previewStopNative(); return; }
     var key = detailKey(item) + '|' + (S.detail.lineIdx || 0);
     if (detailPrev.key === key) return;
+    /* 刚从全屏交棒回来的小窗：同一部片同一条线不要再重新解析一遍 */
+    if (detailPrev.key === 'handoff' && detailPrev.handoffKey === key) return;
     detailPrev.key = key;
+    detailPrev.ep = null;
     var token = ++detailPrev.token;
 
     function fire(hit) {
       if (token !== detailPrev.token || S.overlay !== 'detail') return;
       var box = previewEl();
       if (!box) return;
-      if (!hit || !hit.url) { previewStopNative(); return; }
+      if (!hit || !hit.url) { detailPrev.ep = null; previewStopNative(); return; }
+      detailPrev.ep = hit.ep || findEpByResumeName(detailPrev.epName) || null;
       var payload = previewRectOf(box);
       payload.url = hit.url;
       payload.headers = hit.header || '';
@@ -10393,11 +10412,16 @@
       try { N.previewStart(JSON.stringify(payload)); } catch (e) { /* ignore */ }
     }
 
-    var resume = skipResume ? null : previewResumeOf(item.title);
+    /* 当前选的是百度等网盘线路时，旧续播地址可能来自别的线路 / 已过期，
+       不能一打开详情就拿它起小窗（会先黑一下再退回失败），直接用缓存判断 */
+    var dcur = S.detail || {};
+    var curLine = (dcur.lines && dcur.lines.length) ? (dcur.lines[dcur.lineIdx || 0] || dcur.lines[0]) : null;
+    var resume = (!skipResume && !isCloudLine(curLine)) ? previewResumeOf(item.title) : null;
+    detailPrev.epName = (resume && resume.epName) || '';
     if (resume) {
       previewResumePlayable(item, resume).then(function (hit) {
         if (token !== detailPrev.token) return;
-        fire(hit && hit.url ? { url: hit.url, header: hit.header, pos: resume.pos } : null);
+        fire(hit && hit.url ? { url: hit.url, header: hit.header, pos: resume.pos, ep: hit.ep } : null);
       }, function () {
         if (token === detailPrev.token) previewStopNative();
       });
@@ -10405,7 +10429,7 @@
     }
     previewFirstPlayable(item).then(function (hit) {
       if (token !== detailPrev.token) return;
-      fire(hit ? { url: hit.url, header: hit.header, pos: 0 } : null);
+      fire(hit ? { url: hit.url, header: hit.header, pos: 0, ep: hit.ep } : null);
     }, function () {
       if (token === detailPrev.token) previewStopNative();
     });
@@ -10434,13 +10458,21 @@
     if (ok) {
       /* 小窗里已经是那一路播放器，记成当前预览，滚动 / 关闭照常走 */
       detailPrev.key = 'handoff';
+      detailPrev.handoffKey = detailKey(S.detail.item) + '|' + (S.detail.lineIdx || 0);
+      if (!detailPrev.ep) {
+        detailPrev.ep = findEpByResumeName(detailPrev.epName)
+            || (S.detail.episodes && S.detail.episodes[0]) || null;
+      }
       detailPrev.token++;
       detailPrev.failKey = '';
       previewSyncRect();
       return;
     }
+    /* 交棒没接住（IJK / 已播完 / 出错）：保持海报，不重新拉流再来一遍 */
     detailPrev.key = '';
-    startDetailPreview(false);
+    detailPrev.ep = null;
+    detailPrev.handoffKey = '';
+    previewStopNative();
   };
 
   /** 原生那边小窗起播失败（地址过期 / 403）：退回第一个线路的第一集再试一次 */
@@ -10595,10 +10627,51 @@
     return /^https?:\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0)(:\d+)?\//i.test(String(url || ''));
   }
 
-  /** 线路家族名：去掉末尾序号，「嘟嘟无限2」「嘟嘟无限3」→「嘟嘟无限」。
-      网盘线路扫码取消后，同家族的其它线路也会再弹一次扫码层，用这个跳过它们 */
-  function lineFamily(from) {
-    return String(from || '').replace(/[0-9]+$/, '').trim();
+  /** 网盘/云盘线路：点开详情页不能自动预览，否则会直接弹扫码登录；
+      集名形如「[701.98MB] xxx.mp4」或线路名带夸父/嘟嘟/百度/夸克等 */
+  function isCloudEpisode(ep) {
+    var n = String((ep && ep.name) || '');
+    if (!n) return false;
+    if (/^\[\s*\d+(?:\.\d+)?\s*(?:GB|MB|KB)\s*\]/i.test(n)) return true;
+    return /\.(mp4|mkv|ts|flv|avi|mov|webm|m4v|mp3|flac|m4a|wav)\s*$/i.test(n);
+  }
+
+  function isCloudLine(line) {
+    if (!line) return false;
+    var s = String(line.from || '');
+    /* 夸父盘走加固包内置代理，不需要扫码登录，可以直接预览 */
+    if (/夸父/.test(s)) return false;
+    if (/百度|网盘|云盘|夸克|UC|阿里|嘟嘟|天翼|115|迅雷|磁力|pikpak|onedrive|google\s*drive/i.test(s)) return true;
+    var eps = line.eps || [];
+    for (var i = 0; i < eps.length && i < 4; i++) {
+      if (isCloudEpisode(eps[i])) return true;
+    }
+    return false;
+  }
+
+  function previewCacheKey(item, ep) {
+    var id = (item && (item.vodId || item.id || item.title)) || '';
+    var pid = (ep && (ep.url || ep.id || ep.name)) || '';
+    return id + '|' + pid;
+  }
+
+  function previewCacheGet(item, ep) {
+    if (!ep) return null;
+    var k = previewCacheKey(item, ep);
+    var c = PREVIEW_CACHE[k];
+    if (!c) return null;
+    if (Date.now() - c.t > 15 * 60 * 1000) {
+      delete PREVIEW_CACHE[k];
+      return null;
+    }
+    return { url: c.url, header: c.header || '', ep: ep };
+  }
+
+  function previewCachePut(item, ep, url, header) {
+    if (!ep || !url) return;
+    PREVIEW_CACHE[previewCacheKey(item, ep)] = {
+      url: url, header: header || '', t: Date.now()
+    };
   }
 
   function normEpName(s) {
@@ -10663,6 +10736,10 @@
     return uniq;
   }
 
+  /** 同一个时间只允许一条播放地址解析在跑：
+      等了扫码时重复点「播放」会连开两条 playerContent，蜘蛛叠出多个二维码 */
+  var playBusy = false;
+
   /** 统一播放入口：spider / CMS / 直链 都在这里分流 */
   function playEpisode(item, ep) {
     if (!item) { toast('片源信息缺失'); return; }
@@ -10689,30 +10766,28 @@
     if (site && site.kind === 'spider' && cfg && cfg.spider) {
       var playId = (ep && (ep.url || ep.id)) || item.url || '';
       if (!playId) { toast('该片源没有播放标识'); return; }
+      if (playBusy) { toast('正在等待扫码登录，请先完成或按返回取消'); return; }
+      playBusy = true;
+      /* 点播放时收掉详情页小窗、作废还没回来的预览请求 */
+      detailPrev.key = '';
+      detailPrev.token++;
+      previewStopNative();
       toast('正在获取播放地址…');
-      /* 一条线路取不到就顺延到下一条：源仓库里同一部片子常同时挂
-         「原画（内置代理）」和「智能（真 m3u8）」两条线，前者在咱们的壳里
-         没有代理服务就必然失败。用户点了集数就一定要出画面，
-         所以这里逐条试，直到拿到能直接播的地址。 */
+      /* 当前线路拿不到地址才顺延试下一条；拿到地址就立刻起播，
+         内置代理地址也是可播的，不再为了找「真 m3u8」把每条线路都问一遍 */
       var cands = playCandidates(item, ep);
       if (!cands.length) cands = [{ from: (ep && ep.from) || '', playId: playId, lineNo: 0 }];
 
       var lastMsg = '';
-      var scanBlocked = {};
-      function attempt(i, proxyHit) {
-        while (i < cands.length && scanBlocked[lineFamily(cands[i].from)]) i++;
+      function done() { playBusy = false; }
+      function attempt(i) {
         if (i >= cands.length) {
-          if (proxyHit) {
-            /* 只剩内置代理地址：仍然试一把，万一代理活着就能播 */
-            nativePlay(proxyHit.url, item.title, proxyHit.header, { poster: item.pic, item: item, ep: ep });
-            toast((lastMsg.indexOf('扫码') >= 0 ? '扫码未完成，' : '') + '已用内置代理线路起播');
-            return;
-          }
           if (lastMsg.indexOf('扫码') >= 0) {
             toast('扫码登录未完成，重新点播放可再次弹出二维码');
           } else {
             toast(lastMsg || '这条线路取不到播放地址，换个线路试试');
           }
+          done();
           return;
         }
         var c = cands[i];
@@ -10722,28 +10797,21 @@
           var needParse = res && (res.parse === 1 || res.parse === '1');
           var msg = String((res && (res.msg || res.errMsg)) || '');
           if (msg) lastMsg = msg;
+          /* 扫码取消/超时：直接停住，不再顺延去试别的网盘线路，
+             否则取消一个二维码又弹下一个，体验上就是「一直等待」 */
           if (msg.indexOf('扫码') >= 0) {
-            if (proxyHit) {
-              nativePlay(proxyHit.url, item.title, proxyHit.header, { poster: item.pic, item: item, ep: ep });
-              toast('扫码未完成，已用内置代理线路起播');
-              return;
-            }
-            var fam = lineFamily(c.from);
-            if (fam) scanBlocked[fam] = 1;
-            attempt(i + 1, proxyHit);
+            toast('扫码登录未完成，重新点播放可再次弹出二维码');
+            done();
             return;
           }
-          if (!url || needParse) { attempt(i + 1, proxyHit); return; }
-          if (isLocalProxyUrl(url) && cands.length > 1) {
-            if (!proxyHit) proxyHit = { url: url, header: header };
-            attempt(i + 1, proxyHit);
-            return;
-          }
+          if (!url || needParse) { attempt(i + 1); return; }
+          done();
+          previewCachePut(item, ep, url, header);
           if (i > 0) toast('已自动切到「' + (c.from || ('线路 ' + (c.lineNo + 1))) + '」');
           nativePlay(url, item.title, header, { poster: item.pic, item: item, ep: ep });
-        }).catch(function () { attempt(i + 1, proxyHit); });
+        }, function () { attempt(i + 1); });
       }
-      attempt(0, null);
+      attempt(0);
       return;
     }
 
@@ -10787,6 +10855,37 @@
 
   /* 片源起播也走 play2 + 同一份 extra：
      画质上限、缓冲预载、字幕/弹幕字号、海报，全都靠它带进 PlayerActivity。 */
+  /** 详情页「播放」/ 点小窗 / 点集数：
+      如果小窗正播的就是这一集，直接把同一个 ExoPlayer 交给全屏（不重解析、不重拉流）；
+      否则走普通解析起播 */
+  function playDetailFull(ep) {
+    var d = S.detail || {};
+    var item = d.item;
+    if (!item) return;
+    if (!detailPrev.ep && detailPrev.epName) {
+      detailPrev.ep = findEpByResumeName(detailPrev.epName);
+    }
+    var target = ep || detailPrev.ep || (d.episodes && d.episodes[0]) || null;
+    var N = previewBridge();
+    /* 预览可能是在详情数据回来之前就按「继续观看」起播的，这时 ep 还没对上；
+       只要小窗在播、目标集也是当前要播的这一集，就允许原实例交棒 */
+    var epMatch = detailPrev.ep === target
+        || (!detailPrev.ep && !!target && !!detailPrev.key && detailPrev.key !== 'fullscreen');
+    if (target && N && typeof N.previewToFull === 'function'
+        && detailPrev.key && detailPrev.key !== 'fullscreen' && epMatch) {
+      try {
+        if (N.previewToFull(item.title || '', playerExtra({ poster: item.pic, item: item, ep: target }))) {
+          detailPrev.ep = target;
+          detailPrev.epName = target.name || detailPrev.epName || '';
+          detailPrev.key = 'fullscreen';
+          detailPrev.token++;
+          return;
+        }
+      } catch (e) { /* 落到普通起播 */ }
+    }
+    playEpisode(item, target);
+  }
+
   function nativePlay(url, title, headers, opts) {
     /* 小窗正播着这部片子时点「播放」：从它现在的位置接着播，别再从头来一遍 */
     var carry = (opts && opts.resume) || previewPositionMs();
@@ -10798,12 +10897,22 @@
     if (N && typeof N.play2 === 'function') {
       try {
         N.play2(url, title || '影片', headers || '', playerExtra(opts));
+        if (S.overlay === 'detail' && opts && opts.ep) {
+          detailPrev.ep = opts.ep;
+          detailPrev.epName = opts.ep.name || '';
+          detailPrev.key = 'fullscreen';
+        }
         return true;
       } catch (e) { /* 落到老接口 */ }
     }
     if (N && N.play) {
       try {
         N.play(url, title || '影片', headers || '');
+        if (S.overlay === 'detail' && opts && opts.ep) {
+          detailPrev.ep = opts.ep;
+          detailPrev.epName = opts.ep.name || '';
+          detailPrev.key = 'fullscreen';
+        }
         return true;
       } catch (e) { /* ignore */ }
     }
@@ -11874,13 +11983,12 @@
           break;
 
         case 'detail-play':
-          playEpisode(S.detail.item, S.detail.episodes[0] || null);
+          playDetailFull();
           break;
 
         case 'detail-preview':
-          /* 16:9 预览窗：确认即全屏播放。播放器是原生 Activity，
-             返回键回来后 WebView 状态没动过，详情页原样还在 */
-          playEpisode(S.detail.item, S.detail.episodes[0] || null);
+          /* 16:9 预览窗：确认即全屏播放。小窗正在播就原实例交棒，不重新加载 */
+          playDetailFull();
           break;
 
         /* 选集分页：只重画选集那一块，页面滚动位置不动 */
@@ -11900,7 +12008,7 @@
 
         case 'ep-play':
           var epIdx = parseInt(target.getAttribute('data-i'), 10) || 0;
-          playEpisode(S.detail.item, S.detail.episodes[epIdx] || null);
+          playDetailFull(S.detail.episodes[epIdx] || null);
           break;
 
         /* 切线路：换成这条线路的集数列表，焦点留在刚点的那个 chip 上 */
