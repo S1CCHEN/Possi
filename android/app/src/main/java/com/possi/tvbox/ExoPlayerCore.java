@@ -42,6 +42,8 @@ public class ExoPlayerCore implements PossiPlayer {
     private float volume = 1f;
     private boolean playWhenReady = true;
     private final MediaInfo info = new MediaInfo();
+    /** 挂在这个 ExoPlayer 上的监听：交棒/释放时要摘掉，不能越叠越多 */
+    private Player.Listener attachedListener;
 
     public ExoPlayerCore(Context ctx, PlayerView playerView,
                          int qualityIdx, int bufferSec, int decodeIdx) {
@@ -123,8 +125,47 @@ public class ExoPlayerCore implements PossiPlayer {
             player = null;
         }
         player = build(url, headers);
+        attachPlayer(player, true);
 
-        player.addListener(new Player.Listener() {
+        playerView.setPlayer(player);
+        player.setMediaItem(buildMediaItem(url));
+        if (resumeMs > 0) player.seekTo(resumeMs);
+        player.prepare();
+        player.setPlayWhenReady(play);
+        player.setPlaybackSpeed(speed);
+        player.setVolume(volume);
+    }
+
+    /**
+     * 接管详情小窗交过来的那个 ExoPlayer（同一个实例，已在播 / 已缓冲）：
+     * 不重建、不重新拉流，只把监听和画面层换到全屏 PlayerView 上。
+     */
+    public void adopt(ExoPlayer existing) {
+        if (existing == null) return;
+        if (player != null && player != existing) {
+            detachListener();
+            try { player.release(); } catch (Throwable ignored) { }
+        }
+        player = existing;
+        attachPlayer(existing, false);
+        try {
+            int[] qs = PlayerActivity.Q_SIZE[Math.max(0, Math.min(PlayerActivity.Q_SIZE.length - 1, qualityIdx))];
+            if (qs[0] > 0) {
+                existing.setTrackSelectionParameters(
+                        existing.getTrackSelectionParameters().buildUpon()
+                                .setMaxVideoSize(qs[0], qs[1]).build());
+            }
+        } catch (Throwable ignored) {
+        }
+        try { readTracks(existing.getCurrentTracks()); } catch (Throwable ignored) { }
+        try { playerView.setPlayer(existing); } catch (Throwable ignored) { }
+        existing.setPlaybackSpeed(speed);
+        existing.setVolume(volume);
+    }
+
+    private void attachPlayer(ExoPlayer p, boolean fullBuild) {
+        detachListener();
+        attachedListener = new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int state) {
                 if (listener != null) listener.onStateChanged(toS(state));
@@ -147,23 +188,7 @@ public class ExoPlayerCore implements PossiPlayer {
 
             @Override
             public void onTracksChanged(Tracks tracks) {
-                try {
-                    for (Tracks.Group g : tracks.getGroups()) {
-                        if (g.getType() == C.TRACK_TYPE_VIDEO && g.isSupported()) {
-                            androidx.media3.common.Format f = g.getTrackFormat(0);
-                            info.w = f.width;
-                            info.h = f.height;
-                            info.videoCodec = codecShort(f);
-                        }
-                        if (g.getType() == C.TRACK_TYPE_AUDIO && g.isSupported()) {
-                            androidx.media3.common.Format f = g.getTrackFormat(0);
-                            info.audioCodec = codecShort(f);
-                            info.channels = f.channelCount;
-                            info.sampleRate = f.sampleRate;
-                        }
-                    }
-                } catch (Throwable ignored) {
-                }
+                readTracks(tracks);
                 if (listener != null) listener.onTracksChanged();
             }
 
@@ -180,15 +205,35 @@ public class ExoPlayerCore implements PossiPlayer {
                 }
                 listener.onError(msg, "", decode);
             }
-        });
+        };
+        p.addListener(attachedListener);
+    }
 
-        playerView.setPlayer(player);
-        player.setMediaItem(buildMediaItem(url));
-        if (resumeMs > 0) player.seekTo(resumeMs);
-        player.prepare();
-        player.setPlayWhenReady(play);
-        player.setPlaybackSpeed(speed);
-        player.setVolume(volume);
+    private void readTracks(Tracks tracks) {
+        try {
+            for (Tracks.Group g : tracks.getGroups()) {
+                if (g.getType() == C.TRACK_TYPE_VIDEO && g.isSupported()) {
+                    androidx.media3.common.Format f = g.getTrackFormat(0);
+                    info.w = f.width;
+                    info.h = f.height;
+                    info.videoCodec = codecShort(f);
+                }
+                if (g.getType() == C.TRACK_TYPE_AUDIO && g.isSupported()) {
+                    androidx.media3.common.Format f = g.getTrackFormat(0);
+                    info.audioCodec = codecShort(f);
+                    info.channels = f.channelCount;
+                    info.sampleRate = f.sampleRate;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void detachListener() {
+        if (player != null && attachedListener != null) {
+            try { player.removeListener(attachedListener); } catch (Throwable ignored) { }
+        }
+        attachedListener = null;
     }
 
     private static String codecShort(androidx.media3.common.Format f) {
@@ -286,6 +331,7 @@ public class ExoPlayerCore implements PossiPlayer {
      */
     public ExoPlayer detachForHandoff() {
         listener = null;
+        detachListener();
         try {
             playerView.setPlayer(null);
         } catch (Throwable ignored) {
@@ -297,6 +343,7 @@ public class ExoPlayerCore implements PossiPlayer {
 
     @Override
     public void release() {
+        detachListener();
         try {
             playerView.setPlayer(null);
         } catch (Throwable ignored) {

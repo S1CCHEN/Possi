@@ -75,6 +75,8 @@ public class PlayerActivity extends Activity {
     public static final String EXTRA_LIVE_SOURCE_INDEX = "possi.live.sourceIndex";
     /** 页面传过来的播放偏好 JSON */
     public static final String EXTRA_EXTRA = "possi.extra";
+    /** 详情小窗把正在播的 ExoPlayer 直接交过来：全屏不重建、不重拉流 */
+    public static final String EXTRA_ADOPT_PLAYER = "possi.adoptPlayer";
     /** 当前线路的集数名（JSON 字符串数组）+ 当前集下标：选集面板用 */
     public static final String EXTRA_EPS = "possi.eps";
     public static final String EXTRA_EPINDEX = "possi.epindex";
@@ -687,7 +689,11 @@ public class PlayerActivity extends Activity {
 
         buildUi();
         applyTextSizes();
-        startPlayback(mediaUrl, mediaHeaders);
+        boolean adopted = false;
+        if (getIntent().getBooleanExtra(EXTRA_ADOPT_PLAYER, false)) {
+            adopted = adoptHandoffPlayer();
+        }
+        if (!adopted) startPlayback(mediaUrl, mediaHeaders);
         handler.post(ticker);
         if (liveMode) liveBegin(); else openOverlay(true);
         applyDebugState();
@@ -3522,6 +3528,29 @@ public class PlayerActivity extends Activity {
     }
 
     /* ============================ 起播 ============================ */
+
+    /** 接管详情小窗交过来的 ExoPlayer：画面/声音直接接着播，不重新解析地址也不重新缓冲 */
+    private boolean adoptHandoffPlayer() {
+        androidx.media3.common.Player p = MainActivity.takeFullHandoff();
+        if (p == null || !(p instanceof androidx.media3.exoplayer.ExoPlayer)) return false;
+        if (ijkSurface != null) ijkSurface.setVisibility(View.GONE);
+        if (playerView != null) playerView.setVisibility(View.VISIBLE);
+        ExoPlayerCore core = new ExoPlayerCore(this, playerView, qualityIdx, bufferSec, decodeIdx);
+        core.setListener(coreListener);
+        core.adopt((androidx.media3.exoplayer.ExoPlayer) p);
+        player = core;
+        kernelIdx = PossiPlayer.KERNEL_EXO;
+        resumeMs = 0;
+        commonStartTail();
+        try {
+            p.setPlayWhenReady(true);
+            p.play();
+        } catch (Throwable ignored) {
+        }
+        coreListener.onStateChanged(core.state());
+        updateProgress();
+        return true;
+    }
 
     private void startPlayback(String url, String headers) {
         startPlayback(url, headers, decodeIdx == 0);
@@ -6559,7 +6588,10 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (player != null) player.pause();
+        /* 从详情页过来、按返回缩回小窗：播放器要原样交回去，
+           这里先别暂停，等小窗接住继续播，声音/进度都不中断 */
+        boolean handingBack = isFinishing() && fromDetail && !liveMode;
+        if (player != null && !handingBack) player.pause();
     }
 
     @Override
@@ -6581,10 +6613,11 @@ public class PlayerActivity extends Activity {
            把正在播的这个播放器实例直接交给主页面小窗接着播，
            同一进程、同一个 ExoPlayer，画面和声音都不用重新拉流。
            内核不是 EXO（IJK 传不过去）或已经播完则交给页面按进度重新起播。 */
+        boolean errored = errorCard != null && errorCard.getVisibility() == View.VISIBLE;
         if (isFinishing() && fromDetail && !liveMode && player != null
                 && player.kernel() == PossiPlayer.KERNEL_EXO
                 && player.state() != PossiPlayer.S_ENDED
-                && player.position() > 1000) {
+                && !errored) {
             try {
                 androidx.media3.exoplayer.ExoPlayer handed =
                         ((ExoPlayerCore) player).detachForHandoff();

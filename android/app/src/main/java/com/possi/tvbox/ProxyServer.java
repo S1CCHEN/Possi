@@ -85,17 +85,30 @@ public final class ProxyServer {
 
     private static void acceptLoop(ServerSocket ss) {
         while (running && !ss.isClosed()) {
-            Socket s = null;
+            final Socket s;
             try {
                 s = ss.accept();
-                handle(s);
             } catch (Throwable ignored) {
-            } finally {
-                try {
-                    if (s != null) s.close();
-                } catch (Throwable ignored) {
-                }
+                continue;
             }
+            /* 一个连接一个线程：播放器会同时开多条 Range 请求，
+               以前串行 handle 会让后续分片一直排队，表现就是转圈等待 */
+            Thread t = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        handle(s);
+                    } catch (Throwable ignored) {
+                    } finally {
+                        try {
+                            s.close();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }, "possi-proxy-conn");
+            t.setDaemon(true);
+            t.start();
         }
     }
 

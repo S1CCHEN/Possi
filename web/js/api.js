@@ -905,8 +905,9 @@ window.PossiAPI = (function () {
             window.PossiNative.spiderReset();
           }
         } catch (e) { /* ignore */ }
-        /* 秒回（1.5 秒内）说明是上一轮残留的超时状态，用户根本没看到二维码：自动重试一次 */
-        if (!_retried && Date.now() - t0 < 1500) {
+        /* 秒回（0.8 秒内）说明是上一轮残留的超时状态，用户根本没看到二维码：自动重试一次；
+           阈值别设太大，否则用户刚看到二维码就按返回取消也会被当成残留状态再弹一次 */
+        if (!_retried && Date.now() - t0 < 800) {
           return spiderPlayer(spider, site, flag, id, true);
         }
       }

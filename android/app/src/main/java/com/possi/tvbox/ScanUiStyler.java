@@ -482,7 +482,7 @@ final class ScanUiStyler {
         card.addView(hint, lpWrap(Math.round(18f * dp)));
 
         TextView foot = new TextView(ctx);
-        foot.setText("扫了没反应可到设置里改下 DNS 后重试");
+        foot.setText("若久等无反应，按返回后重新点播放可重新生成二维码");
         foot.setTextColor(C_INK3);
         foot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         foot.setIncludeFontPadding(false);

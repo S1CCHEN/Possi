@@ -1460,11 +1460,8 @@
 }
 .no-flexgap #search-strip,
 .no-flexgap #prompt-strip { margin-bottom: .4rem; }
-/* 搜索页键盘在右侧时，候选条只占左侧（数据源 + 结果区）宽度，
-   别横跨到 46rem 的键盘列上 */
-.search-sheet:not(.is-nokb) #search-strip {
-  margin-right: calc(46rem + 1.5rem);
-}
+/* 候选条在搜索框正下方、键盘上方单独一行，垂直方向已经让开了键盘；
+   不用再按键盘列宽裁掉右侧，整行铺满到面板右边 */
 #search-strip:empty,
 #prompt-strip:empty { display: flex; }
 /* 2026-12-19：打字时只重排候选条 / 输入栏 / 结果区自己，别把整张
@@ -1629,8 +1626,9 @@ body.is-ime .search-sheet.is-multi .search-body { grid-template-columns: 13.4rem
   box-shadow: 0 1.6rem 3.4rem rgba(0, 0, 0, .5), 0 0 0 .1rem rgba(255, 255, 255, .14);
   transition: transform .3s var(--ease), box-shadow .3s var(--ease);
 }
+/* 聚焦时不再整体 scale：原生视频小窗是按元素矩形叠上去的，
+   放大 2% 会让视频和聚焦框错开、圆角也对不上；只加贴边白框 */
 .detail-preview.is-focused {
-  transform: scale(1.02);
   box-shadow: 0 0 0 .2rem #fff, 0 1.8rem 3.6rem rgba(0, 0, 0, .6);
 }
 .dp-art {
