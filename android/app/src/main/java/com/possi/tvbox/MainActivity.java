@@ -915,10 +915,7 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {
         }
         if (toastIt) {
-            try {
-                android.widget.Toast.makeText(this, tip, android.widget.Toast.LENGTH_SHORT).show();
-            } catch (Throwable ignored) {
-            }
+            PossiToast.show(this, tip);
         }
     }
 
@@ -1045,69 +1042,21 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     try {
-                        final android.widget.EditText et = new android.widget.EditText(MainActivity.this);
-                        et.setSingleLine(true);
-                        et.setText(value == null ? "" : value);
-                        et.setSelection(et.getText().length());
-                        if (hint != null) et.setHint(hint);
-                        et.setTextSize(20);
-                        android.widget.FrameLayout box = new android.widget.FrameLayout(MainActivity.this);
-                        int pad = (int) (getResources().getDisplayMetrics().density * 24);
-                        box.setPadding(pad, pad / 2, pad, 0);
-                        box.addView(et, new android.widget.FrameLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(MainActivity.this)
-                                .setTitle("系统输入法")
-                                .setView(box)
-                                .setPositiveButton("确定", null)
-                                .setNegativeButton("取消", null)
-                                .create();
-                        final boolean[] done = {false};
-                        dlg.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
-                            @Override
-                            public void onShow(android.content.DialogInterface d) {
-                                ((android.app.AlertDialog) d).getButton(android.app.AlertDialog.BUTTON_POSITIVE)
-                                        .setOnClickListener(new View.OnClickListener() {
-                                            @Override
-                                            public void onClick(View v) {
-                                                done[0] = true;
-                                                String t = et.getText().toString();
-                                                evalJs("window.__possiNativeInput&&window.__possiNativeInput("
-                                                        + org.json.JSONObject.quote(t) + ");");
-                                                d.dismiss();
-                                            }
-                                        });
-                                et.requestFocus();
-                                et.postDelayed(new Runnable() {
+                        imeDbg("nativeInput shown");
+                        PossiInputDialog.show(MainActivity.this, "系统输入法", null,
+                                value, hint, new PossiInputDialog.Callback() {
                                     @Override
-                                    public void run() {
-                                        try {
-                                            InputMethodManager imm = (InputMethodManager)
-                                                    getSystemService(INPUT_METHOD_SERVICE);
-                                            if (imm != null) {
-                                                imm.showSoftInput(et, InputMethodManager.SHOW_FORCED);
-                                            }
-                                            imeDbg("nativeInput shown");
-                                        } catch (Throwable ignored) {
+                                    public void onResult(String text) {
+                                        /* 取消回 null；确定回传文本，页面按同一条提交路走 */
+                                        if (text == null) {
+                                            evalJs("window.__possiNativeInput&&window.__possiNativeInput(null);");
+                                        } else {
+                                            evalJs("window.__possiNativeInput&&window.__possiNativeInput("
+                                                    + org.json.JSONObject.quote(text) + ");");
                                         }
+                                        if (webView != null) webView.requestFocus();
                                     }
-                                }, 250);
-                            }
-                        });
-                        dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-                            @Override
-                            public void onDismiss(android.content.DialogInterface d) {
-                                /* 取消才回 null；点确定时已经回传过文本，别再覆盖 */
-                                if (!done[0]) {
-                                    evalJs("window.__possiNativeInput&&window.__possiNativeInput(null);");
-                                }
-                                if (webView != null) webView.requestFocus();
-                            }
-                        });
-                        dlg.getWindow().setSoftInputMode(
-                                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-                                        | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-                        dlg.show();
+                                });
                     } catch (Throwable t) {
                         imeDbg("nativeInput ERR " + t);
                     }
@@ -1737,8 +1686,7 @@ public class MainActivity extends Activity {
                         i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
                         startActivity(i);
                     } catch (Throwable t) {
-                        Toast.makeText(MainActivity.this,
-                                "播放器启动失败：" + message(t), Toast.LENGTH_LONG).show();
+                        PossiToast.show(MainActivity.this, "播放器启动失败：" + message(t));
                     }
                 }
             });
@@ -1873,8 +1821,7 @@ public class MainActivity extends Activity {
                         i.putExtra(PlayerActivity.EXTRA_LIVE, json);
                         startActivityForResult(i, REQ_LIVE);
                     } catch (Throwable t) {
-                        Toast.makeText(MainActivity.this,
-                                "直播播放器启动失败：" + message(t), Toast.LENGTH_LONG).show();
+                        PossiToast.show(MainActivity.this, "直播播放器启动失败：" + message(t));
                     }
                 }
             });
@@ -1890,8 +1837,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    Toast.makeText(MainActivity.this, msg == null ? "" : msg,
-                            Toast.LENGTH_SHORT).show();
+                    PossiToast.show(MainActivity.this, msg == null ? "" : msg);
                 }
             });
         }
