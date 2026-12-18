@@ -810,6 +810,19 @@ body[data-fx="low"] .hero-bar .hb-fill {
   animation-fill-mode: forwards !important;
 }
 
+/* 6) 非兼容档位：把组件自己写的过渡统一收窄成「只过渡不重绘像素的属性」。
+      很多组件（顶栏胶囊、设置行、搜索卡片、选集格……）在自己的样式里写了
+      `transition: ... box-shadow .2s~.3s`，优先级比 base 的 [data-focusable] 高，
+      会绕过上面第 4 条的意图。这里用 !important 统一压成同一档：
+      阴影/滤镜不做过渡（终态仍由各组件的 .is-focused 规则画出来，外观不变），
+      时长压到 .16s —— 遥控连按时少画一大半中间帧。
+      兼容模式（low）不在此列，它走上面第 4 条的独立白名单。 */
+body:not([data-fx="low"]) [data-focusable] {
+  transition-property: transform, background-color, color, opacity !important;
+  transition-duration: .16s !important;
+  transition-timing-function: var(--ease), var(--ease-soft), var(--ease-soft), var(--ease-soft) !important;
+}
+
 /* ==========================================================================
    共享焦点环（兼容模式专用，逻辑在 js/focus.js）
    --------------------------------------------------------------------------

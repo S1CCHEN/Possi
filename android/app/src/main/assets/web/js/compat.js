@@ -72,13 +72,45 @@
       return out;
     }
 
-    function matchesAny(el, list) {
-      var fn = el.matches || el.webkitMatchesSelector || el.msMatchesSelector;
-      if (!fn) return false;
+    /* 按「基座选择器里最后一个类名」给规则分桶（.sh-user / .hud-pill / .poster-foot…）。
+       以前每个新增节点都要对 120 多条规则逐条 matches()：设置页 / 搜索页一次
+       innerHTML 重绘几百个节点就是几万次选择器匹配，Chrome 62 上重绘要卡一下。
+       分桶后一个节点只测自己 classList 命中的那 1~3 条规则，结果完全一致。 */
+    var SEL_INDEX = null;
+    function flexIndex() {
+      if (SEL_INDEX) return SEL_INDEX;
+      var list = flexSelectors();
+      var idx = { any: [] };
+      for (var i = 0; i < list.length; i++) {
+        var sel = list[i];
+        var re = /\.([A-Za-z0-9_-]+)/g;
+        var m, last = '';
+        while ((m = re.exec(sel))) last = m[1];
+        if (!last) { idx.any.push(sel); continue; }
+        (idx[last] || (idx[last] = [])).push(sel);
+      }
+      SEL_INDEX = idx;
+      return idx;
+    }
+
+    function matchesList(el, fn, list) {
       for (var i = 0; i < list.length; i++) {
         try { if (fn.call(el, list[i])) return true; } catch (e) {}
       }
       return false;
+    }
+
+    function matchesAny(el, idx) {
+      var fn = el.matches || el.webkitMatchesSelector || el.msMatchesSelector;
+      if (!fn) return false;
+      var cls = el.classList;
+      if (cls && cls.length) {
+        for (var c = 0; c < cls.length; c++) {
+          var bucket = idx[cls[c]];
+          if (bucket && matchesList(el, fn, bucket)) return true;
+        }
+      }
+      return idx.any.length ? matchesList(el, fn, idx.any) : false;
     }
 
     /* 把容器里的裸文本包成 span。纯文字容器（没有元素子项）不用管，
@@ -106,11 +138,12 @@
     function scan(root) {
       var list = flexSelectors();
       if (!list.length || !root) return;
-      if (root.nodeType === 1 && matchesAny(root, list)) wrapText(root);
+      var idx = flexIndex();
+      if (root.nodeType === 1 && matchesAny(root, idx)) wrapText(root);
       if (!root.querySelectorAll) return;
       var kids = root.querySelectorAll('*');
       for (var i = 0; i < kids.length; i++) {
-        if (matchesAny(kids[i], list)) wrapText(kids[i]);
+        if (matchesAny(kids[i], idx)) wrapText(kids[i]);
       }
     }
 

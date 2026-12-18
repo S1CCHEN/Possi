@@ -5,3 +5,5 @@ android/local.properties
 shots/
 *.apk
 *.log
+
+*.jks

@@ -138,13 +138,16 @@ svg { display: block; width: 1.15rem; height: 1.15rem; flex: none; }
 [data-focusable] {
   outline: none;
   -webkit-tap-highlight-color: transparent;
+  /* 只过渡不重绘像素的属性：transform / 背景色 / 字色 / 透明度。
+     不要把 box-shadow、filter 写进来 —— 焦点光晕和投影都是带模糊半径的，
+     过渡它们等于每一帧重做一次高斯卷积；极米（Mali-G51）实测遥控连按时
+     每按一下要多画 5~8 帧，这就是「光标移动发卡」的主要来源。
+     终态外观完全不变，只是光晕不再慢慢晕开。 */
   transition:
-    transform .3s var(--ease),
-    background-color .2s var(--ease-soft),
-    color .2s var(--ease-soft),
-    box-shadow .3s var(--ease),
-    opacity .2s var(--ease-soft),
-    filter .3s var(--ease);
+    transform .18s var(--ease),
+    background-color .14s var(--ease-soft),
+    color .14s var(--ease-soft),
+    opacity .16s var(--ease-soft);
 }
 [data-focusable]:focus { outline: none; }
 

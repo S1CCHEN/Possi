@@ -129,6 +129,35 @@
   S.music.mode = S.prefs.musicMode === 'dav' ? 'dav' : 'online';
   try { if (PM().setPlaySrc) PM().setPlaySrc(S.prefs.musicPlaySrc); } catch (e) { /* 音乐模块还没就绪 */ }
 
+  /* 当前应用版本：优先读原生 PackageManager（和 build.gradle 保持一致），
+     浏览器预览时退回 data.js 的占位版本。关于页和更新检测都用它。 */
+  var APP_VER = { code: 0, name: '2.3.0', abi: 'armv7', native: false };
+  (function () {
+    try {
+      var AN = window.PossiNative;
+      if (AN && typeof AN.appInfo === 'function') {
+        var ao = JSON.parse(AN.appInfo() || '{}');
+        if (ao && ao.name) {
+          APP_VER.code = ao.code || 0;
+          APP_VER.name = String(ao.name);
+          APP_VER.abi = ao.abi || 'armv7';
+          APP_VER.native = true;
+        }
+      }
+    } catch (e) { /* 预览环境没有原生桥 */ }
+    APP_VER.no = 'V' + APP_VER.name;
+    if (D.version) D.version.no = APP_VER.no;
+  })();
+
+  /* 应用更新状态：检查 → 发现新版本 → 下载 → 调起系统安装器。
+     GitHub Release 的 tag 用 vX.Y.Z（对应 build.gradle versionName），
+     资产里按 ABI 放 TV(armv7) / Phone(arm64) 两个 APK，这里按本机 ABI 自动挑。 */
+  S.update = {
+    checking: false, checked: false, state: 'idle', error: '',
+    info: null, downloading: false, done: false, progress: 0, got: 0, total: 0,
+    installMsg: ''
+  };
+
   var el = {
     topbar: document.getElementById('topbar'),
     screens: document.getElementById('screens'),
@@ -6811,6 +6840,311 @@
     return '失败';
   }
 
+  /* ============================ 应用更新 ============================
+     更新源：GitHub Releases（S1CCHEN/Possi，公开仓库）。
+     前端负责检查版本、展示更新说明与进度、决定下载哪个架构的 APK；
+     真正的流式下载、地址校验、安装权限与调起系统安装器在原生 AppUpdater。 */
+
+  function verParts(s) {
+    var m = String(s || '').replace(/^v/i, '').match(/\d+(?:\.\d+)*/);
+    if (!m) return null;
+    return m[0].split('.').map(function (x) { return parseInt(x, 10) || 0; });
+  }
+
+  function verCmp(a, b) {
+    if (!a || !b) return 0;
+    var n = Math.max(a.length, b.length);
+    for (var i = 0; i < n; i++) {
+      var d = (a[i] || 0) - (b[i] || 0);
+      if (d) return d > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+
+  function updateAsset(release) {
+    var list = (release && release.assets) || [];
+    var apks = [];
+    for (var i = 0; i < list.length; i++) {
+      if (/\.apk$/i.test(list[i].name || '')) apks.push(list[i]);
+    }
+    var is64 = /arm64/i.test(APP_VER.abi);
+    var want = is64 ? /(arm64|phone)/i : /(armv7|armeabi|tv)/i;
+    for (var j = 0; j < apks.length; j++) {
+      if (want.test(apks[j].name || '')) return apks[j];
+    }
+    return apks.length ? apks[0] : null;
+  }
+
+  function updateProgressLabel(u) {
+    var pct = (u.progress || 0);
+    if (u.total > 0) {
+      return '已下载 ' + pct + '%（' + fmtSize(u.got || 0) + ' / ' + fmtSize(u.total) + '）';
+    }
+    return '已下载 ' + pct + '%（' + fmtSize(u.got || 0) + '）';
+  }
+
+  function updateRowLabel() {
+    var u = S.update;
+    if (u.downloading) return '下载中 ' + (u.progress || 0) + '%';
+    if (u.state === 'checking') return '正在检查…';
+    if (u.state === 'available' && u.info) return '发现 ' + u.info.tag;
+    if (u.state === 'done') return '已下载 · 待安装';
+    if (u.state === 'latest') return '已是最新版本';
+    if (u.state === 'error') return '检查失败，点此重试';
+    return '当前 ' + (APP_VER.no || '');
+  }
+
+  function updateBadgeText() {
+    var u = S.update;
+    if (u.downloading) return '下载中 ' + (u.progress || 0) + '%';
+    if (u.state === 'available' && u.info) return '有新版本';
+    if (u.state === 'done') return '待安装';
+    return '最新版';
+  }
+
+  function syncUpdateRow() {
+    var row = document.querySelector('#settings-main [data-key="update"]');
+    if (!row) return;
+    var v = row.querySelector('.srow-v');
+    if (v) v.textContent = updateRowLabel();
+    var badge = document.querySelector('#settings-main .version-state');
+    if (badge) badge.textContent = updateBadgeText();
+  }
+
+  function updateBtn(label, ico, action, main) {
+    return '<button class="fb-btn' + (main ? ' is-main' : '') +
+      '" data-focusable data-action="' + action + '">' +
+      icon(ico) + label + '</button>';
+  }
+
+  function updateSheetHTML() {
+    var u = S.update, info = u.info || {}, st = u.state;
+    var cur = APP_VER.no || ('V' + APP_VER.name);
+    var title = '软件更新', lead = '', body = '', acts = '';
+
+    if (st === 'checking') {
+      title = '正在检查更新…';
+      lead = '正在连接 GitHub 获取最新版本信息，请稍候。';
+      acts = updateBtn('关闭', 'close', 'close-overlay', false);
+    } else if (st === 'error') {
+      title = '检查更新失败';
+      lead = '未能获取更新信息：' + esc(u.error || '网络异常') + '。请检查网络后重试。';
+      acts = updateBtn('重新检查', 'refresh', 'update-recheck', true) + updateBtn('关闭', 'close', 'close-overlay', false);
+    } else if (st === 'available' && u.info) {
+      title = '发现新版本 ' + info.tag;
+      lead = '当前版本 ' + esc(cur) + '，最新版本 ' + esc(info.tag) +
+        (info.size ? '，安装包约 ' + fmtSize(info.size) : '') + '。';
+      body = info.notes
+        ? '<div class="fb-lead upd-notes-h">更新说明</div><pre class="fb-pre upd-notes">' + esc(info.notes) + '</pre>'
+        : '';
+      acts = updateBtn('立即更新', 'refresh', 'update-start', true) + updateBtn('稍后', 'close', 'close-overlay', false);
+    } else if (st === 'downloading') {
+      title = '正在下载更新…';
+      lead = '正在下载 ' + esc(info.tag || '新版本') + ' 安装包，请保持网络畅通。';
+      body = '<div class="upd-prog"><i id="update-bar" style="width:' + (u.progress || 0) + '%"></i></div>' +
+        '<div class="upd-status" id="update-status">' + esc(updateProgressLabel(u)) + '</div>';
+      acts = updateBtn('取消下载', 'close', 'update-cancel', true);
+    } else if (st === 'done') {
+      title = '更新包已下载';
+      lead = u.installMsg || '更新包已下载完成，正在调起系统安装器；若没有弹出安装界面，可点击下方按钮重试。';
+      acts = updateBtn('安装更新', 'check', 'update-install', true) + updateBtn('稍后', 'close', 'close-overlay', false);
+    } else if (st === 'latest') {
+      title = '已是最新版本';
+      lead = '当前版本 ' + esc(cur) + '，GitHub 上暂无可用的新版本。';
+      acts = updateBtn('重新检查', 'refresh', 'update-recheck', true) + updateBtn('关闭', 'close', 'close-overlay', false);
+    } else {
+      title = '软件更新';
+      lead = '当前版本 ' + esc(cur) + '。点击下方按钮检查 GitHub Releases 上的最新版本。';
+      acts = updateBtn('检查更新', 'refresh', 'update-recheck', true) + updateBtn('关闭', 'close', 'close-overlay', false);
+    }
+
+    return '<div class="overlay" id="overlay-update">' +
+      '<div class="sheet fb-sheet upd-sheet">' +
+        '<div class="sh-head">' +
+          '<div class="fb-title">' + icon('refresh') + esc(title) + '</div>' +
+          '<button class="sh-close" data-focusable data-action="close-overlay" aria-label="关闭">' +
+            icon('close') + '</button>' +
+        '</div>' +
+        '<div class="fb-body">' +
+          '<div class="fb-lead">' + lead + '</div>' +
+          body +
+          '<div class="fb-actions">' + acts + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function checkUpdate(silent) {
+    var u = S.update;
+    if (u.checking) return;
+    if (u.downloading) {
+      if (!silent) toast('正在下载更新，请稍候');
+      return;
+    }
+    u.checking = true;
+    u.error = '';
+    if (!silent) {
+      u.state = 'checking';
+      if (S.overlay === 'update') renderOverlay();
+      syncUpdateRow();
+    }
+    API.githubLatestRelease().then(function (rel) {
+      u.checking = false;
+      u.checked = true;
+      var tag = (rel && rel.tag_name) ? String(rel.tag_name) : '';
+      var latest = verParts(tag);
+      var cur = verParts(APP_VER.name);
+      var newer = !!(latest && cur && verCmp(latest, cur) > 0);
+      var asset = updateAsset(rel);
+      u.info = {
+        tag: tag || '未命名版本',
+        title: (rel && rel.name) || tag || '',
+        notes: (rel && rel.body) || '',
+        url: (rel && rel.html_url) || '',
+        asset: asset,
+        newer: newer,
+        size: asset ? (asset.size || 0) : 0
+      };
+      u.state = newer ? 'available' : 'latest';
+      try { localStorage.setItem('possi.update.checkedAt', String(Date.now())); } catch (e) {}
+      syncUpdateRow();
+      if (S.overlay === 'update') {
+        /* 手动检查时重画面板，焦点落在主按钮上 */
+        renderOverlay();
+      }
+      if (silent && newer) {
+        toast('发现新版本 ' + u.info.tag + '，可在 设置 → 关于 检查更新');
+      }
+    }).catch(function (err) {
+      u.checking = false;
+      u.state = 'error';
+      u.error = (err && err.message) ? err.message : '网络异常';
+      syncUpdateRow();
+      if (S.overlay === 'update') renderOverlay();
+      else if (!silent) toast('检查更新失败：' + u.error);
+    });
+  }
+
+  function updateStart() {
+    var u = S.update, info = u.info;
+    if (u.downloading) return;
+    if (!info || !info.newer || !info.asset || !info.asset.browser_download_url) {
+      toast('当前没有可下载的安装包');
+      return;
+    }
+    var N = window.PossiNative;
+    if (!N || typeof N.updateDownload !== 'function') {
+      toast('当前环境不支持应用内更新，请在浏览器打开 GitHub Releases 下载');
+      return;
+    }
+    u.downloading = true;
+    u.done = false;
+    u.state = 'downloading';
+    u.progress = 0;
+    u.got = 0;
+    u.total = info.size || 0;
+    u.installMsg = '';
+    var ok = false;
+    try { ok = !!N.updateDownload(info.asset.browser_download_url); } catch (e) { ok = false; }
+    if (!ok) {
+      u.downloading = false;
+      u.state = 'error';
+      u.error = '无法开始下载，请稍后重试';
+    }
+    if (S.overlay === 'update') renderOverlay();
+    syncUpdateRow();
+  }
+
+  function updateCancel() {
+    if (!S.update.downloading) return;
+    var N = window.PossiNative;
+    try { if (N && typeof N.updateCancel === 'function') N.updateCancel(); } catch (e) {}
+    var st = document.getElementById('update-status');
+    if (st) st.textContent = '正在取消下载…';
+  }
+
+  function updateInstall() {
+    var u = S.update;
+    var N = window.PossiNative;
+    if (!N || typeof N.updateInstall !== 'function') {
+      toast('当前环境不支持应用内安装');
+      return;
+    }
+    var r = '';
+    try { r = String(N.updateInstall() || ''); } catch (e) { r = 'error:调用失败'; }
+    if (r === 'started') {
+      u.state = 'done';
+      u.installMsg = '已调起系统安装器，请在电视上确认安装。';
+    } else if (r === 'need-permission') {
+      u.state = 'done';
+      u.installMsg = '请在系统设置中允许本应用安装未知应用；授权后返回会自动继续安装。';
+      toast('请允许安装未知应用');
+    } else if (r === 'no-apk') {
+      u.state = (u.info && u.info.newer) ? 'available' : 'latest';
+      u.installMsg = '';
+      toast('更新包不存在，请重新下载');
+    } else {
+      u.state = 'done';
+      u.installMsg = '无法调起系统安装器：' + (r.indexOf('error:') === 0 ? r.slice(6) : r);
+      toast('无法调起安装，请稍后重试');
+    }
+    if (S.overlay === 'update') renderOverlay();
+    syncUpdateRow();
+  }
+
+  /* 原生 AppUpdater 通过 evaluateJavascript 回调到这里：
+     {state:'progress',got,total} / {state:'done',size} / {state:'cancelled'}
+     / {state:'error',msg} / {state:'permission-denied'} */
+  window.__possiUpdate = function (ev) {
+    if (!ev || typeof ev !== 'object') return;
+    var u = S.update;
+    var st = ev.state;
+    if (st === 'progress') {
+      if (!u.downloading) { u.downloading = true; u.state = 'downloading'; }
+      u.got = Number(ev.got) || 0;
+      u.total = Number(ev.total) > 0 ? Number(ev.total) : (u.total || 0);
+      u.progress = u.total > 0 ? Math.min(100, Math.round(u.got * 1000 / u.total) / 10) : 0;
+      /* 进度事件很密，只改进度条和文字，不整块重画面板 */
+      var bar = document.getElementById('update-bar');
+      if (bar) bar.style.width = u.progress + '%';
+      var status = document.getElementById('update-status');
+      if (status) status.textContent = updateProgressLabel(u);
+      if (S.overlay !== 'update') {
+        var rowv = document.querySelector('#settings-main [data-key="update"] .srow-v');
+        if (rowv) rowv.textContent = updateRowLabel();
+      }
+    } else if (st === 'done') {
+      u.downloading = false;
+      u.done = true;
+      u.progress = 100;
+      u.got = Number(ev.size) || u.total;
+      u.state = 'done';
+      u.installMsg = '';
+      if (S.overlay === 'update') {
+        renderOverlay();
+      } else {
+        syncUpdateRow();
+        toast('更新包已下载完成，准备安装');
+      }
+      setTimeout(function () { updateInstall(); }, 120);
+    } else if (st === 'cancelled') {
+      u.downloading = false;
+      u.state = (u.info && u.info.newer) ? 'available' : 'latest';
+      u.installMsg = '';
+      if (S.overlay === 'update') renderOverlay(); else syncUpdateRow();
+    } else if (st === 'permission-denied') {
+      u.installMsg = '未授予安装未知应用权限，更新未完成；点击「安装更新」可重试。';
+      if (S.overlay === 'update') renderOverlay();
+      toast('未授予安装权限');
+    } else if (st === 'error') {
+      u.downloading = false;
+      u.state = 'error';
+      u.error = ev.msg ? String(ev.msg) : '下载失败';
+      if (S.overlay === 'update') renderOverlay();
+      else { syncUpdateRow(); openOverlay('update'); }
+    }
+  };
+
   function paneAboutHTML() {
     var c = D.contacts;
     var v = D.version;
@@ -6840,12 +7174,21 @@
         '</div>' +
       '</div>' +
       '<div class="panel">' +
+        '<div class="panel-h">' + icon('refresh') + '软件更新</div>' +
+        '<div class="set-grid">' +
+          setRow('update', '检查更新', {
+            value: esc(updateRowLabel()), action: 'check-update', attrs: 'data-key="update"'
+          }) +
+        '</div>' +
+        '<div class="panel-note">从 GitHub Releases 获取最新版本，按本机架构自动选择安装包；下载完成后交由系统安装器覆盖安装。</div>' +
+      '</div>' +
+      '<div class="panel">' +
         '<div class="panel-h">' + icon('info') + '版本信息</div>' +
         '<div class="brand-row">' +
           '<span class="brand-mark"><img src="' + LOGO + '" alt="Possi"></span>' +
           '<span class="brand-copy"><span class="brand-name" style="display:block">Possi无限可能</span>' +
             '<span class="brand-slogan" style="display:block">' + v.no + '</span></span>' +
-          '<span class="version-state">最新版</span>' +
+          '<span class="version-state">' + esc(updateBadgeText()) + '</span>' +
         '</div>' +
         '<div class="brand-meta">' +
           '<span>' + v.name + ' ' + v.no + '</span><span class="dot">·</span>' +
@@ -8088,6 +8431,7 @@
     if (kind === 'cache') return cacheSheetHTML();
     if (kind === 'feedback') return feedbackSheetHTML();
     if (kind === 'guide') return guideSheetHTML();
+    if (kind === 'update') return updateSheetHTML();
     return '';
   }
 
@@ -8108,6 +8452,15 @@
     if (kind === 'cache') return '#overlay-cache .cache-btn.is-main';
     if (kind === 'feedback') return '#overlay-feedback .fb-btn.is-main';
     if (kind === 'guide') return '#overlay-guide .guide-btn.is-main';
+    if (kind === 'update') {
+      if (S.update.state === 'available') return '#overlay-update [data-action="update-start"]';
+      if (S.update.state === 'downloading') return '#overlay-update [data-action="update-cancel"]';
+      if (S.update.state === 'done') return '#overlay-update [data-action="update-install"]';
+      if (S.update.state === 'error' || S.update.state === 'latest' || S.update.state === 'idle') {
+        return '#overlay-update [data-action="update-recheck"]';
+      }
+      return '#overlay-update [data-action="close-overlay"]';
+    }
     /* 全屏歌词页是纯净页：没有可见控件，唯一的隐形落点是返回钮 */
     if (kind === 'lyric') return '#overlay-lyric .lc-back';
     return '[data-focusable]';
@@ -9986,9 +10339,32 @@
 
   /* 当前内核版本（Chrome/xx）：Chrome 76 是分水岭 —— backdrop-filter 从 76 起才支持，
      低于它的机器「完整特效」只能退化成实色兜底，所以自动档不会选它。 */
+  var __chromeVerCache = -1;
   function chromeVer() {
+    if (__chromeVerCache >= 0) return __chromeVerCache;
     var m = /Chrome\/(\d+)/.exec(navigator.userAgent || '');
-    return m ? parseInt(m[1], 10) : 0;
+    __chromeVerCache = m ? parseInt(m[1], 10) : 0;
+    return __chromeVerCache;
+  }
+
+  /* 是否电视 / 投影 / 盒子这类大屏设备。
+     以前「自动」只看内核版本：只要 WebView ≥ Chrome 76 就当成强机，
+     直接给「完整特效 + 画质优先」。但很多电视的内核是新的、GPU 却很弱
+     （4 核盒子 / 投影），全开毛玻璃 + 640 宽海报反而更卡。
+     这里按 UA 关键字和 Android 无触屏 + 低并发两项兜底判断，
+     命中后自动档最高只到均衡档（烘焙模糊，视觉几乎一样）、资源走流畅优先。 */
+  var __tvCache = -1;
+  function isTvDevice() {
+    if (__tvCache >= 0) return !!__tvCache;
+    var ua = navigator.userAgent || '';
+    var tv = /\b(TV|SmartTV|Smart TV|Android TV|Google TV|GoogleTV|BRAVIA|Fire TV|AFT[A-Z]?|XGIMI|Hisense|Skyworth|Changhong|MiTV|MIBOX|Amlogic|Projector)\b/i.test(ua);
+    if (!tv && /Android/i.test(ua)) {
+      var touch = navigator.maxTouchPoints || 0;
+      var cores = navigator.hardwareConcurrency || 0;
+      if (touch === 0 && cores > 0 && cores <= 4) tv = true;
+    }
+    __tvCache = tv ? 1 : 0;
+    return tv;
   }
 
   function uaShort() {
@@ -9996,11 +10372,16 @@
     return v ? ('Chromium ' + v) : '未知内核';
   }
 
-  /* 「界面特效 = 自动」落到哪一档：内核够新 + 真的支持毛玻璃才给完整特效，
-     否则给均衡档（模糊烘进图片，视觉几乎一样但不挂 CSS filter）。 */
+  /* 「界面特效 = 自动」落到哪一档：内核够新 + 真的支持毛玻璃 + 不是电视设备
+     才给完整特效，否则给均衡档（模糊烘进图片，视觉几乎一样但不挂 CSS filter）。
+     结果缓存：滚动 / 按键事件里会高频调用 fxLevel()，以前每次都要重新跑
+     CSS.supports（极米上实测单次 ~15ms），等于每滚一帧都白付一次。 */
+  var __fxAutoCache = '';
   function fxAutoLevel() {
+    if (__fxAutoCache) return __fxAutoCache;
     var glass = !!(window.CSS && CSS.supports && CSS.supports('backdrop-filter', 'blur(2px)'));
-    return (chromeVer() >= 76 && glass) ? 'high' : 'mid';
+    __fxAutoCache = (chromeVer() >= 76 && glass && !isTvDevice()) ? 'high' : 'mid';
+    return __fxAutoCache;
   }
 
   function fxLevel() {
@@ -10013,8 +10394,10 @@
   }
 
   /* 「性能优化 = 自动」：内核新、渲染管线快的机器给画质优先，其余省资源。
-     极米这台（Chromium 62）自动落在流畅优先。 */
+     极米这台（Chromium 62）自动落在流畅优先；电视 / 投影即使内核 ≥ 76
+     也一律走流畅优先（大屏海报多、GPU 弱，640 宽海报和长缓动会更卡）。 */
   function perfAutoLevel() {
+    if (isTvDevice()) return '流畅优先';
     return chromeVer() >= 76 ? '画质优先' : '流畅优先';
   }
 
@@ -10026,11 +10409,13 @@
 
   function menuAutoDesc(key) {
     if (key === 'fx') {
-      return '推荐 · 按内核与实际渲染方式选择 · 检测：' + uaShort() + ' → ' +
+      return '推荐 · 按内核与设备类型自动选择 · 检测：' + uaShort() +
+        (isTvDevice() ? ' / 电视设备' : '') + ' → ' +
         (fxAutoLevel() === 'high' ? '完整特效（支持毛玻璃）' : '均衡档（模糊烘进图片，不挂滤镜）');
     }
     if (key === 'perf') {
-      return '推荐 · 按内核与内存自动选择 · 检测：' + uaShort() + ' → ' + perfAutoLevel();
+      return '推荐 · 按内核与内存自动选择 · 检测：' + uaShort() +
+        (isTvDevice() ? ' / 电视设备' : '') + ' → ' + perfAutoLevel();
     }
     if (key === 'hwAccel') {
       return '由系统决定（默认） · 检测：' + uaShort() + ' → 窗口级硬件加速';
@@ -11026,6 +11411,35 @@
           openOverlay('guide');
           break;
 
+        /* ---------------- 应用更新 ---------------- */
+        case 'check-update':
+          if (S.update.downloading) {
+            if (S.overlay !== 'update') openOverlay('update');
+            break;
+          }
+          S.update.error = '';
+          S.update.state = 'checking';
+          if (S.overlay === 'update') renderOverlay();
+          else openOverlay('update');
+          checkUpdate(false);
+          break;
+
+        case 'update-recheck':
+          checkUpdate(false);
+          break;
+
+        case 'update-start':
+          updateStart();
+          break;
+
+        case 'update-cancel':
+          updateCancel();
+          break;
+
+        case 'update-install':
+          updateInstall();
+          break;
+
         case 'guide-next':
           if (S.guideStep < 2) { S.guideStep++; renderOverlay(); }
           else finishGuide();
@@ -11839,6 +12253,21 @@
         S.guideStep = 0;
         openOverlay('guide');
       }, 900);
+    }
+
+    /* 启动后静默检查一次 GitHub Release 更新：每天最多一次，
+       发现新版本只弹一条 toast 提示，不主动弹层打断观看。
+       带 ?keys= / ?open= / ?noautoupdate 的调试启动跳过。 */
+    if (!openParam && !keysParam && !/[?&]noautoupdate=1/.test(window.location.search)) {
+      setTimeout(function () {
+        if (!S.prefs.guideDone) return;
+        if (S.stack.length || S.overlay) return;
+        var last = 0;
+        try { last = Number(localStorage.getItem('possi.update.checkedAt') || 0) || 0; } catch (e) {}
+        if (Date.now() - last < 24 * 3600 * 1000) return;
+        try { localStorage.setItem('possi.update.checkedAt', String(Date.now())); } catch (e) {}
+        checkUpdate(true);
+      }, 5000);
     }
 
     /* 预览调试：?qa=1 显示当前焦点 / 滚动 / 弹层状态，便于截图核对。

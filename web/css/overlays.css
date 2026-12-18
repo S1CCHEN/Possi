@@ -1210,15 +1210,19 @@
   width: 100%;
   text-align: left;
   border-radius: .8rem;
-  overflow: hidden;
+  /* 和 .poster-card 同一个坑：overflow:hidden + 圆角会让 Chrome 62 给每张卡
+     开一层带圆角遮罩的离屏面。搜索结果一次几十张卡，滚动 / 翻页都会明显发卡。
+     改成不裁剪：卡片自己的底色仍按 border-radius 画圆角，封面图自己负责上圆角。 */
+  overflow: visible;
   background: var(--bg-soft);
-  box-shadow: 0 .5rem 1.1rem rgba(0, 0, 0, .3);
-  transition: transform .3s var(--ease), box-shadow .3s var(--ease);
+  box-shadow: 0 .3rem .5rem rgba(0, 0, 0, .28);
+  transition: transform .16s var(--ease), box-shadow .16s var(--ease);
 }
 .s-art {
   display: block;
   width: 100%;
   padding-top: var(--poster-pad, 145%);
+  border-radius: .8rem .8rem 0 0;
   background-size: cover;
   background-position: center;
   background-color: #171a20;
@@ -1245,7 +1249,7 @@
 /* 聚焦只要缩放，不要那圈白框。倍率和首页 / 放映厅统一成 1.07 —— 1.05 在小卡上几乎看不出来 */
 .s-card.is-focused {
   transform: scale(1.07);
-  box-shadow: 0 1rem 2rem rgba(0, 0, 0, .4);
+  box-shadow: 0 .3rem .5rem rgba(0, 0, 0, .38);
 }
 
 /* ---------------------------- 搜索空态：两列竖排 ----------------------------
@@ -2260,6 +2264,37 @@ body.is-ime .search-sheet.is-multi .search-body { grid-template-columns: 13.4rem
   font-size: calc(.82rem * var(--tsp));
   color: #8b8b91;
   text-align: center;
+}
+
+/* ---------- 软件更新 ---------- */
+
+.upd-sheet { width: 46rem; }
+.upd-notes-h { margin-top: .1rem; }
+.upd-notes {
+  max-height: 12rem;
+  font-family: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.upd-prog {
+  height: .55rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .08);
+  overflow: hidden;
+  margin: .2rem 0 .7rem;
+}
+.upd-prog i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: #17171a;
+  transition: width .18s linear;
+}
+.upd-status {
+  font-size: calc(.84rem * var(--tsp));
+  color: #6a6a72;
+  margin-bottom: 1rem;
 }
 
 /* ---------- 引导页 ---------- */

@@ -195,7 +195,7 @@
     contacts: {
       email: 'sichen74@outlook.com'
     },
-    version: { name: 'Possi无限可能', no: 'V1.0' },
+    version: { name: 'Possi无限可能', no: 'V2.3.0' },
 
     /* 首页轮换（内置剧照池：10 部片子 × 剧照 + 片名 logo。
        每次启动由 app.js 的 pickHeroSlides 随机挑 6 组轮换，源仓库刮不到也用这组） */

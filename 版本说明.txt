@@ -3993,3 +3993,115 @@ v25 · 首页剧照与底部之间的「台阶」消除（2026-10-30 01:15）
      1.2 倍上采样 → 这是真糊。改法是让应用落到主屏 display 0（1920x1080）
      或把 MuMu 窗口/分辨率拉满；本次实测 --display 0 仍被 MuMu 投到随机副屏
      （88/89/90/92/94/95 每次变），属模拟器侧行为，应用代码管不到。
+
+
+================================================================
+第三十九节 · 2026-12-18   电视端界面卡顿专项优化（不改观感）
+================================================================
+一、为什么装电视上还是卡（极米 Chrome 62 + Mali-G51）
+   1) 自动档误判：旧逻辑只看内核版本，WebView ≥ Chrome 76 就判成「强机」，
+      直接给「完整特效 + 画质优先」。不少电视 / 投影 / 盒子内核是新的、GPU 很弱，
+      全开毛玻璃 + 640 宽海报反而比均衡档更卡。
+   2) 焦点过渡一直在重绘：base 的 [data-focusable] 以及顶栏胶囊、设置行、搜索结果卡、
+      选集格等组件自己写的 transition 里都带 box-shadow / filter。这些阴影带高斯模糊，
+      遥控每按一下，新旧两张卡要连续 0.3s 重画带模糊阴影的中间帧。CDP 时间线里
+      一次方向键能产生二十多次 Paint / UpdateLayoutTree。
+   3) 每张海报卡片的模糊阴影：软件光栅实测，卡片阴影一项占首页滚动约 1/4 绘制时间
+      （单次按键测量 Paint+Raster 312ms → 去掉阴影 239ms）。
+   4) 事件里反复跑 CSS.supports：滚动 / 按键时 fxLevel() 每次都重新判断
+      「是不是均衡档」，内部要跑 chromeVer 正则 + CSS.supports('backdrop-filter')，
+      Chrome 62 上单次约 15ms，等于每滚一帧白付一次。
+   5) Chrome 62 的 gap 兼容层：每个新增节点对 120 多条规则逐条 matches()，
+      设置页 / 搜索页一次 innerHTML 几百个节点就是几万次匹配。改成按基座类名分桶后
+      扫描耗时约降到 1/3，包裹结果（.fx-gap-t 数量）逐页比对一致。
+   6) 搜索结果卡 .s-card 还留着和之前 .poster-card 一样的坑：overflow:hidden + 圆角
+      + scale(1.07) + 大阴影，Chrome 62 会给每张卡开带圆角遮罩的离屏面。
+
+二、改法（只动 web/css 与 web/js/compat.js、app.js；Java / 播放器零改动）
+   · web/css/base.css： [data-focusable] 的过渡只保留 transform / background-color /
+     color / opacity，删掉 box-shadow 与 filter，时长从 .3s 收到 .18s（终态外观不变）。
+   · web/css/fx.css： 非兼容档统一压成
+     `transition-property: transform, background-color, color, opacity; .16s !important`，
+     盖掉各组件自带的 box-shadow 过渡；兼容模式（low）白名单不受影响。
+   · web/css/screens.css： .poster-card 阴影 0 .35rem .8rem → 0 .3rem .5rem（模糊半径
+     8.5px → 5.3px）；聚焦态、.hall-grid 聚焦态同步收窄。暗底上截图几乎分辨不出。
+   · web/css/overlays.css： .s-card 去掉 overflow:hidden，封面 .s-art 自己保留上圆角；
+     阴影收到 .5rem、聚焦阴影从 1rem 2rem 收到 .5rem。
+   · web/js/app.js： 缓存 chromeVer() 与 fxAutoLevel()；新增 isTvDevice()（UA 含
+     TV/XGIMI/BRAVIA 等关键字，或 Android 无触屏且核心数 ≤4）；自动特效档在电视设备上
+     最高只到「均衡档」，自动性能档在电视设备上一律「流畅优先」；设置页「自动」说明
+     同步标出「电视设备」。
+   · web/js/compat.js： gap 兼容扫描按基座选择器最后一个类名分桶，每个节点只测自己
+     classList 命中的规则。
+
+三、验证（本机 Edge + Playwright，Chrome 62 UA / 1280x720 / dpr1.5 / CPU 4x 节流）
+   · 遥控连按 24 次（12 下 + 12 右）：
+       原版 Paint 448ms / 519 次，UpdateLayoutTree 等事件密集；
+       优化版 Paint 209ms / 147 次（绘制事件 -72%，Paint 耗时 -53%），
+       p95 帧间隔 12ms → 6ms，p99 24ms → 18ms。
+   · 卡片阴影软件光栅（--disable-gpu）：RasterTask 均值约 312 → 242ms（-23%）。
+   · gap 兼容扫描（强制走 Chrome 62 分支）：开设置 / 切设置页 / 开搜索分别
+       24.9ms → 6.8ms、3.9ms → 1.2ms、4.0ms → 1.2ms；.fx-gap-t 数量逐页一致。
+   · 自动档判定：XGIMI Chrome62 → mid；XGIMI Chrome110 → mid（不再误开 high）；
+     桌面 Chrome126 → high。
+   · 首页 / 放映厅 / 云盘 / 音乐 / 设置 / 搜索冒烟：无 JS 报错；截图对比 1:1 无感差。
+   · 未真机实测（本机无 adb / 极米不在线），需装到极米上复核观感与帧率。
+
+四、安装包
+   Possi-TV_armv7_优化版_20261218.apk（31.4 MB，v1+v2+v3 签名、zipalign 通过）
+   ⚠ 重新签名用的是新证书（本机没有 10-31 版的签名私钥），安装前需要先卸载旧版，
+     再安装新版；旧版本地设置会清空。之后升级若继续用同一把钥匙则无需再卸载。
+
+五、同步位置
+   web/ 与 android/app/src/main/assets/web/ 已同步；改动 6 个文件：
+   css/base.css、css/fx.css、css/screens.css、css/overlays.css、js/app.js、js/compat.js。
+
+================================================================
+第四十节 · 2026-12-18 应用内更新系统 + GitHub Release 发版（V2.3.0）
+================================================================
+
+一、版本与更新源
+   · versionCode 3 / versionName 2.3.0；更新源为公开仓库 S1CCHEN/Possi 的
+     GitHub Releases（https://api.github.com/repos/S1CCHEN/Possi/releases/latest）。
+   · tag 约定 vX.Y.Z 与 versionName 一致；资产约定：
+       Possi-TV_armv7_VX.Y.Z.apk    （-PabiV7，投影仪/电视）
+       Possi-Phone_arm64_VX.Y.Z.apk （-PabiV8，手机）
+     前端按 /__possi/appInfo 返回的 abi 自动选包。
+
+二、前端（web/js/app.js、api.js、data.js、css/overlays.css）
+   · APP_VER：启动时通过原生桥 appInfo() 读取 code/name/abi；浏览器预览回退 2.3.0。
+   · API.githubLatestRelease()：原生 Net.request GET GitHub API（15s 超时、不走 WebView
+     CORS），无原生桥时回退 fetch。
+   · 设置 → 关于 新增「软件更新」行（检查更新 / 发现新版本 vX / 已是最新 / 检查失败），
+     版本徽标随更新状态变化；更新浮层复用 fb-sheet 样式，含更新说明、安装包大小、
+     进度条、下载进度文案、取消/重试/安装按钮；保留遥控焦点与初始焦点。
+   · 流程：检查 → 比较 semver → 立即更新调用 updateDownload(asset URL) → 原生回调
+     __possiUpdate progress/done/cancelled/error/permission-denied → 下载完成自动
+     调起安装器；取消后可重试；下载中关闭浮层不中断下载。
+   · 启动 5 秒后静默检查一次（跳过 ?keys/?open/?noautoupdate=1；24 小时内不重复），
+     有新版本仅 toast 提示，不打扰首页。
+
+三、原生（AppUpdater.java 新增；MainActivity.java / AndroidManifest.xml 修改）
+   · 桥方法：appInfo()、updateDownload(url)、updateCancel()、updateInstall()、openExternal(url)。
+   · 下载：仅允许 https 且 host 为 github.com / api.github.com / *.githubusercontent.com；
+     手动跟随重定向（最多 6 次）；流式写入 cacheDir/update/possi-update.apk.part，
+     完成后改名；进度每 250ms 通过 window.__possiUpdate 推前端；取消用原子标志。
+   · 安装：FileProvider（已含 cache-path）content:// 交给系统安装器；Android 8+ 无
+     「安装未知应用」权限时跳 ACTION_MANAGE_UNKNOWN_APP_SOURCES，onResume 中
+     resumeInstallIfPending() 自动续装。Manifest 新增 REQUEST_INSTALL_PACKAGES。
+
+四、固定签名（务必保留）
+   · 新增 possi-sign.jks（alias possi，storepass/keypass possi-release-2026，CN=Possi，
+     SHA-256 1207fec6…add14），副本 D:\备份\Possi\possi-sign.jks；.gitignore 追加 *.jks。
+   · android/app/build.gradle：仓库上一级存在 possi-sign.jks 时 debug/release 都用它签名。
+   · 2026-12-18 之前所有包（含第一轮优化测试包）均为临时签名，首次装 V2.3.0 要卸载旧版；
+     从 V2.3.0 起同签名可直接覆盖更新。
+
+五、产物与验证
+   · Possi-TV_armv7_V2.3.0.apk（armeabi-v7a，32.0 MB，含 IJK 六 so）
+   · Possi-Phone_arm64_V2.3.0.apk（arm64-v8a，25.3 MB）
+   · aapt2：versionCode=3/versionName=2.3.0，含 REQUEST_INSTALL_PACKAGES，ABI 正确；
+     apksigner：两者均为 CN=Possi 固定证书；包内 assets/web 与源码一致。
+   · Playwright 模拟 GitHub Release v2.4.0：关于行、发现新版本浮层、下载 URL 按 ABI 选择、
+     33.3% 进度、取消、下载完成自动安装、已是最新分支均通过，0 个页面报错。
+   · 本机无 Android 设备，原生下载/安装器/权限跳转未真机实测。

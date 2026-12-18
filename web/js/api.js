@@ -1576,9 +1576,37 @@ window.PossiAPI = (function () {
     try { if (nv().lxScanStop) nv().lxScanStop(); } catch (e) { /* ignore */ }
   }
 
+  /* ---------------- 应用更新：GitHub 最新 Release ---------------- */
+
+  /** 读取 S1CCHEN/Possi 的最新 Release（公开仓库，匿名可读，不需要 token）。
+      原生桥走 Net.request 带上 GitHub 要求的 Accept / User-Agent；浏览器预览走 httpText。 */
+  function githubLatestRelease() {
+    return new Promise(function (resolve, reject) {
+      var url = 'https://api.github.com/repos/S1CCHEN/Possi/releases/latest?ts=' + Date.now();
+      var headers = JSON.stringify({
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'Possi-TV-Updater'
+      });
+      httpRequest('GET', url, headers, '', 15, function (err, status, hs, body) {
+        if (err) {
+          reject(new Error((err && err.message) ? err.message : '网络连接失败'));
+          return;
+        }
+        if (status === 404) { reject(new Error('仓库还没有发布版本')); return; }
+        if (status !== 200) { reject(new Error('GitHub 返回 ' + status)); return; }
+        try {
+          resolve(JSON.parse(body));
+        } catch (e) {
+          reject(new Error('版本信息格式异常'));
+        }
+      });
+    });
+  }
+
   return {
     getPrefs: getPrefs,
     savePrefs: savePrefs,
+    githubLatestRelease: githubLatestRelease,
     search: search,
     detail: cmsDetail,
     latest: cmsLatest,

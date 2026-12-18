@@ -215,4 +215,19 @@ Android 侧：`adb shell am start -n com.possi.tvbox/.MainActivity -e startUrl "
 
 - spider（Jar）站点需另接内核（WebView 壳跑不了 Java spider），现标「需内核」。
 - 飞牛音乐无开放 API，用 WebDAV 音乐目录替代。
-- 待办：release 签名打包（需 keystore）、选集切线路 UI 细化、海报懒加载占位。
+- 待办：选集切线路 UI 细化、海报懒加载占位。
+
+---
+
+## 13. 应用内更新与发版规范（V2.3.0 起）
+
+- 更新源：公开仓库 `https://github.com/S1CCHEN/Possi` 的 GitHub Releases（匿名可读，无需 token）。
+- 入口：**设置 → 关于 → 软件更新 → 检查更新**。也可自动检查：启动 5 秒后静默拉取 `releases/latest`，24 小时内不重复，发现新版本用 toast 提示。
+- 流程：GitHub API 取最新 Release → 比较 tag（`vX.Y.Z`）与本机 `versionName` → 按 `GET /__possi/appInfo` 的 `abi` 选资产 → 原生流式下载到 `cacheDir/update/possi-update.apk`（显示进度、可取消）→ FileProvider 交给系统安装器；Android 8+ 首次需在「安装未知应用」里允许一次，`onResume` 会自动续装。
+- **发版约定（以后每次更新必须遵守）**：
+  1. `android/app/build.gradle` 的 `versionCode` 加 1，`versionName` 改成新版本号（如 `2.4.0`）。
+  2. 打 tag `vX.Y.Z`（与 `versionName` 一致），创建 Release 并上传两个资产：
+     - `Possi-TV_armv7_VX.Y.Z.apk`（`assembleDebug -PabiV7`）
+     - `Possi-Phone_arm64_VX.Y.Z.apk`（`assembleDebug -PabiV8`）
+  3. **必须使用同一签名证书**：`possi-sign.jks`（alias `possi`，store/key 密码 `possi-release-2026`），构建脚本会在仓库上一级目录找到它时自动给 debug/release 签名。keystore 已被 `.gitignore` 忽略，绝不入库；请离线备份 `D:\备份\Possi\possi-sign.jks`。
+- 2026-12-18 之前的旧包与第一轮优化测试包均为临时签名，与 V2.3.0 签名不同，**首次安装 V2.3.0 需先卸载旧版**；从 V2.3.0 起可直接在应用内覆盖更新。

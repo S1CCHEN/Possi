@@ -249,8 +249,11 @@
      只有被遥控选中的那一张才需要提层，见 .is-focused。 */
   /* 卡片阴影别开太大：阴影是每一帧跟着卡片重新栅格化的。
      以前 0 .6rem 1.4rem(=56px 模糊)，首页一屏几十张卡就是几十层大模糊，
-     滚动实测 29.9fps；收到 .35/.8 后配合文字投影调优回到 55fps，肉眼几乎无差。 */
-  box-shadow: 0 .35rem .8rem rgba(0, 0, 0, .32);
+     滚动实测 29.9fps；收到 .35/.8 后配合文字投影调优回到 55fps，肉眼几乎无差。
+     2026-12-18：再收到 .3/.5（模糊半径 8.5px → 5.3px）。软件光栅实测卡片阴影
+     一项就占了首页滚动约 1/4 的绘制时间，缩到 .5rem 后成本基本回到「无阴影」
+     一档，截图上观感与原值几乎分不出来（暗底上的层次减弱不到一格）。 */
+  box-shadow: 0 .3rem .5rem rgba(0, 0, 0, .3);
 }
 /* 海报比例：默认 2:3，接入真实片源后按源仓库海报尺寸自动适配 */
 .poster-card::before {
@@ -263,7 +266,7 @@
   /* 聚焦态用「和普通卡片同一档的阴影 + 细白描边」，别用 --shadow-card 那套 1.8rem/3.6rem：
      提层之后整张卡片（含阴影）每帧都要重画一次，半径越大越贵。
      极米实测（同样的遥控节奏）：大阴影 43.6fps / Janky 48%，换这档后 50.0fps / Janky 40%。 */
-  box-shadow: 0 .35rem .8rem rgba(0, 0, 0, .32), 0 0 0 .12rem rgba(255, 255, 255, .22);
+  box-shadow: 0 .3rem .5rem rgba(0, 0, 0, .3), 0 0 0 .12rem rgba(255, 255, 255, .22);
   will-change: transform;
   z-index: 6;
 }
@@ -1292,7 +1295,7 @@ body[data-fx="high"] .drive-wall.is-thumb {
    否则遥控一移动就要重画「大卡片 + 2rem 模糊阴影」，帧率掉得比首页更狠 */
 .hall-grid .poster-card.is-focused {
   transform: scale(1.07);
-  box-shadow: 0 .35rem .8rem rgba(0, 0, 0, .4);
+  box-shadow: 0 .3rem .5rem rgba(0, 0, 0, .38);
 }
 
 /* 空状态 */

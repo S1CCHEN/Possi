@@ -663,6 +663,8 @@ public class MainActivity extends Activity {
                 && previewBox.getVisibility() == View.VISIBLE) {
             try { previewHanded.play(); } catch (Throwable ignored) {}
         }
+        /* 应用内更新：从「安装未知应用」授权页返回后继续安装 */
+        AppUpdater.resumeInstallIfPending(this);
         /* 播放器交棒通常发生在 PlayerActivity 的 onStop/onDestroy 里，
            比这里晚一步，所以两边都问一次：这里先试，接棒那一刻再试 */
         if (HANDOFF_PLAYER != null) askPageAdoptHandoff();
@@ -1204,6 +1206,42 @@ public class MainActivity extends Activity {
                     deliver(cbId, result);
                 }
             }, "possi-lx-http").start();
+        }
+
+        /* ---------------- 应用内更新 ---------------- */
+
+        /** 返回应用版本与 ABI：{"code":3,"name":"2.3.0","abi":"armv7"} */
+        @JavascriptInterface
+        public String appInfo() {
+            return AppUpdater.info(MainActivity.this);
+        }
+
+        /** 流式下载 GitHub Release 里的 APK；进度通过 window.__possiUpdate 回调 */
+        @JavascriptInterface
+        public boolean updateDownload(String url) {
+            return AppUpdater.download(MainActivity.this, url);
+        }
+
+        @JavascriptInterface
+        public void updateCancel() {
+            AppUpdater.cancel();
+        }
+
+        /** 调起系统安装器：started / need-permission / no-apk / error:xxx */
+        @JavascriptInterface
+        public String updateInstall() {
+            return AppUpdater.install(MainActivity.this);
+        }
+
+        /** 用系统浏览器打开外部链接（更新页兜底等） */
+        @JavascriptInterface
+        public void openExternal(final String url) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    handleUrl(url);
+                }
+            });
         }
 
         /* ---------------- 洛雪音源脚本仓库 ---------------- */
