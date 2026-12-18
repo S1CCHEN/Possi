@@ -293,7 +293,11 @@ final class Net {
         try {
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", safeUa(ua));
-            conn.setRequestProperty("Accept", "image/avif,image/webp,image/*,*/*;q=0.8");
+            /* 绝不能声明 image/avif：Android 8 的 BitmapFactory 和极米 Chrome 62 都解不了 AVIF，
+               腾讯/豆瓣图床看到 Accept 里有 avif 就回 AVIF —— 原生缩图失败只好把整张
+               300KB 原图 base64 塞进 DOM，缩略图仍是裂的，还白卡主线程几十毫秒。
+               只声明老设备确实能解的格式，图床才会回 JPEG/WebP。 */
+            conn.setRequestProperty("Accept", "image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5");
             if (referer != null && !referer.trim().isEmpty()) {
                 conn.setRequestProperty("Referer", referer.trim());
             }

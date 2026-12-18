@@ -785,15 +785,15 @@ body[data-fx="low"] .screen.is-active {
 body[data-fx="low"] .overlay { animation: overlay-in .15s linear both !important; }
 body[data-fx="low"] .overlay.is-leaving { animation: overlay-out .18s linear both !important; }
 
-/* 2.1) 面板本身也要动。上面只放行了幕布，面板还是「瞬间出现 / 瞬间消失」：
-      用户反馈「按搜索直接全屏、按返回直接没影，太突兀」就是这一条造成的。
-      面板的 transform 由合成器做（一次性栅格化），不进逐帧重绘；
-      时长比高档压短一档。退场清 DOM 的时机不再写死，由 app.js 等 animationend。 */
-body[data-fx="low"] .sheet {
-  animation: sheet-in .22s var(--ease) both !important;
-}
+/* 2.1) 低档面板不要再做 transform: translateY + scale 动画。
+      2026-12-19 极米真机 Tracing 实测：打开搜索浮层时 GPU 栅格化 325ms、
+      SwapBuffers 192ms、layout 170ms，首帧后还有 237~417ms 冻帧 —— 就是
+      .sheet 动画的 scale/opacity 让整块（几十个键 + 卡片）每帧重新栅格化。
+      保留幕布 .overlay 的纯 opacity 淡入淡出（合成器直接混两层，不重栅格），
+      面板随幕布一起淡入，观感仍是柔和出现，但不再卡死半秒。 */
+body[data-fx="low"] .sheet,
 body[data-fx="low"] .overlay.is-leaving .sheet {
-  animation: sheet-out .2s var(--ease-soft) both !important;
+  animation: none !important;
 }
 
 /* 3) 加载中的呼吸指示。停掉它页面在等数据时完全没有反馈，看着像卡死；
@@ -1019,3 +1019,27 @@ body.no-backdrop #stage .topbar .topbar-right .hud-pill:not(.is-focused) {
   border-color: rgba(255, 255, 255, .14);
   box-shadow: none;
 }
+
+/* 搜索浮层预热缓存（app.js scheduleSearchWarm / renderOverlay）：
+   透明、不接收指针、不参与 Focus 扫描、压在活动浮层下面，但保持 display 与
+   排版，让 Chrome 提前把整块（含 88 个圆角元素）栅格进图层缓存；真正打开时
+   只把 opacity 从 0 放到 1，实测 16.7ms/帧，零掉帧。
+   权重用 body[data-fx] .overlay.is-warm 压过下面各档的 .overlay 动画 !important */
+/* 低档浮层固定成独立合成层：一旦拥有自己的图层，opacity 0↔1 只是合成器混层，
+   不再把浮层内容并回主图层重绘；实测不加时显示缓存浮层首帧会掉到 200ms。
+   （只占一块全屏 RGBA 层，反复开关不重栅格，换来的稳定性远比这点显存值） */
+body[data-fx="low"] .overlay {
+  will-change: opacity;
+}
+/* 隐藏的预热缓存连 overlay-in 动画都不要跑，属性一去（激活）就照常淡入 */
+body[data-fx="low"] .overlay.is-warm[data-warm] {
+  animation: none !important;
+  transition: none !important;
+}
+body[data-fx="low"] .overlay.is-warm .sheet,
+body[data-fx="low"] .overlay.is-warm .sheet * {
+  animation: none !important;
+}
+/* 注：浮层打开期间暂停背后首页轮播进度条（.hb-fill）用 JS 内联 animationPlayState，
+   不要写成 body.is-locked #screens * 这种后代选择器 —— 给 body 加个 class 会命中
+   全页 400+ 后代触发整棵样式重算，极米实测把打开搜索从 24ms 拖到 400ms。 */

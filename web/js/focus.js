@@ -10,14 +10,24 @@ window.Focus = (function () {
   var scopeEl = document.body;
   var current = null;
 
+  /* 2026-12-19：以前每个候选都调一次 getComputedStyle 判 visibility /
+     display / opacity。极米真机实测 85 个可聚焦元素一次 collect() 里
+     getComputedStyle 占 14.5ms（rect 只占 1ms）—— 上下键跨海报行时整屏
+     扫描直接 30ms，掉到 30fps。
+     这里改成不碰计算样式，只做零成本的语义判断：
+       · display:none（含祖先）→ rect 宽高必为 0，已被尺寸判断拦掉；
+       · visibility:hidden → 只有 body.is-veiled 下的 .screen，collect 的
+         cull 已经按 activeScreen/veiled 直接排除了；
+       · opacity:0 的幽灵控件 → 目前只有歌词页的 .lc-back.is-ghost
+         （以及退场动画中的 .is-leaving 浮层），按类名排掉即可。
+     行为与原实现对齐，但一次方向键省下 10~30ms 主线程。 */
   function isVisible(el, rect) {
     if (!el || el.disabled) return false;
-    if (el.closest('[hidden]')) return false;
+    if (el.closest('[hidden], .is-leaving, [data-warm]')) return false;
     var r = rect || el.getBoundingClientRect();
     if (r.width <= 2 || r.height <= 2) return false;
-    var cs = getComputedStyle(el);
-    if (cs.visibility === 'hidden' || cs.display === 'none') return false;
-    if (parseFloat(cs.opacity) < 0.06) return false;
+    if (el.classList && el.classList.contains('is-ghost') &&
+        el.classList.contains('lc-back')) return false;
     return true;
   }
 
@@ -83,9 +93,7 @@ window.Focus = (function () {
   function clampNum(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
   function animScroll(node, prop, to, dur) {
-    var max = prop === 'scrollTop'
-      ? node.scrollHeight - node.clientHeight
-      : node.scrollWidth - node.clientWidth;
+    var max = scrollMax(node, prop);
     if (!(max > 0)) return;
     to = clampNum(to, 0, max);
     /* 截图工具（无头 Edge + --virtual-time-budget）里 rAF 不推进，
@@ -149,13 +157,58 @@ window.Focus = (function () {
 
   /* 找最近的「能纵向滚动」的祖先（首页/放映厅是 #screens，设置页是 .set-main…） */
   function scrollerOf(node) {
+    /* 同一张卡的滚动祖先不会变：缓存到节点上，省掉每按一次方向键就沿祖先链
+       getComputedStyle + scrollHeight 的一串布局读取（26ms 的 move 里有一部分在这里）。
+       找到的滚动容器顺手记到沿途祖先上（如 .rail-track / .rows），同一行 /
+       同一屏的其他卡下一键直接命中缓存，不用每张卡都重新爬一遍。 */
+    var cached = node.__possiSc;
+    if (cached && document.contains(cached)) return cached;
     var box = node.parentElement;
+    var chain = [];
     while (box && box !== document.body && box !== document.documentElement) {
+      var pc = box.__possiSc;
+      if (pc && document.contains(pc)) {
+        for (var c = 0; c < chain.length; c++) { try { chain[c].__possiSc = pc; } catch (e) {} }
+        try { node.__possiSc = pc; } catch (e2) {}
+        return pc;
+      }
       var cs = getComputedStyle(box);
-      if (/(auto|scroll)/.test(cs.overflowY) && box.scrollHeight > box.clientHeight + 4) return box;
+      if (/(auto|scroll)/.test(cs.overflowY) && box.scrollHeight > box.clientHeight + 4) {
+        for (var k = 0; k < chain.length; k++) { try { chain[k].__possiSc = box; } catch (e3) {} }
+        try { node.__possiSc = box; } catch (e4) {}
+        return box;
+      }
+      chain.push(box);
       box = box.parentElement;
     }
     return null;
+  }
+
+  /* 滚动上限缓存：布局没变时 scrollHeight - clientHeight 是常量，但直接读会
+     在上一帧焦点样式还没结算时强制一次 layout（真机纵向 move 里占 ~10ms）。
+     用 layoutGen 标记 DOM 结构版本（MutationObserver + 切屏/窗口变化显式递增），
+     连按时只在第一键算一次真实上限，后续键零强制布局；一旦分块插卡 / 切屏 /
+     改窗口尺寸，版本变了立刻重算，不会把滚动范围卡在旧值上。 */
+  var layoutGen = 0;
+  function invalidateScroll() { layoutGen++; }
+  if (typeof MutationObserver !== 'undefined') {
+    try {
+      new MutationObserver(function () { layoutGen++; }).observe(document.documentElement, {
+        childList: true, subtree: true
+      });
+    } catch (e) {}
+  }
+  window.addEventListener('resize', invalidateScroll, false);
+
+  function scrollMax(node, prop) {
+    var st = node.__possiMax;
+    var now = Date.now();
+    if (st && st.gen === layoutGen && st.prop === prop && now - st.t < 600) return st.v;
+    var v = prop === 'scrollTop'
+      ? node.scrollHeight - node.clientHeight
+      : node.scrollWidth - node.clientWidth;
+    node.__possiMax = { prop: prop, v: v, t: now, gen: layoutGen };
+    return v;
   }
 
   /* 根字号 = 舞台宽/100（1920 下 19.2px）。这里每次现读、不做缓存：
@@ -573,7 +626,7 @@ window.Focus = (function () {
     var sc = scrollerOf(current);
     var lockIn = false;
     if (sc && (dir === 'up' || dir === 'down')) {
-      var maxTop = sc.scrollHeight - sc.clientHeight;
+      var maxTop = scrollMax(sc, 'scrollTop');
       lockIn = dir === 'up' ? sc.scrollTop > 4 : sc.scrollTop < maxTop - 4;
     }
 
@@ -651,6 +704,7 @@ window.Focus = (function () {
     setScope: setScope,
     focus: focus,
     clear: clear,
+    invalidateScroll: invalidateScroll,
     move: move,
     activate: activate,
     refresh: refresh,
