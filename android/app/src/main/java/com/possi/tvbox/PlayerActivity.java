@@ -148,6 +148,8 @@ public class PlayerActivity extends Activity {
     private static final int P_KERNEL = 13;
     /** 用其他播放器打开：系统播放器 / Kodi / 选择应用 */
     private static final int P_EXTERNAL = 14;
+    /** 本机所有能接视频的应用（自绘列表，替代系统白底选择器） */
+    private static final int P_EXTERNAL_ALL = 15;
 
     /* ---------------- 面板行类型 ---------------- */
     private static final int R_ACTION = 0;   // OK 执行
@@ -1990,6 +1992,7 @@ public class PlayerActivity extends Activity {
             case P_MORE: buildMorePanel(); break;
             case P_KERNEL: buildKernelPanel(); break;
             case P_EXTERNAL: buildExternalPanel(); break;
+            case P_EXTERNAL_ALL: buildExternalAllPanel(); break;
             default: break;
         }
         renderRows();
@@ -2728,7 +2731,7 @@ public class PlayerActivity extends Activity {
         sys.act = new Runnable() {
             @Override
             public void run() {
-                launchExternal(null);
+                launchSystemDefault();
             }
         };
         addRow(sys);
@@ -2749,17 +2752,99 @@ public class PlayerActivity extends Activity {
         }
 
         Row pick = row(R_ACTION, "选择其他应用…");
-        pick.value = "系统选择器";
+        pick.value = "全部应用 ›";
         pick.act = new Runnable() {
             @Override
             public void run() {
-                launchChooser();
+                openPanel(P_EXTERNAL_ALL, P_EXTERNAL);
             }
         };
         addRow(pick);
 
         addRow(row(R_TITLE, "外部播放器不接收登录 headers 与外挂字幕，"
                 + "需要这些能力时请留在本播放器内。"));
+    }
+
+    /** 本机所有能接收视频的应用，用 Possi 深玻璃面板列出来（不再弹系统白底选择器） */
+    private void buildExternalAllPanel() {
+        popoverTitle.setText("选择其他应用");
+        panelHint = "上下选择 · 确认打开 · 返回上一级";
+        if (mediaUrl == null || mediaUrl.isEmpty()) {
+            addRow(row(R_TITLE, "没有可播放的地址"));
+            return;
+        }
+        try {
+            java.util.LinkedHashMap<String, android.content.pm.ResolveInfo> map =
+                    new java.util.LinkedHashMap<>();
+            boolean live = isLivePlaylist(mediaUrl);
+            String[] types = live
+                    ? new String[]{"video/*", "application/x-mpegURL"}
+                    : new String[]{"video/*"};
+            /* 播放器的 intent-filter 大多限定了 http/https 等 scheme：
+               只 setType 不带 data 会一条都匹配不到，探测地址也要给上 */
+            Uri probeUri = Uri.parse(live
+                    ? "http://localhost/probe.m3u8" : "http://localhost/probe.mp4");
+            for (String type : types) {
+                Intent probe = new Intent(Intent.ACTION_VIEW);
+                probe.setDataAndType(probeUri, type);
+                List<android.content.pm.ResolveInfo> part =
+                        getPackageManager().queryIntentActivities(probe, 0);
+                if (part == null) continue;
+                for (android.content.pm.ResolveInfo ri : part) {
+                    if (ri == null || ri.activityInfo == null) continue;
+                    String pkg = ri.activityInfo.packageName;
+                    if (pkg == null || pkg.equals(getPackageName()) || map.containsKey(pkg)) continue;
+                    map.put(pkg, ri);
+                }
+            }
+            List<android.content.pm.ResolveInfo> all =
+                    new ArrayList<>(map.values());
+            java.util.Collections.sort(all, new java.util.Comparator<android.content.pm.ResolveInfo>() {
+                @Override
+                public int compare(android.content.pm.ResolveInfo a, android.content.pm.ResolveInfo b) {
+                    String la = labelOf(a);
+                    String lb = labelOf(b);
+                    return la.compareToIgnoreCase(lb);
+                }
+            });
+            for (android.content.pm.ResolveInfo ri : all) {
+                final String pkg = ri.activityInfo.packageName;
+                boolean canOpen = false;
+                try {
+                    canOpen = getPackageManager().resolveActivity(
+                            externalIntent(pkg), 0) != null;
+                } catch (Throwable ignored) {
+                }
+                if (!canOpen) continue;
+                String label = labelOf(ri);
+                if (label.isEmpty()) label = pkg;
+                Row r = row(R_ACTION, label);
+                r.value = "打开 ›";
+                r.act = new Runnable() {
+                    @Override
+                    public void run() {
+                        launchExternal(pkg);
+                    }
+                };
+                addRow(r);
+            }
+        } catch (Throwable ignored) {
+        }
+        if (panelRows.isEmpty()) {
+            addRow(row(R_TITLE, "没有找到其他可用的播放器"));
+        }
+        addRow(row(R_TITLE, "外部播放器不接收登录 headers 与外挂字幕，"
+                + "需要这些能力时请留在本播放器内。"));
+    }
+
+    private String labelOf(android.content.pm.ResolveInfo ri) {
+        try {
+            if (ri == null) return "";
+            CharSequence cs = ri.loadLabel(getPackageManager());
+            return cs == null ? "" : cs.toString().trim();
+        } catch (Throwable e) {
+            return "";
+        }
     }
 
     /** 常见可用的外部播放器：装了就列出来，没装的不显示 */
@@ -2849,18 +2934,32 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    private void launchChooser() {
+    /**
+     * 「系统播放器」：能解析到明确的默认应用就直接交给它；
+     * 多个应用都能接、系统自己也没默认时，不再让 Android 弹白底选择器，
+     * 改为打开 Possi 自绘的应用列表（P_EXTERNAL_ALL）。
+     */
+    private void launchSystemDefault() {
         if (mediaUrl == null || mediaUrl.isEmpty()) {
             toast("没有可播放的地址");
             return;
         }
         try {
-            if (player != null) player.setPlayWhenReady(false);
-            startActivity(Intent.createChooser(externalIntent(null), "用哪个播放器打开"));
-            toast("已交给系统选择器");
-        } catch (Throwable t) {
-            toast("打开失败：" + t.getMessage());
+            Intent probe = externalIntent(null);
+            android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(
+                    probe, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            if (ri != null && ri.activityInfo != null) {
+                String name = ri.activityInfo.name == null ? "" : ri.activityInfo.name;
+                String pkg = ri.activityInfo.packageName == null ? "" : ri.activityInfo.packageName;
+                if (!name.contains("ResolverActivity") && !pkg.equals("android")
+                        && !pkg.equals(getPackageName())) {
+                    launchExternal(pkg);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
         }
+        openPanel(P_EXTERNAL_ALL, P_EXTERNAL);
     }
 
 
@@ -3940,30 +4039,25 @@ public class PlayerActivity extends Activity {
 
     private void editSubCredential() {
         final boolean assrt = SubSearch.P_ASSRT.equals(subProvider);
-        final android.widget.EditText et = new android.widget.EditText(this);
-        et.setSingleLine(true);
-        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        et.setText(assrt ? subToken : subKey);
-        et.setHint(assrt ? "assrt Token（32 位）" : "OpenSubtitles API Key");
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(assrt ? "assrt 射手 · Token" : "OpenSubtitles · API Key")
-                .setMessage(assrt
+        PossiInputDialog.show(this,
+                assrt ? "assrt 射手 · Token" : "OpenSubtitles · API Key",
+                assrt
                         ? "在 assrt.net 注册后，用户面板里能看到 API 密钥（免费额度 20 次/分钟）"
-                        : "在 opensubtitles.com 注册后，API 页面里可以生成 Key")
-                .setView(et)
-                .setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
+                        : "在 opensubtitles.com 注册后，API 页面里可以生成 Key",
+                assrt ? subToken : subKey,
+                assrt ? "assrt Token（32 位）" : "OpenSubtitles API Key",
+                new PossiInputDialog.Callback() {
                     @Override
-                    public void onClick(android.content.DialogInterface d, int w) {
-                        String v = et.getText() == null ? "" : et.getText().toString().trim();
+                    public void onResult(String text) {
+                        if (text == null) return;
+                        String v = text.trim();
                         if (assrt) subToken = v;
                         else subKey = v;
                         savePlayerPrefs();
                         subStatus = v.isEmpty() ? "" : "凭据已保存，点「开始搜索」试试";
                         buildPanel(P_SUB_SEARCH);
                     }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                });
     }
 
     private void runSubSearch() {
@@ -6431,10 +6525,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void toast(String msg) {
-        try {
-            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show();
-        } catch (Throwable ignored) {
-        }
+        PossiToast.show(this, msg);
     }
 
     @Override
