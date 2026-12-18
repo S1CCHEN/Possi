@@ -1622,6 +1622,16 @@ public class MainActivity extends Activity {
             return "1";
         }
 
+        /** 网盘扫码取消/超时后重置蜘蛛实例，下次播放会重新弹二维码 */
+        @JavascriptInterface
+        public int spiderReset() {
+            try {
+                return SpiderHost.resetInstances();
+            } catch (Throwable e) {
+                return 0;
+            }
+        }
+
         /** spider 内核的诊断日志（加固包排查用，极米上 logcat 是关的） */
         @JavascriptInterface
         public String spiderLog() {

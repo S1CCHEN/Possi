@@ -107,7 +107,8 @@ window.PossiAPI = (function () {
         return;
       }
       var id = 'n' + (++netSeq);
-      var sec = Math.max(3, Math.min(120, timeoutSec || 20));
+      /* 上限从 120 提到 300：网盘源（百度/夸克）首次播放会等人扫码登录，180 秒够用 */
+      var sec = Math.max(3, Math.min(300, timeoutSec || 20));
       var timer = setTimeout(function () {
         if (!netPending[id]) return;
         delete netPending[id];
@@ -877,7 +878,9 @@ window.PossiAPI = (function () {
   }
 
   function spiderDetail(spider, site, vodId) {
-    return spiderRaw(spider, site, 'detail', String(vodId), '', '').then(function (text) {
+    /* 玩偶哥哥这类网盘源详情要顺着网盘目录翻完所有集，年番实测 40 秒以上；
+       30 秒封顶会让长剧详情永远加载失败（影视仓没有这么短的超时） */
+    return spiderRaw(spider, site, 'detail', String(vodId), '', '', 85).then(function (text) {
       var cfg = safeJson(text);
       var list = (cfg.list || []);
       if (!list.length) return null;
@@ -888,9 +891,25 @@ window.PossiAPI = (function () {
     });
   }
 
-  function spiderPlayer(spider, site, flag, id) {
-    return spiderRaw(spider, site, 'player', flag || '', id || '', '').then(function (text) {
+  function spiderPlayer(spider, site, flag, id, _retried) {
+    var t0 = Date.now();
+    /* 网盘线路第一次播放会弹扫码登录层，可能等一两分钟，超时给足 180 秒 */
+    return spiderRaw(spider, site, 'player', flag || '', id || '', '', 180).then(function (text) {
       var cfg = safeJson(text);
+      var msg = String((cfg && (cfg.msg || cfg.errMsg)) || '');
+      if (msg.indexOf('扫码') >= 0) {
+        /* 蜘蛛把「扫码超时」缓存在站点实例里，取消后不重置会一直秒回“请退出重进”；
+           即时清掉实例，下次点击就能重新弹二维码 */
+        try {
+          if (window.PossiNative && typeof window.PossiNative.spiderReset === 'function') {
+            window.PossiNative.spiderReset();
+          }
+        } catch (e) { /* ignore */ }
+        /* 秒回（1.5 秒内）说明是上一轮残留的超时状态，用户根本没看到二维码：自动重试一次 */
+        if (!_retried && Date.now() - t0 < 1500) {
+          return spiderPlayer(spider, site, flag, id, true);
+        }
+      }
       return cfg;
     });
   }

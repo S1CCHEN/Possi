@@ -9333,9 +9333,9 @@
      焦点停在海报上 500ms 就预取（影视仓也是这么干的），快速划过不发请求。 */
   var DETAIL_TTL = 10 * 60 * 1000;
   /* 详情没回来之前不进详情页（点封面后「加载完再进」）。
-     夸父这类蜘蛛详情实测要 17 秒才回，8 秒就会提前把「没同步上」摆出来，
-     所以超时放宽到 20 秒；失败 / 超时仍然给「重试」，不会无限转圈。 */
-  var DETAIL_TIMEOUT = 20000;
+     夸父这类蜘蛛详情实测要 17 秒，玩偶哥哥的网盘年番要 40 秒以上（翻网盘目录），
+     所以放宽到 90 秒；失败 / 超时仍然给「重试」，不会无限转圈。 */
+  var DETAIL_TIMEOUT = 90000;
   var DETAIL_CACHE = {};
   var detailPrefetchTimer = null;
   var detailPrefetching = {};
@@ -9444,7 +9444,7 @@
       item: seed,
       loading: needLoad,
       gate: needLoad,
-      note: needLoad ? '正在读取片源详情…' : '',
+      note: needLoad ? '正在读取片源详情（网盘源较慢，请稍候）…' : '',
       syncing: false,
       error: '',
       stale: false,
@@ -9617,12 +9617,22 @@
       return new Promise(function (resolve) {
         var i = 0;
         var proxyHit = null;
+        var scanBlocked = {};
         function next() {
+          while (i < cands.length && scanBlocked[lineFamily(cands[i].from)]) i++;
           if (i >= cands.length) { resolve(proxyHit); return; }
           var c = cands[i++];
           API.spiderPlayer(cfg.spider, site, c.from, c.playId).then(function (res) {
             var url = (res && (res.url || res.playUrl)) || '';
             var needParse = res && (res.parse === 1 || res.parse === '1');
+            var msg = String((res && (res.msg || res.errMsg)) || '');
+            if (msg.indexOf('扫码') >= 0) {
+              if (proxyHit) { resolve(proxyHit); return; }
+              var fam = lineFamily(c.from);
+              if (fam) scanBlocked[fam] = 1;
+              next();
+              return;
+            }
             if (!url || needParse) { next(); return; }
             if (isLocalProxyUrl(url) && cands.length > 1) {
               if (!proxyHit) proxyHit = { url: url, header: spiderHeaderText(res.header) };
@@ -9902,6 +9912,12 @@
     return /^https?:\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0)(:\d+)?\//i.test(String(url || ''));
   }
 
+  /** 线路家族名：去掉末尾序号，「嘟嘟无限2」「嘟嘟无限3」→「嘟嘟无限」。
+      网盘线路扫码取消后，同家族的其它线路也会再弹一次扫码层，用这个跳过它们 */
+  function lineFamily(from) {
+    return String(from || '').replace(/[0-9]+$/, '').trim();
+  }
+
   function normEpName(s) {
     return String(s || '')
       .replace(/\.(mp4|mkv|ts|m3u8|avi|flv|mov|webm|m4v)$/i, '')
@@ -9998,15 +10014,22 @@
       var cands = playCandidates(item, ep);
       if (!cands.length) cands = [{ from: (ep && ep.from) || '', playId: playId, lineNo: 0 }];
 
+      var lastMsg = '';
+      var scanBlocked = {};
       function attempt(i, proxyHit) {
+        while (i < cands.length && scanBlocked[lineFamily(cands[i].from)]) i++;
         if (i >= cands.length) {
           if (proxyHit) {
             /* 只剩内置代理地址：仍然试一把，万一代理活着就能播 */
             nativePlay(proxyHit.url, item.title, proxyHit.header, { poster: item.pic, item: item, ep: ep });
-            toast('已用内置代理线路起播');
+            toast((lastMsg.indexOf('扫码') >= 0 ? '扫码未完成，' : '') + '已用内置代理线路起播');
             return;
           }
-          toast('这条线路取不到播放地址，换个线路试试');
+          if (lastMsg.indexOf('扫码') >= 0) {
+            toast('扫码登录未完成，重新点播放可再次弹出二维码');
+          } else {
+            toast(lastMsg || '这条线路取不到播放地址，换个线路试试');
+          }
           return;
         }
         var c = cands[i];
@@ -10014,6 +10037,19 @@
           var url = (res && (res.url || res.playUrl)) || '';
           var header = spiderHeaderText(res && res.header);
           var needParse = res && (res.parse === 1 || res.parse === '1');
+          var msg = String((res && (res.msg || res.errMsg)) || '');
+          if (msg) lastMsg = msg;
+          if (msg.indexOf('扫码') >= 0) {
+            if (proxyHit) {
+              nativePlay(proxyHit.url, item.title, proxyHit.header, { poster: item.pic, item: item, ep: ep });
+              toast('扫码未完成，已用内置代理线路起播');
+              return;
+            }
+            var fam = lineFamily(c.from);
+            if (fam) scanBlocked[fam] = 1;
+            attempt(i + 1, proxyHit);
+            return;
+          }
           if (!url || needParse) { attempt(i + 1, proxyHit); return; }
           if (isLocalProxyUrl(url) && cands.length > 1) {
             if (!proxyHit) proxyHit = { url: url, header: header };
