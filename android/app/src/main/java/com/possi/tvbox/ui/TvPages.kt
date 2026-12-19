@@ -505,16 +505,17 @@ fun SettingsScreen(
                                 busy = true
                                 updateText = "正在检查…"
                                 scope.launch {
-                                    val r = engine.await("update")
+                                    val r = engine.await("update", org.json.JSONObject().put("product", "tv"))
                                     busy = false
                                     updateText = when {
                                         r == null -> "检查失败"
                                         !r.optBoolean("ok") -> "检查失败：" + r.optString("error")
                                         else -> {
                                             val tag = r.optString("tag")
-                                            val cur2 = meta.optString("version")
+                                            val latestVer = r.optString("version").trimStart('v', 'V')
+                                            val cur2 = meta.optString("version").trimStart('v', 'V')
                                             if (tag.isEmpty()) "没取到版本号"
-                                            else "最新 $tag" + (if (tag == cur2) " · 已是最新" else " · 有新版")
+                                            else "最新 $tag" + (if (latestVer == cur2) " · 已是最新" else " · 有新版")
                                         }
                                     }
                                 }

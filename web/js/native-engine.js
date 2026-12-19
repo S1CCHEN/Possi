@@ -1020,8 +1020,9 @@
     };
   }
 
-  function callUpdate() {
-    return API.githubLatestRelease().then(function (rel) {
+  function callUpdate(args) {
+    var product = (args && args.product) ? String(args.product) : 'tv';
+    return API.githubLatestRelease(product).then(function (rel) {
       var assets = [];
       var arr = (rel && rel.assets) || [];
       for (var i = 0; i < arr.length; i++) {
@@ -1031,8 +1032,12 @@
           size: Number(arr[i].size || 0)
         });
       }
+      var tag = String((rel && rel.tag_name) || '');
+      /* 纯版本号（去掉 phone-/tv- 前缀和 v）：两端的比较 / 展示都用这个 */
+      var version = tag.replace(/^(phone|tv)[-_]/i, '').replace(/^v/i, '');
       return {
-        tag: String((rel && rel.tag_name) || ''),
+        tag: tag,
+        version: version,
         name: String((rel && rel.name) || ''),
         notes: String((rel && rel.body) || ''),
         url: String((rel && rel.html_url) || ''),

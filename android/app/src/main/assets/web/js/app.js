@@ -7517,7 +7517,7 @@
       if (S.overlay === 'update') renderOverlay();
       syncUpdateRow();
     }
-    API.githubLatestRelease().then(function (rel) {
+    API.githubLatestRelease('tv').then(function (rel) {
       u.checking = false;
       u.checked = true;
       var tag = (rel && rel.tag_name) ? String(rel.tag_name) : '';

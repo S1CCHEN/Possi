@@ -830,13 +830,33 @@ fun DetailScreen(
                             }
                         }
                     }
-                    /* 播放胶囊（base.css .btn-play：4.05rem 高 / 左右 2.4rem / 字号 1.4rem） */
+                    /* 播放胶囊（base.css .btn-play：4.05rem 高 / 左右 2.4rem / 字号 1.4rem）；
+                       网页版按钮贴在右栏底部（简介 / 演员之后），顺序保持一致 */
                     var btnFocus by remember { mutableStateOf(false) }
                     val btnScale by animateFloatAsState(
                         targetValue = if (btnFocus) 1.06f else 1f,
                         animationSpec = tween(150),
                         label = "playScale"
                     )
+                    if (d.item.desc.isNotEmpty()) {
+                        Text(
+                            d.item.desc,
+                            modifier = Modifier.padding(top = rem.r(0.9f)).widthIn(max = rem.r(56f)),
+                            color = Color(0xC7FFFFFF),
+                            fontSize = rem.sp(0.94f),
+                            lineHeight = rem.sp(1.5f),
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (d.actors.isNotEmpty()) {
+                        Text(
+                            "演职人员 · ${d.actors}",
+                            modifier = Modifier.padding(top = rem.r(0.9f)).widthIn(max = rem.r(56f)),
+                            color = Tok.t3, fontSize = rem.sp(0.92f), maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Row(
                         Modifier
                             .padding(top = rem.r(1.3f))
@@ -860,25 +880,6 @@ fun DetailScreen(
                             color = Tok.invertInk,
                             fontSize = rem.sp(1.4f),
                             fontWeight = FontWeight.Bold
-                        )
-                    }
-                    if (d.item.desc.isNotEmpty()) {
-                        Text(
-                            d.item.desc,
-                            modifier = Modifier.padding(top = rem.r(0.9f)).widthIn(max = rem.r(56f)),
-                            color = Color(0xC7FFFFFF),
-                            fontSize = rem.sp(0.94f),
-                            lineHeight = rem.sp(1.5f),
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (d.actors.isNotEmpty()) {
-                        Text(
-                            "演职人员 · ${d.actors}",
-                            modifier = Modifier.padding(top = rem.r(0.9f)).widthIn(max = rem.r(56f)),
-                            color = Tok.t3, fontSize = rem.sp(0.92f), maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

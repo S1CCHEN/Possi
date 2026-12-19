@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +59,7 @@ import com.possi.tvbox.DataEngine
 import com.possi.tvbox.DataEngineHolder
 import com.possi.tvbox.PossiToast
 import com.possi.tvbox.ScanUiStyler
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1134,33 +1138,120 @@ private fun WebDavBody(onToast: (String) -> Unit) {
     }
 }
 
-/* ---------------- 软件更新（真实 GitHub Release 检查） ---------------- */
+/* ---------------- 软件更新（手机版独立 Release：检查 → 下载 → 调起系统安装器） ---------------- */
 
 @Composable
 private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
     val ctx = LocalContext.current
+    val act = ctx as? Activity
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     var loading by remember { mutableStateOf(true) }
     var err by remember { mutableStateOf("") }
     var tag by remember { mutableStateOf("") }
+    var latestVer by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var published by remember { mutableStateOf("") }
+    var releaseUrl by remember { mutableStateOf("") }
+    var assetUrl by remember { mutableStateOf("") }
+    var assetSize by remember { mutableLongStateOf(0L) }
     var curVer by remember { mutableStateOf("") }
     var tick by remember { mutableStateOf(0) }
+
+    /* idle / downloading / done（已下载，可安装） */
+    var dlState by remember { mutableStateOf("idle") }
+    var got by remember { mutableLongStateOf(0L) }
+    var total by remember { mutableLongStateOf(0L) }
+    var msg by remember { mutableStateOf("") }
+    var dlJob by remember { mutableStateOf<Job?>(null) }
+    /* 已跳去「安装未知应用」授权页，返回后自动继续安装 */
+    var pendingPerm by remember { mutableStateOf(false) }
 
     LaunchedEffect(tick) {
         loading = true
         err = ""
+        dlState = "idle"; msg = ""; got = 0; total = 0
         curVer = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" }.getOrDefault("")
-        val r = PhoneEngine.await("update")
+        /* product=phone：只取手机版独立版本线（phone-vX.Y.Z 标签，或只附手机 APK 的 Release） */
+        val r = PhoneEngine.await("update", JSONObject().put("product", "phone"))
         loading = false
         if (r == null) { err = "数据引擎未就绪"; return@LaunchedEffect }
         if (!r.optBoolean("ok", true)) { err = r.optString("error", "检查更新失败"); return@LaunchedEffect }
         tag = r.optString("tag")
+        latestVer = r.optString("version").ifEmpty { tag.trimStart('v', 'V') }
         name = r.optString("name")
         notes = r.optString("notes")
         published = r.optString("published").take(10)
+        releaseUrl = r.optString("url")
+        /* 在 Release 附件里挑手机包：优先 Phone + arm64，退回任意 Phone 包 */
+        var pick: JSONObject? = null
+        val arr = r.optJSONArray("assets")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val n = o.optString("name")
+                if (!n.endsWith(".apk", true) || !n.contains("phone", true)) continue
+                val hit64 = n.contains("arm64", true)
+                if (pick == null || hit64) pick = o
+                if (hit64) break
+            }
+        }
+        assetUrl = pick?.optString("url") ?: ""
+        assetSize = pick?.optLong("size") ?: 0L
+    }
+
+    fun fmtMb(bytes: Long): String = if (bytes > 0) String.format("%.1f", bytes / 1048576.0) else ""
+
+    fun doInstall() {
+        val a = act
+        if (a == null) { msg = "当前页面无法调起安装器"; return }
+        when (val res = PhoneUpdater.install(a)) {
+            "started" -> { dlState = "done"; msg = "已调起系统安装器，按提示覆盖安装即可" }
+            "need-permission" -> { pendingPerm = true; msg = "请打开「允许安装未知应用」，返回后自动继续安装" }
+            "no-apk" -> { dlState = "idle"; msg = "安装包不存在，请重新下载" }
+            else -> msg = res.removePrefix("error:")
+        }
+    }
+
+    /* 从「安装未知应用」设置页返回：已授权就直接调起系统安装器 */
+    DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && pendingPerm) {
+                pendingPerm = false
+                val a = act
+                if (a == null) { msg = "当前页面无法调起安装器" }
+                else if (!PhoneUpdater.canInstall(a)) { msg = "未授予「安装未知应用」权限，无法安装更新" }
+                else when (val res = PhoneUpdater.install(a)) {
+                    "started" -> msg = "已调起系统安装器，按提示覆盖安装即可"
+                    "need-permission" -> { pendingPerm = true; msg = "请打开「允许安装未知应用」，返回后自动继续安装" }
+                    "no-apk" -> { dlState = "idle"; msg = "安装包不存在，请重新下载" }
+                    else -> msg = res.removePrefix("error:")
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    fun startDownload() {
+        if (assetUrl.isEmpty() || dlState == "downloading") return
+        dlState = "downloading"; got = 0; total = assetSize; msg = ""
+        val job = scope.launch {
+            val res = PhoneUpdater.download(ctx, assetUrl) { g, t ->
+                got = g
+                if (t > 0) total = t
+            }
+            res.onSuccess { f ->
+                dlState = "done"
+                msg = "下载完成（${fmtMb(f.length())} MB），点击「立即安装」"
+            }.onFailure { e ->
+                dlState = "idle"
+                got = 0; total = assetSize
+                msg = "下载失败：" + (e.message ?: "未知错误")
+            }
+        }
+        dlJob = job
     }
 
     SheetScaffold("软件更新", onClose) {
@@ -1178,6 +1269,7 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
                     }
                 }
                 else -> Column(Modifier.fillMaxSize()) {
+                    val upToDate = tag.isNotEmpty() && latestVer.trimStart('v', 'V') == curVer.trimStart('v', 'V')
                     SheetCard {
                         Column(Modifier.padding(16.dp)) {
                             Text("当前版本", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = InkDim)
@@ -1186,9 +1278,8 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("最新版本", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = InkDim)
                                 Spacer(Modifier.width(10.dp))
-                                Text(tag.ifEmpty { "—" }, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                                Text("V${latestVer.ifEmpty { "—" }}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                                 Spacer(Modifier.width(8.dp))
-                                val upToDate = tag.trimStart('v', 'V') == curVer.trimStart('v', 'V')
                                 Text(
                                     if (upToDate) "已是最新" else "有更新",
                                     fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
@@ -1210,7 +1301,66 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
+                    when {
+                        upToDate -> Text(
+                            "当前已是最新版本",
+                            fontSize = 13.sp, color = InkFaint, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)
+                        )
+                        assetUrl.isEmpty() -> {
+                            Text("该版本未附带手机版安装包", fontSize = 12.5.sp, color = InkFaint,
+                                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                            if (releaseUrl.isNotEmpty()) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(25.dp)).background(InkFill)
+                                        .clickable { if (!PhoneUpdater.openUrl(ctx, releaseUrl)) onToast("无法打开浏览器") },
+                                    contentAlignment = Alignment.Center
+                                ) { Text("打开发布页手动下载", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink) }
+                            }
+                        }
+                        else -> {
+                            if (dlState == "downloading") {
+                                val frac = if (total > 0) (got.toFloat() / total).coerceIn(0f, 1f) else 0f
+                                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(InkFill)) {
+                                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(Accent))
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "正在下载 ${fmtMb(got)} MB" + (if (total > 0) " / ${fmtMb(total)} MB（${(frac * 100).toInt()}%）" else ""),
+                                    fontSize = 12.sp, color = InkDim, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                                )
+                            }
+                            Box(
+                                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(Accent)
+                                    .clickable {
+                                        when (dlState) {
+                                            "downloading" -> {
+                                                dlJob?.cancel(); dlJob = null
+                                                dlState = "idle"; got = 0; total = assetSize; msg = "已取消下载"
+                                            }
+                                            "done" -> doInstall()
+                                            else -> startDownload()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    when (dlState) {
+                                        "downloading" -> "取消下载"
+                                        "done" -> "立即安装"
+                                        else -> "下载并更新" + (if (assetSize > 0) "（${fmtMb(assetSize)} MB）" else "")
+                                    },
+                                    fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = OnAccent
+                                )
+                            }
+                        }
+                    }
+                    if (msg.isNotEmpty()) {
+                        Text(msg, fontSize = 12.sp, color = InkDim, lineHeight = 17.sp,
+                            modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
                 }
             }
         }
