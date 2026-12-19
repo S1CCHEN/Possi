@@ -1717,52 +1717,30 @@ window.PossiAPI = (function () {
 
   /* ---------------- 应用更新：GitHub 最新 Release ---------------- */
 
-  /* 读取 S1CCHEN/Possi 属于本端的最新 Release（公开仓库，匿名可读，不需要 token）。
-     手机版与 TV 版各自独立版本线：新发布用 phone-vX.Y.Z / tv-vX.Y.Z 标签，各自只附本端 APK；
-     旧发布是 vX.Y.Z 一个 Release 里同时附 TV / Phone 两个 APK，按附件名判断归属。
+  /* 读取本端 GitHub 仓库的最新 Release（公开仓库，匿名可读，不需要 token）。
+     手机版与 TV 版分开两个仓库、两条独立版本线：
+       手机版 → S1CCHEN/Possi-Phone（版本号 V0.2.x 起）
+       TV 版  → S1CCHEN/Possi（版本号 V2.x）
      product 传 'phone' 或 'tv'（缺省 tv）。
      原生桥走 Net.request 带上 GitHub 要求的 Accept / User-Agent；浏览器预览走 httpText。 */
-  function releaseKind(rel) {
-    var tag = String((rel && rel.tag_name) || '').toLowerCase();
-    if (/^phone[-_]/.test(tag)) return 'phone';
-    if (/^tv[-_]/.test(tag)) return 'tv';
-    var hasPhone = false, hasTv = false;
-    var arr = (rel && rel.assets) || [];
-    for (var i = 0; i < arr.length; i++) {
-      var n = String(arr[i].name || '');
-      if (!/\.apk$/i.test(n)) continue;
-      if (/phone|arm64/i.test(n)) hasPhone = true;
-      if (/tv|armv7|armeabi/i.test(n)) hasTv = true;
-    }
-    if (hasPhone && hasTv) return 'both';
-    return hasPhone ? 'phone' : (hasTv ? 'tv' : '');
-  }
-
   function githubLatestRelease(product) {
-    var want = (String(product || 'tv').toLowerCase() === 'phone') ? 'phone' : 'tv';
+    var isPhone = (String(product || 'tv').toLowerCase() === 'phone');
+    var repo = isPhone ? 'S1CCHEN/Possi-Phone' : 'S1CCHEN/Possi';
     return new Promise(function (resolve, reject) {
-      var url = 'https://api.github.com/repos/S1CCHEN/Possi/releases?per_page=30&ts=' + Date.now();
+      var url = 'https://api.github.com/repos/' + repo + '/releases/latest?ts=' + Date.now();
       var headers = JSON.stringify({
         'Accept': 'application/vnd.github+json',
-        'User-Agent': 'Possi-TV-Updater'
+        'User-Agent': isPhone ? 'Possi-Phone-Updater' : 'Possi-TV-Updater'
       });
       httpRequest('GET', url, headers, '', 15, function (err, status, hs, body) {
         if (err) {
           reject(new Error((err && err.message) ? err.message : '网络连接失败'));
           return;
         }
-        if (status === 404) { reject(new Error('仓库还没有发布版本')); return; }
+        if (status === 404) { reject(new Error(isPhone ? '手机版仓库还没有发布版本' : '仓库还没有发布版本')); return; }
         if (status !== 200) { reject(new Error('GitHub 返回 ' + status)); return; }
         try {
-          var list = JSON.parse(body);
-          if (!Array.isArray(list)) list = [];
-          for (var i = 0; i < list.length; i++) {
-            var rel = list[i];
-            if (!rel || rel.draft || rel.prerelease) continue;
-            var kind = releaseKind(rel);
-            if (kind === want || kind === 'both') { resolve(rel); return; }
-          }
-          reject(new Error(want === 'phone' ? '还没有发布手机版更新' : '还没有发布 TV 版更新'));
+          resolve(JSON.parse(body));
         } catch (e) {
           reject(new Error('版本信息格式异常'));
         }

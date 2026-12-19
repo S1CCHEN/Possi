@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.possi.tvbox.ui
 
 import android.app.Activity
@@ -12,7 +14,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -451,6 +455,60 @@ fun LoadingBox(rem: Rem, text: String) {
 
 data class SearchGroup(val siteName: String, val items: List<TvItem>)
 
+/** 最近搜索（本地 SharedPreferences，顺序保留；网页版存在 localStorage，两边各一份） */
+private const val PREFS_SEARCH_HIST = "possi_tv_search"
+
+private fun readSearchHist(ctx: android.content.Context): List<String> = runCatching {
+    val raw = ctx.getSharedPreferences(PREFS_SEARCH_HIST, android.content.Context.MODE_PRIVATE)
+        .getString("recent", "[]") ?: "[]"
+    val a = JSONArray(raw)
+    (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }
+}.getOrDefault(emptyList())
+
+private fun writeSearchHist(ctx: android.content.Context, list: List<String>) {
+    runCatching {
+        val a = JSONArray()
+        list.forEach { a.put(it) }
+        ctx.getSharedPreferences(PREFS_SEARCH_HIST, android.content.Context.MODE_PRIVATE)
+            .edit().putString("recent", a.toString()).apply()
+    }
+}
+
+/** 续播记录：播放器退出时写进 possi_resume（首页「继续观看」同一份） */
+private data class ResumeRow(
+    val title: String,
+    val url: String,
+    val poster: String,
+    val header: String,
+    val pos: Long,
+    val dur: Long,
+    val epName: String,
+    val from: String,
+    val at: Long
+)
+
+private fun readResumeRows(ctx: android.content.Context): List<ResumeRow> = runCatching {
+    val raw = ctx.getSharedPreferences("possi_resume", android.content.Context.MODE_PRIVATE)
+        .getString("list", "[]") ?: "[]"
+    val a = JSONArray(raw)
+    val out = mutableListOf<ResumeRow>()
+    for (i in 0 until a.length()) {
+        val o = a.optJSONObject(i) ?: continue
+        val title = o.optString("title")
+        val url = o.optString("url")
+        val dur = o.optLong("dur")
+        val pos = o.optLong("pos")
+        if (title.isEmpty() || url.isEmpty() || dur <= 0 || pos <= 0) continue
+        out.add(
+            ResumeRow(
+                title, url, o.optString("poster"), o.optString("header"),
+                pos, dur, o.optString("epName"), o.optString("from"), o.optLong("at")
+            )
+        )
+    }
+    out.sortedByDescending { it.at }
+}.getOrDefault(emptyList())
+
 @Composable
 fun SearchScreen(
     rem: Rem,
@@ -461,15 +519,55 @@ fun SearchScreen(
 ) {
     val ctx = LocalContext.current
     val act = ctx as? Activity
-    var kw by remember { mutableStateOf(initialKw) }
+    /* input = 输入框里的字；submitted = 真正拿去搜的关键词。
+       旧版是「按了搜索才发请求」，这里照做，避免每按一个字母就打一轮全网。 */
+    var input by remember { mutableStateOf(initialKw) }
+    var submitted by remember { mutableStateOf(initialKw.trim()) }
+    var keyboard by remember { mutableStateOf(initialKw.trim().isEmpty()) }
     var groups by remember { mutableStateOf<List<SearchGroup>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0 to 0) }
     var error by remember { mutableStateOf("") }
-    val boxFocus = remember { FocusRequester() }
+    var activeSource by remember { mutableStateOf("全部") }
+    var history by remember { mutableStateOf(readSearchHist(ctx)) }
+    var hotTitles by remember { mutableStateOf<List<String>>(emptyList()) }
+    var hotLoading by remember { mutableStateOf(true) }
+    var resume by remember { mutableStateOf(readResumeRows(ctx)) }
+    val barFocus = remember { FocusRequester() }
+    val kbdFocus = remember { FocusRequester() }
+    val resultFocus = remember { FocusRequester() }
 
-    LaunchedEffect(kw) {
-        if (kw.isEmpty()) {
+    fun commit(q: String) {
+        val k = q.trim()
+        if (k.isEmpty()) return
+        input = k
+        submitted = k
+        keyboard = false
+        activeSource = "全部"
+        history = (listOf(k) + history.filter { it != k }).take(10)
+        writeSearchHist(ctx, history)
+    }
+
+    /* 实时热门（旧版空态左列「热播」）：引擎返回豆瓣当前热搜片名 */
+    LaunchedEffect(Unit) {
+        engine.request("hotSearch") { obj ->
+            val a = obj.optJSONArray("titles")
+            val list = mutableListOf<String>()
+            if (a != null) for (i in 0 until a.length()) {
+                val t = a.optString(i).trim()
+                if (t.isNotEmpty()) list.add(t)
+            }
+            if (list.isNotEmpty()) hotTitles = list
+            if (obj.optBoolean("final", true)) hotLoading = false
+        }
+        if (initialKw.trim().isNotEmpty()) {
+            history = (listOf(initialKw.trim()) + history.filter { it != initialKw.trim() }).take(10)
+            writeSearchHist(ctx, history)
+        }
+    }
+
+    LaunchedEffect(submitted) {
+        if (submitted.isEmpty()) {
             groups = emptyList()
             error = ""
             searching = false
@@ -477,10 +575,11 @@ fun SearchScreen(
         }
         groups = emptyList()
         error = ""
+        activeSource = "全部"
         searching = true
         progress = 0 to 0
-        engine.request("search", JSONObject().put("kw", kw)) { obj ->
-            if (!obj.optBoolean("ok", true)) {
+        engine.request("search", JSONObject().put("kw", submitted)) { obj ->
+            if (!obj.optBoolean("ok", true) && obj.optJSONArray("groups") == null) {
                 error = obj.optString("error", "搜索失败")
                 searching = false
                 return@request
@@ -502,94 +601,750 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(Unit) { boxFocus.requestFocus() }
-    BackHandler { onBack() }
+    val shownItems = remember(groups, activeSource) {
+        if (activeSource == "全部") groups.flatMap { it.items }
+        else groups.firstOrNull { it.siteName == activeSource }?.items ?: emptyList()
+    }
 
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(rem, "搜索", if (kw.isEmpty()) "" else "关键词 · $kw", onBack) {
-            if (searching) LoadingBox(rem, "正在搜索 ${progress.first}/${progress.second}")
+    /* 焦点：键盘开着落在 Q 键（旧版 focus.js 的第一落点），结果出来落在第一张卡 */
+    LaunchedEffect(keyboard, submitted, searching) {
+        if (searching) return@LaunchedEffect
+        kotlinx.coroutines.delay(180)
+        runCatching {
+            if (keyboard) kbdFocus.requestFocus()
+            else if (shownItems.isNotEmpty()) resultFocus.requestFocus()
+            else barFocus.requestFocus()
         }
-        Row(
-            Modifier
-                .padding(start = rem.r(3f), end = rem.r(3f), top = rem.r(2f)),
-            verticalAlignment = Alignment.CenterVertically
+    }
+
+    fun playResume(r: ResumeRow) {
+        val extra = JSONObject()
+            .put("resume", r.pos)
+            .put("poster", r.poster)
+            .put("epName", r.epName)
+            .put("from", r.from)
+        val i = Intent(ctx, PlayerActivity::class.java)
+            .putExtra(PlayerActivity.EXTRA_URL, r.url)
+            .putExtra(PlayerActivity.EXTRA_TITLE, r.title)
+            .putExtra(PlayerActivity.EXTRA_HEADERS, r.header)
+            .putExtra(PlayerActivity.EXTRA_EXTRA, extra.toString())
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+    }
+
+    BackHandler {
+        if (!keyboard && submitted.isNotEmpty()) keyboard = true else onBack()
+    }
+
+    Box(Modifier.fillMaxSize().background(Color(0xFF0D0D10))) {
+        Column(
+            Modifier.fillMaxSize()
+                /* 旧版 .search-sheet：padding 1.4rem 2.1rem、gap（条与条之间）≈1.5rem */
+                .padding(horizontal = rem.r(2.1f), vertical = rem.r(1.4f))
         ) {
-            var focus by remember { mutableStateOf(false) }
+            /* ── 搜索框（.search-bar 4rem 高 / 圆角 1.15rem / 深色玻璃 / 字 1.22rem） ── */
+            var barFocused by remember { mutableStateOf(false) }
             Row(
                 Modifier
-                    /* 旧版 .search-bar 实测 1119×51（3.98rem 高）、圆角 1.15rem、字号 1.22rem */
-                    .height(rem.r(3.98f))
-                    .widthIn(min = rem.r(30f))
+                    .fillMaxWidth()
+                    .height(rem.r(4f))
                     .clip(RoundedCornerShape(rem.r(1.15f)))
-                    .background(if (focus) Tok.invertBg else Tok.hudGlass)
-                    .border(
-                        1.dp,
-                        if (focus) Color.Transparent else Tok.hudLine,
-                        RoundedCornerShape(rem.r(1.15f))
-                    )
-                    .focusRequester(boxFocus)
+                    .background(Color(0x17FFFFFF))
+                    .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(rem.r(1.15f)))
+                    .focusRequester(barFocus)
                     .tvFocus(onClick = {
                         act?.let {
-                            NativeInput.show(it, "搜索", "输入片名 / 演员", kw, "例如：三体") { text ->
-                                if (text != null) kw = text.trim()
+                            NativeInput.show(it, "搜索", "输入片名 / 演员", input, "例如：三体") { text ->
+                                if (text != null) input = text.trim()
                             }
                         }
-                    }) { focus = it }
-                    .padding(horizontal = rem.r(1.6f)),
+                    }) { barFocused = it }
+                    .padding(horizontal = rem.r(1.4f)),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SearchGlyph(rem.r(1.15f), if (focus) Tok.invertInk else Tok.ink, rem)
+                SearchGlyph(rem.r(1.4f), Color(0x85FFFFFF), rem)
                 Text(
-                    if (kw.isEmpty()) "搜索片名、演员、导演" else kw,
-                    modifier = Modifier.padding(start = rem.r(0.8f)),
-                    color = if (focus) Tok.invertInk else if (kw.isEmpty()) Tok.t4 else Tok.ink,
+                    if (input.isEmpty()) "搜索片名、演员、导演" else input,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = rem.r(1f)),
+                    color = if (input.isEmpty()) Color(0xFF9A9AA0) else Color(0xEBFFFFFF),
                     fontSize = rem.sp(1.22f),
                     lineHeight = rem.sp(1.5f),
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (barFocused) {
+                    Text(
+                        "确认键打开系统输入法",
+                        color = Color(0x66FFFFFF),
+                        fontSize = rem.sp(0.82f)
+                    )
+                }
+                if (input.isNotEmpty()) {
+                    var clearFocus by remember { mutableStateOf(false) }
+                    Box(
+                        Modifier
+                            .padding(start = rem.r(0.8f))
+                            .size(rem.r(2.5f))
+                            .clip(CircleShape)
+                            .background(if (clearFocus) Color.White else Color(0xFF101013))
+                            .tvFocus(onClick = { input = "" }) { clearFocus = it },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "×",
+                            color = if (clearFocus) Tok.invertInk else Color.White,
+                            fontSize = rem.sp(1.05f),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            /* 旧版搜索框下面固定留着一条 2.6rem 的候选条（空态也占位），
+               所以正文到搜索框下沿的间距是「2.6rem + 行距」≈4rem */
+            Spacer(Modifier.height(rem.r(4f)))
+
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+                /* ── 数据源列（有结果且不止一个站点时才出现，15.6rem） ── */
+                if (submitted.isNotEmpty() && groups.size > 1) {
+                    SearchSourceColumn(
+                        rem, groups, activeSource,
+                        Modifier.width(rem.r(15.6f)).fillMaxHeight()
+                    ) { activeSource = it }
+                    Spacer(Modifier.width(rem.r(1.5f)))
+                }
+
+                /* ── 结果 / 空态（.result-list：黑 30% + 发丝边 + 1.05rem 圆角） ── */
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(rem.r(1.05f)))
+                        .background(Color(0x4D000000))
+                        .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(rem.r(1.05f)))
+                        .padding(
+                            start = rem.r(0.95f), end = rem.r(0.95f),
+                            top = rem.r(0.6f), bottom = rem.r(1.1f)
+                        )
+                ) {
+                    when {
+                        submitted.isEmpty() && input.trim().isEmpty() -> SearchDiscover(
+                            rem, input, history, hotTitles, hotLoading, resume,
+                            onSearch = { commit(it) },
+                            onHistory = { q -> commit(q) },
+                            onResume = { playResume(it) }
+                        )
+                        submitted.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                SearchGlyph(rem.r(2.4f), Color(0x52FFFFFF), rem)
+                                Spacer(Modifier.height(rem.r(0.9f)))
+                                Text(
+                                    "按「搜索」开始查找：${input.trim()}",
+                                    color = Tok.t2,
+                                    fontSize = rem.sp(1.05f)
+                                )
+                                Spacer(Modifier.height(rem.r(0.4f)))
+                                Text(
+                                    "也可以用右侧软键盘继续输入",
+                                    color = Tok.t4,
+                                    fontSize = rem.sp(0.8f)
+                                )
+                            }
+                        }
+                        error.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(error, color = Tok.t3, fontSize = rem.sp(1.2f))
+                        }
+                        groups.isEmpty() && searching -> Box(
+                            Modifier.fillMaxSize(), contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                SearchGlyph(rem.r(2.4f), Color(0x52FFFFFF), rem)
+                                Spacer(Modifier.height(rem.r(0.9f)))
+                                Text(
+                                    "正在各个数据源并发搜索… " + if (progress.second > 0)
+                                        "${progress.first}/${progress.second}" else "",
+                                    color = Tok.t3,
+                                    fontSize = rem.sp(1.02f)
+                                )
+                            }
+                        }
+                        groups.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                SearchGlyph(rem.r(2.4f), Color(0x52FFFFFF), rem)
+                                Spacer(Modifier.height(rem.r(0.9f)))
+                                Text("没有找到相关影片", color = Tok.t3, fontSize = rem.sp(1.12f))
+                                Spacer(Modifier.height(rem.r(0.4f)))
+                                Text(
+                                    "换个关键词，或换一个数据源试试",
+                                    color = Tok.t4, fontSize = rem.sp(0.8f)
+                                )
+                            }
+                        }
+                        else -> {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(if (keyboard) 3 else 5),
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    start = rem.r(0.2f), end = rem.r(0.2f),
+                                    top = rem.r(0.35f), bottom = rem.r(0.5f)
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(
+                                    if (keyboard) rem.r(1.1f) else rem.r(2.8f)
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(
+                                    if (keyboard) rem.r(1.2f) else rem.r(2.8f)
+                                )
+                            ) {
+                                items(shownItems.size) { i ->
+                                    val it = shownItems[i]
+                                    SearchResultCard(
+                                        rem, it,
+                                        Modifier.then(
+                                            if (i == 0) Modifier.focusRequester(resultFocus) else Modifier
+                                        )
+                                    ) { onPick(it) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                /* ── 右侧软键盘（.kb-panel，46rem；收起后结果铺满） ── */
+                if (keyboard) {
+                    Spacer(Modifier.width(rem.r(1.5f)))
+                    SearchKeyboard(
+                        rem,
+                        focusRequester = kbdFocus,
+                        onKey = { ch -> input += ch },
+                        onClear = { input = "" },
+                        onSpace = { input += " " },
+                        onDelete = { if (input.isNotEmpty()) input = input.dropLast(1) },
+                        onSubmit = { commit(input) }
+                    )
+                }
             }
         }
+    }
+}
 
-        when {
-            kw.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("按确认键输入关键词，结果会按站点分组上屏", color = Tok.t4, fontSize = rem.sp(1.1f))
+/** 搜索空态：最近搜索 chips + 「热播 / 历史播放」两列竖排（旧版 .hot-cols） */
+@Composable
+private fun SearchDiscover(
+    rem: Rem,
+    input: String,
+    history: List<String>,
+    hotTitles: List<String>,
+    hotLoading: Boolean,
+    resume: List<ResumeRow>,
+    onSearch: (String) -> Unit,
+    onHistory: (String) -> Unit,
+    onResume: (ResumeRow) -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        if (history.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    "最近搜索",
+                    color = Color.White,
+                    fontSize = rem.sp(1.05f),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "点一下再搜一次",
+                    modifier = Modifier.padding(start = rem.r(0.55f), bottom = rem.r(0.1f)),
+                    color = Color(0x6BFFFFFF),
+                    fontSize = rem.sp(0.74f)
+                )
             }
-            error.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(error, color = Tok.t3, fontSize = rem.sp(1.2f))
-            }
-            groups.isEmpty() && !searching -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("没有找到「$kw」", color = Tok.t3, fontSize = rem.sp(1.2f))
-            }
-            else -> LazyColumn(
-                Modifier.fillMaxSize().padding(top = rem.r(1.4f)),
-                verticalArrangement = Arrangement.spacedBy(rem.r(0.6f))
+            Spacer(Modifier.height(rem.r(0.45f)))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(rem.r(0.45f)),
+                verticalArrangement = Arrangement.spacedBy(rem.r(0.45f))
             ) {
-                items(groups.size) { gi ->
-                    val g = groups[gi]
-                    Text(
-                        "${g.siteName} · ${g.items.size}",
-                        modifier = Modifier.padding(start = rem.r(3.1f), top = rem.r(1.2f)),
-                        color = Tok.t2,
-                        fontSize = rem.sp(1.2f),
-                        fontWeight = FontWeight.Medium
-                    )
-                    LazyRow(
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            start = rem.r(3f), end = rem.r(3f),
-                            top = rem.r(1.4f), bottom = rem.r(1.2f)
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(rem.r(1.3f))
+                history.forEach { q ->
+                    var focus by remember(q) { mutableStateOf(false) }
+                    Box(
+                        Modifier
+                            .height(rem.r(2.5f))
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(if (focus) Color.White else Tok.hudGlass)
+                            .border(
+                                1.dp,
+                                if (focus) Color.Transparent else Tok.hudLine,
+                                RoundedCornerShape(percent = 50)
+                            )
+                            .tvFocus(onClick = { onHistory(q) }) { focus = it }
+                            .padding(horizontal = rem.r(1.15f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        items(g.items.size) { i ->
-                            TvPosterCard(
-                                rem, g.items[i],
-                                Modifier.width(rem.r(15f)).height(rem.r(22.5f))
-                            ) { onPick(g.items[i]) }
+                        Text(
+                            q,
+                            color = if (focus) Tok.invertInk else Color(0xE6FFFFFF),
+                            fontSize = rem.sp(0.96f),
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(rem.r(0.55f)))
+        }
+        Row(Modifier.fillMaxSize()) {
+            HotColumn(
+                rem, "热播", "豆瓣 · 这周大家都在看",
+                Modifier.weight(1f).fillMaxHeight()
+            ) {
+                if (hotTitles.isEmpty()) {
+                    Text(
+                        if (hotLoading) "正在拉取豆瓣热播…" else "暂无热播",
+                        modifier = Modifier.padding(start = rem.r(0.4f), top = rem.r(1.1f)),
+                        color = Color(0x66FFFFFF),
+                        fontSize = rem.sp(0.82f)
+                    )
+                } else {
+                    hotTitles.take(7).forEachIndexed { i, t ->
+                        HotRow(rem, i + 1, t, "", "", "豆瓣 · 热播", "HOT") {
+                            onSearch(t)
                         }
                     }
                 }
             }
+            Spacer(Modifier.width(rem.r(1.1f)))
+            HotColumn(
+                rem, "历史播放", "接着上次看到的地方",
+                Modifier.weight(1f).fillMaxHeight()
+            ) {
+                if (resume.isEmpty()) {
+                    Text(
+                        "还没有观看记录 · 看过的片子会出现在这里",
+                        modifier = Modifier.padding(start = rem.r(0.4f), top = rem.r(1.1f)),
+                        color = Color(0x66FFFFFF),
+                        fontSize = rem.sp(0.82f),
+                        lineHeight = rem.sp(1.3f)
+                    )
+                } else {
+                    resume.take(7).forEachIndexed { i, r ->
+                        val pct = if (r.dur > 0) (r.pos * 100 / r.dur).toInt().coerceIn(1, 100) else 0
+                        val leftMin = if (r.dur > r.pos) ((r.dur - r.pos) / 60000).coerceAtLeast(1) else 0
+                        val meta = listOf(
+                            r.epName,
+                            "看到 $pct%",
+                            if (leftMin > 0) "剩余 $leftMin 分钟" else "已看到结尾"
+                        ).filter { it.isNotEmpty() }.joinToString(" · ")
+                        HotRow(
+                            rem, i + 1, r.title,
+                            poster = r.poster, posterRef = "",
+                            meta = meta, badge = ""
+                        ) { onResume(r) }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun HotColumn(
+    rem: Rem,
+    title: String,
+    sub: String,
+    modifier: Modifier,
+    content: @Composable () -> Unit
+) {
+    Column(modifier) {
+        Row(
+            Modifier.padding(start = rem.r(0.3f), end = rem.r(0.3f), top = rem.r(0.2f), bottom = rem.r(0.7f)),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(title, color = Color.White, fontSize = rem.sp(1.05f), fontWeight = FontWeight.Bold)
+            Text(
+                sub,
+                modifier = Modifier.padding(start = rem.r(0.55f), bottom = rem.r(0.08f)),
+                color = Color(0x6BFFFFFF),
+                fontSize = rem.sp(0.74f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(rem.r(0.5f)),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = rem.r(0.6f))
+        ) {
+            item { Column { content() } }
+        }
+    }
+}
+
+/** 空态一行：序号 + 小封面 + 片名(+HOT) + 一行信息 + 右箭头（.hot-row） */
+@Composable
+private fun HotRow(
+    rem: Rem,
+    index: Int,
+    title: String,
+    poster: String,
+    posterRef: String,
+    meta: String,
+    badge: String,
+    onClick: () -> Unit
+) {
+    var focus by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (focus) 1.02f else 1f,
+        animationSpec = tween(150),
+        label = "hotRow"
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(rem.r(0.9f)))
+            .background(if (focus) Color.White else Color(0x0BFFFFFF))
+            .border(1.dp, if (focus) Color.Transparent else Color(0x0FFFFFFF), RoundedCornerShape(rem.r(0.9f)))
+            .tvFocus(onClick = onClick) { focus = it }
+            .padding(start = rem.r(0.45f), end = rem.r(0.7f), top = rem.r(0.45f), bottom = rem.r(0.45f)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            index.toString(),
+            modifier = Modifier.width(rem.r(1.4f)).padding(end = rem.r(0.6f)),
+            color = if (focus) Color(0x660D0D0F) else Color(0x57FFFFFF),
+            fontSize = rem.sp(0.9f),
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Box(
+            Modifier
+                .width(rem.r(3.8f))
+                .height(rem.r(5.2f))
+                .padding(end = rem.r(0.6f))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(rem.r(0.5f)))
+                    .background(if (focus) Color(0xFFECEEF2) else Color(0xFF171A20)),
+                contentAlignment = Alignment.Center
+            ) {
+                val art = remoteArt(poster, posterRef, maxWidth = 160)
+                if (art != null) {
+                    Image(art, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else {
+                    Text(
+                        title.take(1),
+                        color = if (focus) Color(0x730D0D0F) else Color(0x6BFFFFFF),
+                        fontSize = rem.sp(0.95f),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        Column(Modifier.weight(1f).padding(end = rem.r(0.6f))) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    color = if (focus) Color(0xFF101013) else Color.White,
+                    fontSize = rem.sp(0.95f),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (badge.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .padding(start = rem.r(0.45f))
+                            .height(rem.r(1.35f))
+                            .clip(RoundedCornerShape(rem.r(0.32f)))
+                            .background(Color(0xFFE5484D))
+                            .padding(horizontal = rem.r(0.38f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            badge,
+                            color = Color.White,
+                            fontSize = rem.sp(0.68f),
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.04.em
+                        )
+                    }
+                }
+            }
+            Text(
+                meta,
+                modifier = Modifier.padding(top = rem.r(0.28f)),
+                color = if (focus) Color(0x8C0D0D0F) else Color(0x80FFFFFF),
+                fontSize = rem.sp(0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(
+            "›",
+            modifier = Modifier.width(rem.r(1.4f)),
+            color = if (focus) Color(0x730D0D0F) else Color(0x47FFFFFF),
+            fontSize = rem.sp(1.3f),
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/** 左栏数据源筛选（.search-sources / .s-source：15.6rem、44px 行、圆角 .9rem） */
+@Composable
+private fun SearchSourceColumn(
+    rem: Rem,
+    groups: List<SearchGroup>,
+    active: String,
+    modifier: Modifier,
+    onPick: (String) -> Unit
+) {
+    Column(modifier.padding(end = rem.r(0.35f))) {
+        Text(
+            "数据源",
+            modifier = Modifier.padding(start = rem.r(0.45f), top = rem.r(0.2f), bottom = rem.r(0.6f)),
+            color = Color(0x9EFFFFFF),
+            fontSize = rem.sp(1f),
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.1.em
+        )
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(rem.r(0.45f))
+        ) {
+            val rows = listOf("全部" to groups.sumOf { it.items.size }) +
+                groups.map { it.siteName to it.items.size }
+            items(rows.size) { i ->
+                val (name, count) = rows[i]
+                val on = name == active
+                var focus by remember(name) { mutableStateOf(false) }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(rem.r(3.4f))
+                        .clip(RoundedCornerShape(rem.r(0.9f)))
+                        .background(
+                            when {
+                                focus -> Color.White
+                                on -> Color(0x1FFFFFFF)
+                                else -> Color.Transparent
+                            }
+                        )
+                        .tvFocus(onClick = { onPick(name) }) { focus = it }
+                        .padding(horizontal = rem.r(1f)),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        name,
+                        modifier = Modifier.weight(1f),
+                        color = when {
+                            focus -> Tok.invertInk
+                            on -> Color.White
+                            else -> Color(0xC7FFFFFF)
+                        },
+                        fontSize = rem.sp(1.08f),
+                        maxLines = 2,
+                        lineHeight = rem.sp(1.28f),
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        count.toString(),
+                        modifier = Modifier.padding(start = rem.r(0.5f)),
+                        color = if (focus) Color(0x8C0D0D0F) else Color(0x85FFFFFF),
+                        fontSize = rem.sp(0.9f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 搜索结果卡（.s-card：整卡圆角 .8rem、封面 150%、片名 1.12rem/700、副行 .9rem） */
+@Composable
+private fun SearchResultCard(
+    rem: Rem,
+    item: TvItem,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    var focus by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (focus) 1.07f else 1f,
+        animationSpec = tween(160),
+        label = "sCard"
+    )
+    val art = remoteArt(item.pic, item.picRef, maxWidth = 320)
+    val fallback = remember(item.id) { gradientOf(item) }
+    val meta = if (item.source == "douban") {
+        listOf(
+            if (item.rating.isNotEmpty() && item.rating != "0") "${item.rating} 分" else "",
+            item.type, "豆瓣"
+        )
+    } else {
+        listOf(item.year, item.remarks, item.siteName.ifEmpty { item.type })
+    }.filter { it.isNotEmpty() }.joinToString(" · ")
+
+    Column(
+        modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(rem.r(0.8f)))
+            .background(Color(0xFF0D0D11))
+            .tvFocus(onClick = onClick) { focus = it }
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f / 1.5f)
+                .background(fallback)
+        ) {
+            if (art != null) {
+                Image(
+                    art, item.title,
+                    Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
+        Text(
+            item.title,
+            modifier = Modifier.padding(
+                start = rem.r(0.65f), end = rem.r(0.65f),
+                top = rem.r(0.55f), bottom = rem.r(0.14f)
+            ),
+            color = Tok.ink,
+            fontSize = rem.sp(1.12f),
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            meta,
+            modifier = Modifier.padding(
+                start = rem.r(0.65f), end = rem.r(0.65f), bottom = rem.r(0.6f)
+            ),
+            color = Color(0x85FFFFFF),
+            fontSize = rem.sp(0.9f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** 右侧软键盘（旧版实际渲染的是全字符键盘：数字 / QWERTY / 符号 / 动作行） */
+@Composable
+private fun SearchKeyboard(
+    rem: Rem,
+    focusRequester: FocusRequester,
+    onKey: (String) -> Unit,
+    onClear: () -> Unit,
+    onSpace: () -> Unit,
+    onDelete: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    val letterRows = listOf(
+        "1234567890".map { it.toString() },
+        "qwertyuiop".map { it.toString() },
+        "asdfghjkl".map { it.toString() },
+        "zxcvbnm".map { it.toString() },
+        listOf(":", "/", ".", "-", "_", "?", "=", "&")
+    )
+
+    Column(
+        Modifier
+            .width(rem.r(46f))
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(rem.r(1.2f)))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0x13FFFFFF), Color(0x09FFFFFF))
+                )
+            )
+            .border(1.dp, Color(0x17FFFFFF), RoundedCornerShape(rem.r(1.2f)))
+            .padding(horizontal = rem.r(1.25f), vertical = rem.r(1.15f))
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("软键盘", color = Color(0x70FFFFFF), fontSize = rem.sp(0.92f))
+            Spacer(Modifier.width(rem.r(0.7f)))
+            Text(
+                "方向键移动 · 确认键输入",
+                color = Color(0x70FFFFFF),
+                fontSize = rem.sp(0.92f)
+            )
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.Center
+        ) {
+            letterRows.forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(rem.r(0.46f))
+                ) {
+                    row.forEach { ch ->
+                        SearchKey(
+                            rem,
+                            if (ch.length == 1 && ch[0].isLetter()) ch.uppercase() else ch,
+                            mark = if (ch == "q") focusRequester else null
+                        ) { onKey(if (ch.length == 1 && ch[0].isLetter()) ch.lowercase() else ch) }
+                    }
+                }
+                Spacer(Modifier.height(rem.r(0.55f)))
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(rem.r(0.46f))
+            ) {
+                SearchKey(rem, "清空", weight = 2f, maxWidth = false) { onClear() }
+                SearchKey(rem, "空格", weight = 3f, maxWidth = false) { onSpace() }
+                SearchKey(rem, "删除", weight = 2f, maxWidth = false) { onDelete() }
+                SearchKey(rem, "搜索", weight = 3f, maxWidth = false, accent = true) { onSubmit() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.SearchKey(
+    rem: Rem,
+    label: String,
+    weight: Float = 1f,
+    maxWidth: Boolean = true,
+    accent: Boolean = false,
+    mark: FocusRequester? = null,
+    onClick: () -> Unit
+) {
+    var focus by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (focus) 1.05f else 1f,
+        animationSpec = tween(150),
+        label = "kbKey"
+    )
+    Box(
+        Modifier
+            .weight(weight)
+            .then(if (maxWidth) Modifier.widthIn(max = rem.r(6.4f)) else Modifier)
+            .height(rem.r(4.2f))
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(rem.r(0.8f)))
+            .background(
+                when {
+                    focus -> Color.White
+                    accent -> Color(0x29FFFFFF)
+                    else -> Color(0x16FFFFFF)
+                }
+            )
+            .then(if (mark != null) Modifier.focusRequester(mark) else Modifier)
+            .tvFocus(onClick = onClick) { focus = it },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (focus) Color(0xFF101013) else Color(0xE6FFFFFF),
+            fontSize = rem.sp(0.95f),
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
     }
 }
 

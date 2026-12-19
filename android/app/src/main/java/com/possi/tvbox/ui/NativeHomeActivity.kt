@@ -136,8 +136,10 @@ class NativeHomeActivity : ComponentActivity() {
         NativeHost.onEp = { idx -> playEpisode(idx) }
         PlayerActivity.epHandler = PlayerActivity.EpHandler { idx -> playEpisode(idx) }
 
-        /* 调试入口：am start ... --es route hall 可以直接落到某一页 */
+        /* 调试入口：am start ... --es route hall 可以直接落到某一页；
+           带上 --es kw 三体 则直接进搜索页并开搜 */
         val startRoute = intent?.getStringExtra("route") ?: ""
+        val startKw = intent?.getStringExtra("kw") ?: ""
 
         setContent {
             val cfg = LocalConfiguration.current
@@ -164,7 +166,7 @@ class NativeHomeActivity : ComponentActivity() {
                     androidx.compose.material3.LocalTextStyle provides
                         androidx.compose.ui.text.TextStyle.Default
                 ) {
-                    NativeRoot(rem, library, engine, startRoute) { p ->
+                    NativeRoot(rem, library, engine, startRoute, startKw) { p ->
                         when (p.optString("fontScale")) {
                             "大" -> { uiScale = 1.04f; textScale = 1.06f }
                             "特大" -> { uiScale = 1.08f; textScale = 1.13f }
@@ -243,12 +245,13 @@ private fun NativeRoot(
     library: Library,
     engine: DataEngine,
     startRoute: String = "",
+    startKw: String = "",
     onPrefs: (JSONObject) -> Unit = {}
 ) {
     var route by remember { mutableStateOf(if (startRoute.isNotEmpty()) startRoute else "home") }
     var lastMain by remember { mutableStateOf("home") }
     var detailId by remember { mutableStateOf("") }
-    var searchKw by remember { mutableStateOf("") }
+    var searchKw by remember { mutableStateOf(startKw) }
     var sourceText by remember { mutableStateOf("连接中…") }
     var rows by remember { mutableStateOf<List<TvRail>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }

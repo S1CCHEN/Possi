@@ -1104,7 +1104,7 @@
     musicPic: function (a, cbId) { callMusicPic(cbId, a); return null; },
     musicLyric: function (a, cbId) { callMusicLyric(cbId, a); return null; },
     meta: function () { return callMeta(); },
-    update: function () { return callUpdate(); },
+    update: function (a) { return callUpdate(a); },
     prefs: function () { return callPrefs(); },
     savePrefs: function (a) { return callSavePrefs(a); },
     classes: function () { return { classes: HOME.classes || [] }; }

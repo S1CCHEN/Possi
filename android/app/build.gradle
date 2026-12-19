@@ -9,11 +9,11 @@ android {
     compileSdk 36
 
     /* 手机版与 TV 版是两条独立版本线，不再共用一个版本号：
-         phoneVersion* → 手机版（-PabiV8），GitHub Release 标签 phone-vX.Y.Z
-         tvVersion*    → TV 版（-PabiV7），GitHub Release 标签 tv-vX.Y.Z
-       两边各改各的，互不跟随；不带 -P 的默认双 ABI 包用手机版版本号（仅本地调试用）。 */
-    def phoneVersionCode = 17
-    def phoneVersionName = "2.7.1"
+         phoneVersion* → 手机版（-PabiV8），独立仓库 S1CCHEN/Possi-Phone，版本号从 V0.2.1 起
+         tvVersion*    → TV 版（-PabiV7），仓库 S1CCHEN/Possi，版本号从 V2.6.0 起
+       两边各改各的、更新日志也各是各的，互不跟随；不带 -P 的默认双 ABI 包用手机版版本号（仅本地调试用）。 */
+    def phoneVersionCode = 18
+    def phoneVersionName = "0.2.1"
     def tvVersionCode = 15
     def tvVersionName = "2.6.0"
 
