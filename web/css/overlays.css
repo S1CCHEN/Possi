@@ -1064,7 +1064,7 @@
 }
 .search-sheet:not(.is-multi) .search-sources { display: none; }
 /* 有结果时才是三栏：数据源 | 海报 | 键盘 */
-.search-sheet.is-multi .search-body { grid-template-columns: 13.4rem minmax(0, 1fr) 46rem; }
+.search-sheet.is-multi .search-body { grid-template-columns: 15.6rem minmax(0, 1fr) 46rem; }
 
 /* 点过「搜索」之后：软键盘收起来，整片区域给海报。
    两行海报铺满。 */
@@ -1076,7 +1076,7 @@
 .search-sheet.is-nokb.is-multi .search-sources { display: flex; }
 .search-sheet.is-nokb .search-body { grid-template-columns: minmax(0, 1fr); }
 .search-sheet.is-nokb.is-multi .search-body {
-  grid-template-columns: 13.4rem minmax(0, 1fr);
+  grid-template-columns: 15.6rem minmax(0, 1fr);
   gap: 1.4rem;
 }
 .search-sheet.is-nokb .s-result-grid {
@@ -1153,10 +1153,14 @@
 .search-sources {
   display: flex;
   flex-direction: column;
-  gap: .4rem;
+  gap: .45rem;
   min-height: 0;
+  /* 行不压缩：源再多也往下依次排、整列纵向滚动，不能把每一行压扁 */
+  flex: none;
   overflow-y: auto;
-  padding-right: .3rem;
+  overflow-x: hidden;
+  padding-right: .35rem;
+  padding-bottom: .5rem;
 }
 /* 搜索面板的背景是固定的深色玻璃（rgba(17,17,19,.78)），不跟主题走。
    这里的文字也必须写死浅色 —— 用 --ink 系列的话，浅色主题下会变成深灰，
@@ -1168,31 +1172,41 @@
   letter-spacing: .1rem;
   color: rgba(255, 255, 255, .62);
   padding: .2rem .45rem .6rem;
+  flex: none;
 }
-.s-src-empty { font-size: calc(.76rem * var(--tsp)); color: rgba(255, 255, 255, .38); padding: .2rem .35rem; }
+.s-src-empty { font-size: calc(.76rem * var(--tsp)); color: rgba(255, 255, 255, .38); padding: .2rem .35rem; flex: none; }
 .s-source {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .5rem;
-  height: 3.2rem;
-  padding: 0 1rem;
+  gap: .55rem;
+  /* 禁止 flex 压缩：高度按内容走，长源名换行最多两行，绝不把文字/行高压扁 */
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 3.4rem;
+  padding: .55rem 1rem;
   border-radius: .9rem;
   color: rgba(255, 255, 255, .78);
   font-size: calc(1.08rem * var(--tsp));
   text-align: left;
-  transition: background .25s var(--ease), color .25s var(--ease), transform .25s var(--ease);
+  transition: background .25s var(--ease), color .25s var(--ease);
 }
 .s-source .s-src-name {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-overflow: clip;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.28;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
 }
 .s-src-count { font-size: calc(.9rem * var(--tsp)); color: rgba(255, 255, 255, .52); flex: none; }
 .s-source.is-current { background: rgba(255, 255, 255, .12); color: #fff; }
-.s-source.is-focused { background: #fff; color: #101013; transform: scale(1.02); }
+.s-source.is-focused { background: #fff; color: #101013; }
 .s-source.is-focused .s-src-count { color: rgba(16, 16, 19, .55); }
 
 .s-result-grid {
@@ -1559,7 +1573,7 @@ body[data-theme="light"] .search-hist-sub { color: rgba(20, 21, 26, .48); }
 /* 系统输入法顶上来的时候，我们自己那块屏幕键盘先让位：两块键盘叠一起没法点 */
 body.is-ime .kb-panel { display: none; }
 body.is-ime .search-sheet .search-body { grid-template-columns: minmax(0, 1fr); }
-body.is-ime .search-sheet.is-multi .search-body { grid-template-columns: 13.4rem minmax(0, 1fr); }
+body.is-ime .search-sheet.is-multi .search-body { grid-template-columns: 15.6rem minmax(0, 1fr); }
 
 .rl-empty-col { flex-direction: column; gap: .5rem; }
 .rl-hint { font-size: calc(.76rem * var(--tsp)); color: var(--ink-4); }

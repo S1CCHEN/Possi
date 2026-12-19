@@ -7082,7 +7082,7 @@
 
   function paneDisplayHTML() {
     return '<div class="panel">' +
-        '<div class="panel-h">' + icon('monitor') + '外观</div>' +
+        '<div class="panel-h">' + icon('monitor') + '外观与阅读</div>' +
         '<div class="set-grid">' +
           setRow('theme', '明暗主题') +
           setRow('fontScale', '字体大小') +
@@ -7092,24 +7092,105 @@
           setRow('perf', '性能优化') +
           setSwitchRow('motion', '聚焦缩放动画') +
           setSwitchRow('safeArea', '电视安全区') +
-          setRow('homePoster', '首页海报推荐') +
-          /* 开关型偏好：开=现状（继续观看 + 海报行），
-             关=主页只留上半屏剧照轮播，底部海报区整块收起（body.no-rail） */
-          setSwitchRow('posterRail', '首页海报展示') +
         '</div>' +
         '<div class="panel-note">界面特效决定「好不好看」（毛玻璃、模糊、过渡），' +
           '性能优化决定「花多少内存」（同时挂几张图、动画走多久、海报解多大）。' +
           '两者互不干扰，卡的时候先看性能优化。</div>' +
       '</div>' +
       '<div class="panel">' +
-        '<div class="panel-h">' + icon('image') + '画面</div>' +
+        '<div class="panel-h">' + icon('image') + '首页布局</div>' +
         '<div class="set-grid">' +
-          setRow('screenScale', '画面缩放方式') +
-          setRow('quality', '画质上限') +
+          setSwitchRow('homeWall', '海报墙（首页）') +
+          setRow('homePoster', '首页海报推荐') +
+          /* 开关型偏好：开=现状（继续观看 + 海报行），
+             关=主页只留上半屏剧照轮播，底部海报区整块收起（body.no-rail） */
+          setSwitchRow('posterRail', '首页海报展示') +
         '</div>' +
-        '<div class="panel-note">两项都在播放器里生效：画质上限只影响多码率片源，' +
-          '单码率片源不会降质。字幕 / 弹幕字号搬到左侧「字幕与弹幕」里了。</div>' +
+        '<div class="panel-note">海报墙关掉后首页不再加载（剧照轮播、海报行、取色全部跳过），' +
+          '顶栏也不再有「首页」，开机直接落放映厅：配置低的机器靠这一项就能流畅起来。' +
+          '海报推荐决定首页热播/历史那两列是否展示。</div>' +
       '</div>';
+  }
+
+  /** 播放与画面：跟「怎么看片」相关的设置集中在这里，不再和首页/外观混在一起 */
+  function panePlaybackHTML() {
+    return '<div class="panel">' +
+        '<div class="panel-h">' + icon('layers') + '播放与解码</div>' +
+        '<div class="set-grid">' +
+          setSwitchRow('hwDecode', '优先硬件解码') +
+          setSwitchRow('autoPlay', '自动播放') +
+          setRow('buffer', '缓冲预载') +
+          setRow('quality', '画质上限') +
+          setRow('screenScale', '画面缩放方式') +
+        '</div>' +
+        '<div class="panel-note">解码 / 缓冲 / 画质 / 画面比例都在播放器里生效：' +
+          '画质上限只影响多码率片源，单码率不会降质；硬解失败会自动落软解重试。</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<div class="panel-h">' + icon('monitor') + '播放兼容性</div>' +
+        '<div class="set-grid">' +
+          setRow('hwAccel', '图形兼容') +
+        '</div>' +
+        '<div class="panel-note">图形兼容改的是 WebView 的渲染层：' +
+          '「自动」走窗口级硬件加速，是绝大多数机器的正确选择；' +
+          '只有画面花屏 / 撕裂 / 整屏黑时才去动它。' +
+          '强制开启后若整屏全黑，按一次遥控器的「菜单键」即可恢复自动。</div>' +
+      '</div>';
+  }
+
+  /** 网络与搜索：DoH / P2P 直播引擎 / 搜索并发与历史，统一归到「网络」域 */
+  function paneNetworkHTML() {
+    return '<div class="panel">' +
+        '<div class="panel-h">' + icon('compass') + '搜索</div>' +
+        '<div class="set-grid">' +
+          setRow('searchThreads', '搜索并发线程') +
+          setRow('searchMode', '搜索匹配方式') +
+          setSwitchRow('searchHistOn', '记住搜索历史') +
+          setRow('searchHistMax', '搜索历史上限') +
+          setRow('searchHistClear', '清空搜索历史', { value: '点一下清掉', action: 'search-hist-clear' }) +
+        '</div>' +
+        '<div class="panel-note">搜索线程越多并发越高，默认 6；老盒子建议 4~6。' +
+          '精确匹配会过滤掉片名不含关键词的结果，模糊匹配保留源站全部返回。</div>' +
+      '</div>' +
+      '<div class="panel">' +
+        '<div class="panel-h">' + icon('cloud') + '网络与直播引擎</div>' +
+        '<div class="set-grid">' +
+          setRow('doh', '安全 DNS（DoH）') +
+          setSwitchRow('p2pOn', 'P2P 直播引擎') +
+          setRow('p2pStatus', 'P2P 引擎状态', { value: p2pStatusLabel(), action: 'p2p-refresh' }) +
+        '</div>' +
+        '<div class="panel-note">安全 DNS 走加密查询解析片源与接口域名，开启后蜘蛛包 / EXO / 原生网络 / IJK 中继共用；' +
+          'P2P 引擎（TVBus/TVCore 兼容层 + libjp.so）开启后支持 p2p://、tvbus://、jp:// 直播协议。</div>' +
+      '</div>';
+  }
+
+  /** 存储与同步：本地缓存 + WebDAV 远程存储；清缓存/查占用都在这一页 */
+  function paneStorageHTML() {
+    return '<div class="panel">' +
+        '<div class="panel-h">' + icon('layers') + '本地缓存</div>' +
+        '<div class="set-grid">' +
+          setSwitchRow('videoCache', '视频磁盘缓存') +
+          setRow('cache', '缓存管理', { value: cacheLabel(), action: 'open-cache' }) +
+          setRow('cacheDays', '缓存保留天数') +
+          setSwitchRow('imgCache', '图片缓存') +
+        '</div>' +
+        '<div class="panel-note">视频磁盘缓存会把看过的分片存到本机（上限 512MB，自动淘汰），' +
+          '4K 弱网回看、拖动更快；在「缓存管理」里可一键清空海报 / 爬虫 / 视频缓存。</div>' +
+      '</div>' + paneWebdavHTML();
+  }
+
+  /** 系统与关于：系统行为 + 法务/帮助/更新/版本信息，收进最后一页 */
+  function paneSystemHTML() {
+    return '<div class="panel">' +
+        '<div class="panel-h">' + icon('power') + '系统</div>' +
+        '<div class="set-grid">' +
+          setSwitchRow('resumeOn', '记录继续观看') +
+          setRow('startPage', '启动页') +
+          setSwitchRow('bootStart', '开机自启') +
+        '</div>' +
+        '<div class="panel-note">启动页只决定冷启动 / 开机自启后落到哪一页，不影响返回栈；' +
+          '「记录继续观看」关闭后不再写入本地播放进度。</div>' +
+      '</div>' + paneAboutHTML();
   }
 
   /* ============================ 设置面板：按「源」拆开 ============================
@@ -7148,11 +7229,11 @@
   function paneSourcesHTML() {
     var p = S.prefs;
     return '<div class="panel hub-panel">' +
-        '<div class="panel-h">' + icon('server') + '源配置</div>' +
+        '<div class="panel-h">' + icon('server') + '源仓库</div>' +
         '<div class="hub-in-settings">' + sourceHubHTML(true) + '</div>' +
       '</div>' +
       '<div class="panel">' +
-        '<div class="panel-h">' + icon('sliders') + '补充设置</div>' +
+        '<div class="panel-h">' + icon('sliders') + '接口与音乐</div>' +
         '<div class="set-grid">' +
           setRow('api', '苹果CMS 接口', {
             value: p.api ? '已配置' : '跟随源仓库',
@@ -7233,63 +7314,6 @@
         '<div class="panel-note">填好地址与账号后，顶栏「云盘」直接浏览视频文件；' +
           '「音乐目录」是音乐页选「云盘音乐」时读的路径。' +
           '地址支持 http / https，带自签证书的请先在系统里信任。</div>' +
-      '</div>';
-  }
-
-  /* 高级：播放与缓存 + 系统 + 兼容性 */
-  function paneAdvancedHTML() {
-    return '<div class="panel">' +
-        '<div class="panel-h">' + icon('layers') + '播放与缓存</div>' +
-        '<div class="set-grid">' +
-          setSwitchRow('hwDecode', '优先硬件解码') +
-          setSwitchRow('autoPlay', '自动播放') +
-          setRow('buffer', '缓冲预载') +
-          /* EXO 磁盘缓存：媒体分片落盘复用，弱网 / 拖动 / 回看更稳 */
-          setSwitchRow('videoCache', '视频磁盘缓存') +
-          setRow('cache', '缓存管理', { value: cacheLabel(), action: 'open-cache' }) +
-          setRow('cacheDays', '缓存保留天数') +
-          setSwitchRow('imgCache', '图片缓存') +
-        '</div>' +
-        '<div class="panel-note">视频磁盘缓存会把看过的分片存到本机（上限 512MB，自动淘汰），' +
-          '4K 弱网回看、拖动更快；在「缓存管理」里可一键清空。硬解失败会自动落软解重试。</div>' +
-      '</div>' +
-      '<div class="panel">' +
-        '<div class="panel-h">' + icon('compass') + '网络与搜索</div>' +
-        '<div class="set-grid">' +
-          setRow('doh', '安全 DNS（DoH）') +
-          setRow('searchThreads', '搜索并发线程') +
-          setRow('searchMode', '搜索匹配方式') +
-          setSwitchRow('searchHistOn', '记住搜索历史') +
-          setRow('searchHistMax', '搜索历史上限') +
-          setRow('searchHistClear', '清空搜索历史', { value: '点一下清掉', action: 'search-hist-clear' }) +
-          setSwitchRow('p2pOn', 'P2P 直播引擎') +
-          setRow('p2pStatus', 'P2P 引擎状态', { value: p2pStatusLabel(), action: 'p2p-refresh' }) +
-        '</div>' +
-        '<div class="panel-note">安全 DNS 走加密查询解析片源与接口域名，开启后蜘蛛包 / EXO / 原生网络共用；' +
-          'IJK/FFmpeg 原生 socket 仍用系统 DNS。搜索线程越多并发越高，老盒子建议 4~6。' +
-          'P2P 引擎（TVBus/TVCore 兼容层 + libjp.so）开启后支持 p2p://、tvbus://、jp:// 直播协议。</div>' +
-      '</div>' +
-      '<div class="panel">' +
-        '<div class="panel-h">' + icon('power') + '系统</div>' +
-        '<div class="set-grid">' +
-          setSwitchRow('resumeOn', '记录继续观看') +
-          setSwitchRow('homeWall', '海报墙（首页）') +
-          setRow('startPage', '启动页') +
-          setSwitchRow('bootStart', '开机自启') +
-        '</div>' +
-        '<div class="panel-note">海报墙关掉后首页不再加载（剧照轮播、海报行、取色全部跳过），' +
-          '顶栏也不再有「首页」，开机直接落放映厅：配置低的机器靠这一项就能流畅起来。' +
-          '启动页只决定冷启动 / 开机自启后落到哪一页，不影响返回栈。</div>' +
-      '</div>' +
-      '<div class="panel">' +
-        '<div class="panel-h">' + icon('monitor') + '兼容性</div>' +
-        '<div class="set-grid">' +
-          setRow('hwAccel', '图形兼容') +
-        '</div>' +
-        '<div class="panel-note">图形兼容改的是 WebView 的渲染层：' +
-          '「自动」走窗口级硬件加速，是绝大多数机器的正确选择；' +
-          '只有画面花屏 / 撕裂 / 整屏黑时才去动它。' +
-          '强制开启后若整屏全黑，按一次遥控器的「菜单键」即可恢复自动。</div>' +
       '</div>';
   }
 
@@ -7518,7 +7542,7 @@
         renderOverlay();
       }
       if (silent && newer) {
-        toast('发现新版本 ' + u.info.tag + '，可在 设置 → 关于 检查更新');
+        toast('发现新版本 ' + u.info.tag + '，可在 设置 → 系统与关于 检查更新');
       }
     }).catch(function (err) {
       u.checking = false;
@@ -7728,7 +7752,7 @@
           '1.1 源仓库地址与配置：用于拉取片源列表，保存在本机 localStorage 与缓存目录。',
           '1.2 WebDAV 服务器地址、账号、密码：仅用于访问你自己的 NAS，保存在本机 localStorage，除该服务器本身外不会发送给任何第三方。',
           '1.3 播放进度与观看记录：保存在本机，用于「继续观看」；可在设置里关掉记录，或直接清除。',
-          '1.4 海报与剧照缓存：下载后保存在本机缓存目录，可在「高级 · 缓存管理」中一键清除。'
+          '1.4 海报与剧照缓存：下载后保存在本机缓存目录，可在「存储与同步 · 缓存管理」中一键清除。'
         ]},
         { h: '第二条 本应用不会收集的信息', items: [
           '2.1 不收集姓名、手机号、身份证件、位置、通讯录、设备唯一标识等个人信息。',
@@ -7738,11 +7762,11 @@
         { h: '第三条 会发生的第三方网络请求', items: [
           '3.1 向你自己配置的源仓库地址请求配置、分类、详情与播放地址。',
           '3.2 向片源所在的 CDN 请求视频流与海报图片。',
-          '3.3 开启弹幕时，向弹幕接口发送片名或视频直链以匹配弹幕；接口地址可在「高级 · 弹幕源」里查看和修改。',
+          '3.3 开启弹幕时，向弹幕接口发送片名或视频直链以匹配弹幕；接口地址可在「字幕与弹幕 · 弹幕源」里查看和修改。',
           '上述请求均由本机直接发出，不经过开发者服务器。对方服务器会按其自身隐私政策记录访问日志。'
         ]},
         { h: '第四条 数据的删除', items: [
-          '4.1 「高级 · 缓存管理」可清除全部海报缓存与 spider 解压缓存。',
+          '4.1 「存储与同步 · 缓存管理」可清除全部海报缓存、spider 解压缓存与视频磁盘缓存。',
           '4.2 卸载本应用会一并删除本机保存的全部设置、记录与缓存。'
         ]},
         { h: '第五条 未成年人', items: [
@@ -7815,11 +7839,14 @@
     /* 法务文档是「设置里的二级页」：左侧导航还在，右侧换成文档 + 返回 */
     if (S.settingsDoc) return docHTML(S.settingsDoc);
     if (S.settingsPane === 'sources') return paneSourcesHTML();
-    if (S.settingsPane === 'display') return paneDisplayHTML();
+    if (S.settingsPane === 'playback') return panePlaybackHTML();
+    if (S.settingsPane === 'network') return paneNetworkHTML();
     if (S.settingsPane === 'subtitle') return paneSubtitleHTML();
-    if (S.settingsPane === 'webdav') return paneWebdavHTML();
-    if (S.settingsPane === 'advanced') return paneAdvancedHTML();
-    return paneAboutHTML();
+    if (S.settingsPane === 'storage') return paneStorageHTML();
+    if (S.settingsPane === 'system' || S.settingsPane === 'about' || S.settingsPane === 'advanced') {
+      return paneSystemHTML();
+    }
+    return paneDisplayHTML();
   }
 
   /* 左侧导航和右侧正文原本是两块互不相通的区域：
@@ -7893,7 +7920,7 @@
     wireSettingsNav();
     /* 高级页的「缓存管理」要显示真实占用：进面板时补拉一次原生数据。
        放到下一个 tick，等 main.innerHTML 换完再改行值，否则改的是旧节点。 */
-    if (S.settingsPane === 'advanced' && !S.cache) {
+    if (S.settingsPane === 'storage' && !S.cache) {
       setTimeout(function () { loadCacheInfo(false); }, 0);
     }
     if (restore) {
@@ -7908,22 +7935,24 @@
   }
 
   function settingsSheetHTML() {
-    /* 左侧导航分三块，中间两块用大标题分开：
-       外观 / 源仓库（只放视频源与音乐源）/ 字幕与弹幕 + 网络存储（各自独立一页）/ 系统。
-       分组标题是不可聚焦的普通 div，遥控上下键会直接跳过它们，
-       不会出现「按一下停在标题上不动」。 */
+    /* 设置重新按「你正在调什么」归类成 7 页 4 组：
+       外观与播放（看什么/怎么显示）→ 内容（片源/字幕）→ 网络与数据（网络/搜索/缓存/WebDAV）→ 系统与关于。
+       分组标题是不可聚焦的普通 div，遥控上下键会直接跳过它们。 */
     var navGroups = [
-      { title: '外观', items: [['display', '显示', 'monitor']] },
-      { title: '源仓库', items: [
-        ['sources', '源配置', 'server']
+      { title: '外观与播放', items: [
+        ['display', '外观与首页', 'monitor'],
+        ['playback', '播放与画面', 'layers']
       ] },
-      { title: '', items: [
-        ['subtitle', '字幕与弹幕', 'doc'],
-        ['webdav', '网络存储', 'cloud']
+      { title: '内容', items: [
+        ['sources', '源与音乐', 'server'],
+        ['subtitle', '字幕与弹幕', 'doc']
+      ] },
+      { title: '网络与数据', items: [
+        ['network', '网络与搜索', 'compass'],
+        ['storage', '存储与同步', 'cloud']
       ] },
       { title: '系统', items: [
-        ['advanced', '高级', 'sliders'],
-        ['about', '关于', 'info']
+        ['system', '系统与关于', 'info']
       ] }
     ];
     var navHTML = navGroups.map(function (g, gi) {
@@ -8076,7 +8105,7 @@
               icon('trash') + '清理全部缓存</button>' +
           '</div>' +
           '<div class="cache-note">清理后海报要重新下载，源仓库配置也会重新拉一次。' +
-            '保留天数在「高级 · 播放与缓存」里改。</div>' +
+            '保留天数在「存储与同步 · 本地缓存」里改。</div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -8139,7 +8168,7 @@
   }
 
   /* ============================ 引导页 / 使用教程 ============================
-     首次安装自动弹一次（guideDone 记住）；设置 → 关于 → 使用教程 可随时重开。
+     首次安装自动弹一次（guideDone 记住）；设置 → 系统与关于 → 使用教程 可随时重开。
      六步讲完：能干什么 → 遥控器 → 配源 → 浏览搜索 → 播放字幕 → 网盘音乐。
      每一步都写「从哪进、按什么、看到什么算成功、不成怎么办」，不是一句话带过。 */
 
@@ -8173,9 +8202,9 @@
     },
     {
       title: '配置源仓库',
-      lead: '这一步最关键：源仓库决定了你能搜到、看到哪些片。入口只有一处 —— 设置 → 源配置。',
+      lead: '这一步最关键：源仓库决定了你能搜到、看到哪些片。入口只有一处 —— 设置 → 源与音乐。',
       blocks: [
-        { h: '① 进页面', p: '设置 → 源配置，页面上只有三样东西：视频源 / 音乐源 两个页签、源仓库列表、' +
+        { h: '① 进页面', p: '设置 → 源与音乐，页面上只有三样东西：视频源 / 音乐源 两个页签、源仓库列表、' +
           '「添加地址 / 扫码导入 / 重新载入」三个按钮。' },
         { h: '② 添加地址', p: '点「添加地址」，用遥控器把地址敲进去（或先在电脑上复制，再扫码导入）。' +
           '回车确认后会自动拉取配置；多仓地址（一个地址里套多个仓库）会自动展开成多条子仓库。' },
@@ -8206,7 +8235,7 @@
       lead: '播放器是内嵌的 Media3，默认硬解优先，解不了会自动退回软解，不用手动切。',
       blocks: [
         { h: '播放器按键', p: '按 OK 呼出 / 收起控制条；左右方向键快退快进（长按拖动进度）；上下键调音量；返回退出播放。' },
-        { h: '卡顿 / 黑屏', p: '先回详情页换一条播放线路；仍不行就去设置 → 高级关掉「优先硬件解码」再试；' +
+        { h: '卡顿 / 黑屏', p: '先回详情页换一条播放线路；仍不行就去设置 → 播放与画面关掉「优先硬件解码」再试；' +
           '还卡可以把「缓冲预载」调大一点。' },
         { h: '在线字幕', p: '播放器 → 字幕 → 在线字幕，按片名自动匹配；想改字幕大小在设置 → 字幕与弹幕 → 字幕字号。' },
         { h: '弹幕', p: '播放器控制条上有弹幕开关；弹幕源与字号在设置 → 字幕与弹幕里勾选，' +
@@ -8217,14 +8246,14 @@
       title: '网盘与音乐',
       lead: 'NAS 上的片子不必搬进源仓库，WebDAV 接上就能直接浏览播放。',
       blocks: [
-        { h: '① 填 WebDAV', p: '设置 → 网络存储：填服务器地址（例如 http://192.168.1.10:5005/）、账号、密码、音乐目录，' +
+        { h: '① 填 WebDAV', p: '设置 → 存储与同步：填服务器地址（例如 http://192.168.1.10:5005/）、账号、密码、音乐目录，' +
           '点「连接测试」，显示「N 项 · 通」就说明地址和账号都对了。' },
         { h: '② 云盘播放', p: '顶栏「云盘」里直接浏览 NAS 的文件夹与视频文件，按 OK 播放，进度同样记进「继续观看」。' },
         { h: '③ 音乐', p: '顶栏「音乐」有在线音源、洛雪音源、云盘音乐三个入口；洛雪音源的 .js 文件在' +
-          '设置 → 源配置 → 音乐源 → 扫码导入，导入后点一行可启用 / 停用。' },
+          '设置 → 源与音乐 → 音乐源 → 扫码导入，导入后点一行可启用 / 停用。' },
         { h: '常见问题', p: '首页空 → 源仓库没配或载入失败；播放黑屏 → 换线路或关硬解；' +
           '搜索没结果 → 该站点不支持搜索，换「可搜」站点；一直转圈 → 检查网络或换源。' },
-        { h: '随时重看', p: '这份教程在「设置 → 关于 → 使用教程」里随时能重新打开，也可以在这里点「开始使用」进入主界面。' }
+        { h: '随时重看', p: '这份教程在「设置 → 系统与关于 → 使用教程」里随时能重新打开，也可以在这里点「开始使用」进入主界面。' }
       ]
     }
   ];
