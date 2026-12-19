@@ -914,6 +914,9 @@ public class PlayerActivity extends Activity {
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
+        /* 底栏聚焦胶囊的放大/圆角溢出不能被根容器再裁一刀 */
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
 
         /* 从 XML 膨胀：surface_type=surface_view（media3 1.11.1 只能经 XML 设置 surface 类型）。
            极米上 TextureView 播 HEVC Main10 4K 会花屏（绿紫条纹），SurfaceView 正常；
@@ -986,8 +989,9 @@ public class PlayerActivity extends Activity {
            实际距屏幕底边只有约 54px，过扫描刚好把按钮行底部切掉一条。
            抬到 46dp（240dpi 下 69px）+ barPanel 6dp = 78px（约 7.2%），
            留出安全区后按钮整颗都在画面内。 */
-        barLayer.setPadding(dp(48), 0, dp(48), dp(46));
+        barLayer.setPadding(dp(48), 0, dp(48), dp(52));
         barLayer.setClipChildren(false);
+        barLayer.setClipToPadding(false);
         root.addView(barLayer, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View push = new View(this);
@@ -1329,6 +1333,7 @@ public class PlayerActivity extends Activity {
            但 bottomBar 和 barLayer 还是默认 clipChildren=true，焦点态/描述字
            的溢出仍可能在这里被切掉一条 */
         bottomBar.setClipChildren(false);
+        bottomBar.setClipToPadding(false);
 
         /* 面板本体。以前底栏是「无托盘」的裸排版，全压在渐变纱上，
            看着轻但控件之间没有边界，几十个文字按钮摊平了很难扫读。
@@ -1336,12 +1341,13 @@ public class PlayerActivity extends Activity {
            控件却有了一个明确的容器 —— 这是「简约」和「简陋」的差别。 */
         barPanel = new LinearLayout(this);
         barPanel.setOrientation(LinearLayout.VERTICAL);
-        barPanel.setPadding(dp(2), dp(10), dp(2), dp(6));
+        barPanel.setPadding(dp(2), dp(10), dp(2), dp(10));
         /* 聚焦按钮会 scale 放大 1.06，溢出自身边界上下各约 2px；
            ViewGroup 默认 clipChildren=true 会把这 2px 剪掉，
            白圆盘上下就出现一小段平边（第二次「被裁」的元凶）。
            从 barPanel 到按钮行整条链路都要关掉裁剪 */
         barPanel.setClipChildren(false);
+        barPanel.setClipToPadding(false);
         /* 不要托盘：玻璃底拿掉，三行内容直接压在底部渐变纱上。
            可读性由 scrim 负责，画面透上来，视觉上少一层「盒子套盒子」 */ 
         barPanel.setBackground(null);
@@ -1437,6 +1443,7 @@ public class PlayerActivity extends Activity {
         ctrlRow.setOrientation(LinearLayout.HORIZONTAL);
         ctrlRow.setGravity(Gravity.CENTER);
         ctrlRow.setClipChildren(false);   // 同上：别剪聚焦放大的溢出部分
+        ctrlRow.setClipToPadding(false);
         LinearLayout.LayoutParams lpCtrl = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpCtrl.topMargin = dp(14);
@@ -1461,6 +1468,7 @@ public class PlayerActivity extends Activity {
         left.setOrientation(LinearLayout.HORIZONTAL);
         left.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         left.setClipChildren(false);      // 按钮聚焦放大的直接父层，必须不裁
+        left.setClipToPadding(false);
         ctrlRow.addView(left, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -1468,6 +1476,7 @@ public class PlayerActivity extends Activity {
         mid.setOrientation(LinearLayout.HORIZONTAL);
         mid.setGravity(Gravity.CENTER_VERTICAL);
         mid.setClipChildren(false);
+        mid.setClipToPadding(false);
         ctrlRow.addView(mid, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         mid.setVisibility(View.GONE);   /* ±10s 按钮已删，占位保留维持三段布局 */
@@ -1476,6 +1485,7 @@ public class PlayerActivity extends Activity {
         right.setOrientation(LinearLayout.HORIZONTAL);
         right.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         right.setClipChildren(false);
+        right.setClipToPadding(false);
         ctrlRow.addView(right, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -1517,6 +1527,9 @@ public class PlayerActivity extends Activity {
             t.setGravity(Gravity.CENTER);
             t.setLetterSpacing(0.03f);
             t.setPadding(dp(12), dp(8), dp(12), dp(8));
+            /* 保证胶囊高度至少 38dp：聚焦圆角 18dp 永远不会超过半边高，
+               避免圆角半径大于 height/2 时上下被削成平边（看着像被裁切） */
+            t.setMinHeight(dp(38));
             v = t;
         }
         v.setClickable(true);
@@ -1593,7 +1606,7 @@ public class PlayerActivity extends Activity {
             }
             t.setTextColor(focused ? 0xFF0B0B0F : 0xE6FFFFFF);
             t.getPaint().setFakeBoldText(focused);
-            t.setBackground(focused ? cardBg(0xFFFFFFFF, 18) : null);
+            t.setBackground(focused ? pillBg(0xFFFFFFFF, t) : null);
             t.setScaleX(1f);
             t.setScaleY(1f);
             t.setAlpha(id == C_NEXT && !hasNext() ? 0.35f : 1f);
@@ -3047,9 +3060,9 @@ public class PlayerActivity extends Activity {
                 c.setTextColor(C_GLASS_SEL_INK);
                 c.getPaint().setFakeBoldText(true);
             } else if (playing) {
-                /* 正在播的那集用亮绿字：深底上暗绿（#3F8F0A）根本读不出来 */
-                c.setBackground(cardBg(0x267BE02C, 10, 1, 0x8C7BE02C));
-                c.setTextColor(0xFFB6F06A);
+                /* 正在播的那集用黑白灰高亮，整套播放界面不再出现绿色 */
+                c.setBackground(cardBg(0x33FFFFFF, 10, 1, 0x66FFFFFF));
+                c.setTextColor(0xFFFFFFFF);
                 c.getPaint().setFakeBoldText(true);
             } else {
                 c.setBackground(cardBg(C_GLASS_FILL, 10));
@@ -6548,6 +6561,17 @@ public class PlayerActivity extends Activity {
         if (v < 0) v = n - 1;
         if (v >= n) v = 0;
         return v;
+    }
+
+    /** 聚焦胶囊背景：圆角半径按控件实际高度钳到不超过 height/2，杜绝平边/缺底 */
+    private GradientDrawable pillBg(int fill, View v) {
+        float r = dp(18);
+        int h = v != null ? v.getHeight() : 0;
+        if (h > 0 && r > h / 2f) r = h / 2f;
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(r);
+        return d;
     }
 
     private GradientDrawable cardBg(int fill, int radiusDp) {

@@ -17,8 +17,8 @@ import android.view.View;
  * 视觉分层（从下往上）：
  *   1. 轨道   —— 半透明白，压在玻璃面板上，不抢画面
  *   2. 缓冲段 —— 比轨道稍亮一档，让人知道「还能往前拖多少」
- *   3. 已播段 —— 柠檬绿渐变（跟主界面同一个强调色），圆角收口
- *   4. 光晕   —— 已播段外面套两层低透明度同色，模拟发光（不用 BlurMaskFilter，
+ *   3. 已播段 —— 白 → 浅灰渐变，圆角收口（整套进度条只用黑白灰）
+ *   4. 光晕   —— 已播段外面套一层低透明度白色柔光（不用 BlurMaskFilter，
  *               硬件层下会被忽略）
  *   5. 游标   —— 白芯 + 深色垫圈，亮画面暗画面都看得见
  *
@@ -32,10 +32,10 @@ public class SeekLine extends View {
     private static final int C_TRACK_FOCUS = 0x47FFFFFF;
     private static final int C_BUF = 0x2EFFFFFF;
 
-    /* 已播段：柠檬绿渐变，跟主界面的强调色一致（整屏只出现这一处彩色） */
-    private static final int C_FILL_A = 0xFFB8FF4E;
-    private static final int C_FILL_B = 0xFF6BE02C;
-    private static final int C_GLOW = 0xFFA8F73C;
+    /* 已播段：白 → 浅灰渐变，进度条只用黑白灰，不再出现绿色 */
+    private static final int C_FILL_A = 0xFFFFFFFF;
+    private static final int C_FILL_B = 0xFFCFCFD4;
+    private static final int C_GLOW = 0xFFFFFFFF;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -132,9 +132,7 @@ public class SeekLine extends View {
             canvas.drawRoundRect(rect, r, r, paint);
         }
 
-        /* 3+4. 已播段 + 一层很淡的外发光
-           以前套两层光晕，1080p 上看是一坨发亮的绿雾，压住了画面。
-           现在只留最外一层、透明度砍半，绿还是一眼能认出来，但不刺眼。 */
+        /* 3+4. 已播段 + 一层很淡的白色柔光，只做明暗层次，不引入彩色 */
         float x = w * ratio;
         if (x > 0.5f) {
             float glowSpan = (focused ? 3.2f : 2.2f) * density;
