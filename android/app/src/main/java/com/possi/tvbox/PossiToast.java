@@ -1,6 +1,7 @@
 package com.possi.tvbox;
 
 import android.app.Activity;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -22,10 +23,13 @@ import java.lang.ref.WeakReference;
  * 播放器的「已自动切 IJK」「已加载字幕」等都走这里，扫码页的蜘蛛 Toast 也由
  * ScanUiStyler 拦下来转成这颗胶囊。
  */
-final class PossiToast {
+public final class PossiToast {
 
     private static final int C_BG = 0xF2EEEEF0;
     private static final int C_INK = 0xFF17171A;
+    /* 手机版：和首页底栏 / 搜索胶囊一致的液态玻璃胶囊（浅色 / 深色） */
+    private static volatile boolean phoneStyle = false;
+    private static volatile boolean darkStyle = false;
 
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static WeakReference<View> currentView;
@@ -35,7 +39,12 @@ final class PossiToast {
     private PossiToast() {
     }
 
-    static void show(Activity act, String msg) {
+    public static void setPhoneStyle(boolean phone, boolean dark) {
+        phoneStyle = phone;
+        darkStyle = dark;
+    }
+
+    public static void show(Activity act, String msg) {
         if (act == null || msg == null || msg.isEmpty()) return;
         if (act.isFinishing()) return;
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -62,21 +71,27 @@ final class PossiToast {
 
             TextView tv = new TextView(act);
             tv.setText(msg);
-            tv.setTextColor(C_INK);
+            boolean phone = phoneStyle;
+            int bgColor = phone ? (darkStyle ? 0xF0181A21 : 0xF2FFFFFF) : C_BG;
+            int inkColor = phone ? (darkStyle ? 0xFFF3F3F5 : 0xFF0C0D10) : C_INK;
+            int strokeColor = phone ? (darkStyle ? 0x24FFFFFF : 0x1F0C0D10) : 0;
+            tv.setTextColor(inkColor);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
             tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             tv.setIncludeFontPadding(false);
             tv.setGravity(Gravity.CENTER);
             tv.setLineSpacing(0f, 1.16f);
-            tv.setMaxLines(3);
+            tv.setMaxLines(4);
             tv.setMaxWidth((int) (screenW * 0.86f));
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(C_BG);
+            bg.setColor(bgColor);
             bg.setCornerRadius(999f * dp);
+            if (phone) bg.setStroke(Math.max(1, Math.round(dp)), strokeColor);
             tv.setBackground(bg);
-            tv.setPadding(Math.round(23f * dp), Math.round(11f * dp),
-                    Math.round(23f * dp), Math.round(11f * dp));
-            tv.setElevation(14f * dp);
+            int padH = Math.round((phone ? 20f : 23f) * dp);
+            int padV = Math.round((phone ? 12f : 11f) * dp);
+            tv.setPadding(padH, padV, padH, padV);
+            tv.setElevation((phone ? 18f : 14f) * dp);
             tv.setAlpha(0f);
             tv.setTranslationY(Math.round(22f * dp));
 
@@ -84,7 +99,12 @@ final class PossiToast {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            lp.bottomMargin = Math.round(screenH * 0.108f); // 网页 6.4rem / 1080 ≈ 11.4%
+            if (phone) {
+                boolean landscape = act.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+                lp.bottomMargin = Math.round((landscape ? 56f : 108f) * dp);
+            } else {
+                lp.bottomMargin = Math.round(screenH * 0.108f); // 网页 6.4rem / 1080 ≈ 11.4%
+            }
             root.addView(tv, lp);
 
             tv.animate().alpha(1f).translationY(0f).setDuration(180L).start();

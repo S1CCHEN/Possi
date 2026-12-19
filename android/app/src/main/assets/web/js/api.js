@@ -932,10 +932,12 @@ window.PossiAPI = (function () {
           var name = nameM ? nameM[1].trim() : '频道 ' + (channels.length + 1);
           var groupM = /group-title="([^"]*)"/i.exec(line);
           var logoM = /tvg-logo="([^"]*)"/i.exec(line);
+          var uaM = /http-user-agent="([^"]*)"/i.exec(line);
           pending = {
             name: name,
             group: groupM ? groupM[1] : group,
-            logo: logoM ? logoM[1] : ''
+            logo: logoM ? logoM[1] : '',
+            ua: uaM ? uaM[1] : ''
           };
         } else if (line.indexOf('#') !== 0 && pending) {
           pending.url = line;
@@ -964,6 +966,7 @@ window.PossiAPI = (function () {
         name: chName || ('频道 ' + (channels.length + 1)),
         group: group,
         logo: '',
+        ua: '',
         url: chUrl
       });
     }
@@ -1138,6 +1141,28 @@ window.PossiAPI = (function () {
   ];
 
   var doubanCache = {};
+  var doubanYearCache = {};
+
+  function doubanYear(subjectId) {
+    var id = String(subjectId || '');
+    if (!id) return Promise.resolve('');
+    if (doubanYearCache[id] !== undefined) return Promise.resolve(doubanYearCache[id]);
+    var u = 'https://movie.douban.com/j/subject_abstract?subject_id=' + encodeURIComponent(id);
+    return httpText(u, UA_BROWSER, 8).then(function (t) {
+      var j = parseLooseJson(t) || {};
+      var s = j.subject || {};
+      var y = String(s.release_year || '').trim();
+      if (!y) {
+        var m = /\((\d{4})\)/.exec(String(s.title || ''));
+        if (m) y = m[1];
+      }
+      doubanYearCache[id] = y;
+      return y;
+    }).catch(function () {
+      doubanYearCache[id] = '';
+      return '';
+    });
+  }
 
   function doubanList(kindId, limit) {
     var kind = null;
@@ -1172,8 +1197,21 @@ window.PossiAPI = (function () {
           colors: ['#3f4a3a', '#12160f']
         };
       }).filter(function (x) { return x.title && x.pic; });
-      doubanCache[kindId] = items;
-      return items;
+      /* 榜单接口不带年份：并发补齐（每个条目只取一次，带内存缓存），失败则留空 */
+      var next = 0;
+      function worker() {
+        if (next >= items.length) return Promise.resolve();
+        var it = items[next++];
+        if (!it || !it.doubanId) return worker();
+        return doubanYear(it.doubanId).then(function (y) {
+          if (y) it.year = y;
+          return worker();
+        });
+      }
+      return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+        doubanCache[kindId] = items;
+        return items;
+      });
     }).catch(function () {
       return [];
     });
@@ -1187,6 +1225,33 @@ window.PossiAPI = (function () {
       });
     })).then(function (rows) {
       return rows.filter(function (r) { return r.items && r.items.length; });
+    });
+  }
+
+  /** 实时热门搜索：从豆瓣当前热门榜单动态取片名（每次实时请求，不用预设词） */
+  function hotSearchTitles() {
+    return Promise.all(DOUBAN_KINDS.map(function (k) {
+      var url = 'https://movie.douban.com/j/search_subjects?type=' + k.type +
+        '&tag=' + encodeURIComponent(k.tag) +
+        '&sort=recommend&page_limit=12&page_start=0';
+      return httpText(url, UA_BROWSER, 12).then(function (text) {
+        var json = parseLooseJson(text);
+        var subs = (json && json.subjects) || [];
+        return subs.map(function (s) { return String((s && s.title) || '').replace(/^\s+|\s+$/g, ''); });
+      }).catch(function () { return []; });
+    })).then(function (lists) {
+      var out = [], seen = {};
+      var maxLen = 0;
+      for (var i = 0; i < lists.length; i++) if (lists[i].length > maxLen) maxLen = lists[i].length;
+      for (var row = 0; row < maxLen && out.length < 12; row++) {
+        for (var j = 0; j < lists.length && out.length < 12; j++) {
+          var t = lists[j][row];
+          if (!t || seen[t]) continue;
+          seen[t] = 1;
+          out.push(t);
+        }
+      }
+      return out;
     });
   }
 
@@ -1714,6 +1779,7 @@ window.PossiAPI = (function () {
     setSearchConfig: setSearchConfig,
     doubanList: doubanList,
     doubanRows: doubanRows,
+    hotSearchTitles: hotSearchTitles,
     doubanCast: doubanCast,
     hydratePics: hydratePics,
     imageDataUri: imageDataUri,

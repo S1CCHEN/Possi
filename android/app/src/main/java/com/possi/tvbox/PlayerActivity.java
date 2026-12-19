@@ -78,6 +78,14 @@ public class PlayerActivity extends Activity {
     /** 详情小窗把正在播的 ExoPlayer 直接交过来：全屏不重建、不重拉流 */
     public static final String EXTRA_ADOPT_PLAYER = "possi.adoptPlayer";
     /** 当前线路的集数名（JSON 字符串数组）+ 当前集下标：选集面板用 */
+    /* 原生界面（Compose）起播时的换集回调：网页版走 MainActivity.evalJs，
+       原生版没有页面可问，由发起方把「解析第 N 集地址」这件事接回去 */
+    public interface EpHandler {
+        void onEp(int idx);
+    }
+
+    public static volatile EpHandler epHandler;
+
     public static final String EXTRA_EPS = "possi.eps";
     public static final String EXTRA_EPINDEX = "possi.epindex";
 
@@ -3091,8 +3099,17 @@ public class PlayerActivity extends Activity {
         }
         closePanel();
         toast("正在切换到第 " + (idx + 1) + " 集…");
-        /* 换集要重新问蜘蛛要播放地址，这件事只有页面（WebView）做得了，
-           让它走一遍完整链路（含跨线路回退），再 play2 回到这里。 */
+        /* 换集要重新问蜘蛛要播放地址，这件事只有数据层做得了：
+           原生界面起播时挂了 epHandler，走它；网页版起播则走一遍页面链路
+           （含跨线路回退），再 play2 回到这里。 */
+        EpHandler h = epHandler;
+        if (h != null) {
+            try {
+                h.onEp(idx);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
         MainActivity.evalJs("window.__possiPlayEp && window.__possiPlayEp(" + idx + ")");
     }
 

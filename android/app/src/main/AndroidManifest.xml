@@ -15,7 +15,26 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- Android 11+ 包可见性：网盘扫码授权时要查询本机已装的 UC / 夸克 / 百度等 App -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <package android:name="com.UCMobile" />
+        <package android:name="com.quark.browser" />
+        <package android:name="com.baidu.netdisk" />
+        <package android:name="com.alicloud.databox" />
+        <package android:name="com.ct.client" />
+        <package android:name="com.xunlei.downloadprovider" />
+    </queries>
+
     <application
+        android:name=".PossiApp"
         android:allowBackup="true"
         android:banner="@drawable/tv_banner_light"
         android:hardwareAccelerated="true"
@@ -40,18 +59,16 @@
         </provider>
 
 
+        <!-- 旧版 WebView 界面：已经从桌面入口撤掉（桌面上只留原生界面），
+             仍保留 exported，方便 am start 调试对比 -->
         <activity
             android:name=".MainActivity"
+            android:enabled="${tvEnabled}"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
         </activity>
 
         <activity
@@ -61,6 +78,51 @@
             android:launchMode="singleTop"
             android:screenOrientation="landscape"
             android:theme="@style/PlayerTheme" />
+
+        <!-- V2.7.0 · 手机版 Possi 原生 Compose 全量界面（首页 / 搜索 C / 详情 C / 播放 D / 我的），
+             竖屏 -->
+        <activity
+            android:name=".phone.PhoneActivity"
+            android:enabled="${phoneEnabled}"
+            android:label="Possi"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:theme="@style/PhoneTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- V2.7.0 · 手机版原生播放页（D 深色浮岛），横屏 -->
+        <activity
+            android:name=".phone.PhonePlayerActivity"
+            android:label="Possi 播放"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="sensorLandscape"
+            android:supportsPictureInPicture="true"
+            android:theme="@style/PhonePlayerTheme" />
+
+        <!-- V2.7.0 · 电视端原生界面（现在就是桌面唯一的 Possi 入口） -->
+        <activity
+            android:name=".ui.NativeHomeActivity"
+            android:enabled="${tvEnabled}"
+            android:label="Possi"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <!-- TVBus / TVCore P2P 直播引擎服务（兼容影视仓 com.tvbus.engine.TVService，
              内部委托给随包的 libjp.so P2P 引擎） -->

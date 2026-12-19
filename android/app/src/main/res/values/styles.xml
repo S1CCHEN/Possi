@@ -20,4 +20,32 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
+
+    <!-- V2.7.0 · 手机版原生 Compose 界面：浅色液态玻璃底，状态栏透明 + 深色图标
+         forceDarkAllowed=false：明暗主题由 Compose 自己按 phoneDark 切换（浅色黑按钮 / 深色白按钮），
+         必须关掉系统「深色模式强制适配」（Android Q Force Dark / 魅族深色模式）的二次改色，
+         否则系统会把深色模式里的白色 Accent 按钮再反成深灰，和页面底色糊成一片 -->
+    <style name="PhoneTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/phone_bg</item>
+        <item name="android:colorBackground">@color/phone_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <!-- V2.7.0 · 手机版原生播放页（D 深色浮岛）：纯黑全屏 -->
+    <style name="PhonePlayerTheme" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
 </resources>

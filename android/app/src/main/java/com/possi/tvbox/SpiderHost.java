@@ -141,13 +141,27 @@ final class SpiderHost {
             Log.i(TAG, "download spider " + url);
             byte[] data = Net.getBytes(url, Net.UA_DEFAULT, 60);
             if (data == null || data.length < 1024) throw new IllegalStateException("spider 下载失败（内容为空）");
+            // 旧文件可能已被上一轮设成只读（Android 14 动态加载要求），重写前先恢复可写
+            if (jar.exists()) jar.setWritable(true, false);
             FileOutputStream fo = new FileOutputStream(jar);
             fo.write(data);
             fo.close();
+            // Android 14+（targetSdk 34）禁止 DexClassLoader 加载「可写」的 dex/jar：
+            // 报 Writable dex file '/data/user/0/.../spider.jar' is not allowed。
+            // 动态代码文件必须标记只读（官方推荐 File.setReadOnly()），否则加固源整个用不了。
+            if (!jar.setReadOnly()) {
+                try {
+                    jar.setWritable(false, false);
+                } catch (Throwable ignored) {
+                }
+            }
             writeSmall(stamp, key);
             loader = null;
             loadedKey = "";
             INSTANCES.clear();
+        } else {
+            // 历史版本留下的可写 spider.jar：补一次只读，避免升级后仍报 Writable dex file
+            if (jar.canWrite()) jar.setReadOnly();
         }
 
         if (loader == null || !key.equals(loadedKey)) {

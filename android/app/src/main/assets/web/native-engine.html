@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Possi Engine</title>
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style>
+</head>
+<body>
+<!-- 原生界面的数据引擎：只加载数据层，不渲染任何界面。
+     api.js 需要 window.PossiNative（由 EngineBridge 注入），data.js 提供 POLARIS。 -->
+<script src="js/data.js"></script>
+<script src="js/api.js"></script>
+<script src="js/music.js"></script>
+<script src="js/native-engine.js"></script>
+</body>
+</html>

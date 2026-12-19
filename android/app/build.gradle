@@ -1,5 +1,7 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 android {
@@ -10,9 +12,12 @@ android {
         applicationId "com.possi.tvbox"
         minSdk 23
         targetSdk 34
-        versionCode 15
-        versionName "2.6.0"
+        versionCode 16
+        versionName "2.7.0"
         vectorDrawables.useSupportLibrary = false
+        // 桌面入口按 ABI 包分流：手机包（-PabiV8）只留「Possi」手机原生一个图标；
+        // TV 包（-PabiV7）只留 TV 的两个入口（WebView 版 + TV 原生）。默认双 ABI 包两个都开。
+        manifestPlaceholders = [tvEnabled: "true", phoneEnabled: "true"]
     }
 
     /* 固定更新签名：应用内更新要能覆盖安装旧版，所有发布包必须用同一把钥匙签名，
@@ -47,6 +52,14 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    // Kotlin + Jetpack Compose（手机版试点）
+    buildFeatures {
+        compose true
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
     // 前端资源在 assets/web 下，运行时以 file:///android_asset/web/index.html 加载
     sourceSets {
         main {
@@ -74,11 +87,13 @@ android {
     if (project.hasProperty('abiV7')) {
         defaultConfig {
             ndk { abiFilters 'armeabi-v7a' }
+            manifestPlaceholders = [tvEnabled: "true", phoneEnabled: "false"]
         }
     }
     if (project.hasProperty('abiV8')) {
         defaultConfig {
             ndk { abiFilters 'arm64-v8a' }
+            manifestPlaceholders = [tvEnabled: "false", phoneEnabled: "true"]
         }
     }
 }
@@ -107,4 +122,26 @@ dependencies {
          libijkffmpeg.so 用影视仓那套 10.2MB 全编解码器增强版，
          Maven 上 4.8MB 精简版在极米（Android 8.0 / 32 位 ARM）上 prepareAsync 会 native 崩溃。 */
     implementation files('libs/ijkplayer-java.aar')
+
+    /* Jetpack Compose（V2.7.0 起手机版音乐页试点）：
+       本工程是 AGP 8.13.2 / compileSdk 36，所以用 2026.06 的 BOM（compose 1.11.x / material3 1.4.0），
+       再新的 BOM 要求 compileSdk 37 + AGP 9.1。 */
+    implementation platform('androidx.compose:compose-bom:2026.06.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.activity:activity-compose:1.12.4'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.10.0'
+    /* Haze 1.6.10：Compose 的真实背景模糊（backdrop blur / 毛玻璃）。
+       Compose 的 Modifier.blur 只能糊自己，糊不了身后的滚动内容；Haze 用 hazeSource 录下内容层、
+       hazeEffect 在悬浮玻璃里画裁剪后的模糊副本，对应定稿 HTML 的 backdrop-filter: blur(22px)。
+       选 1.6.10 是因为它只要求 compose 1.8（BOM 升到 1.11 即可），2.x 要求 JetBrains Compose 1.13。 */
+    implementation 'dev.chrisbanes.haze:haze:1.6.10'
+
+    /* 手机版系统 Toast 拦截（Android 16 文本 Toast 由 SystemUI 渲染，需放开隐藏 API 反射）
+       6.2 的 AAR 声明 minCompileSdk=37，这里直接引用其纯 Java classes.jar（只用到 android.util.Log / Build） */
+    implementation files('libs/hiddenapibypass-6.2.jar')
+    /* 扫码二维码解码（识别网盘品牌 / 本机 App 直接授权 URL） */
+    implementation 'com.google.zxing:core:3.5.3'
 }
