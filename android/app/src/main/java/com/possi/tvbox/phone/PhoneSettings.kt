@@ -59,7 +59,11 @@ import com.possi.tvbox.DataEngine
 import com.possi.tvbox.DataEngineHolder
 import com.possi.tvbox.PossiToast
 import com.possi.tvbox.ScanUiStyler
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1150,6 +1154,16 @@ private fun WebDavBody(onToast: (String) -> Unit) {
 
 /* ---------------- 软件更新（手机版独立 Release：检查 → 下载 → 调起系统安装器） ---------------- */
 
+/** 进程级下载状态：离开更新页 / 切后台 / 重建页面都不打断下载 */
+private object UpdateBus {
+    var dlState by mutableStateOf("idle")
+    var got by mutableLongStateOf(0L)
+    var total by mutableLongStateOf(0L)
+    var msg by mutableStateOf("")
+    var job: Job? = null
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+}
+
 @Composable
 private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
     val ctx = LocalContext.current
@@ -1169,19 +1183,18 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
     var curVer by remember { mutableStateOf("") }
     var tick by remember { mutableStateOf(0) }
 
-    /* idle / downloading / done（已下载，可安装） */
-    var dlState by remember { mutableStateOf("idle") }
-    var got by remember { mutableLongStateOf(0L) }
-    var total by remember { mutableLongStateOf(0L) }
-    var msg by remember { mutableStateOf("") }
-    var dlJob by remember { mutableStateOf<Job?>(null) }
+    /* idle / downloading / done（已下载，可安装）—— 状态在进程级 UpdateBus，离开页面下载不中断 */
+    val dlState = UpdateBus.dlState
+    val got = UpdateBus.got
+    val total = UpdateBus.total
+    val msg = UpdateBus.msg
     /* 已跳去「安装未知应用」授权页，返回后自动继续安装 */
     var pendingPerm by remember { mutableStateOf(false) }
 
     LaunchedEffect(tick) {
         loading = true
         err = ""
-        dlState = "idle"; msg = ""; got = 0; total = 0
+        if (UpdateBus.dlState != "downloading") { UpdateBus.dlState = "idle"; UpdateBus.msg = ""; UpdateBus.got = 0; UpdateBus.total = 0 }
         curVer = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" }.getOrDefault("")
         /* product=phone：只取手机版独立版本线（phone-vX.Y.Z 标签，或只附手机 APK 的 Release） */
         val r = PhoneEngine.await("update", JSONObject().put("product", "phone"))
@@ -1215,12 +1228,12 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
 
     fun doInstall() {
         val a = act
-        if (a == null) { msg = "当前页面无法调起安装器"; return }
+        if (a == null) { UpdateBus.msg = "当前页面无法调起安装器"; return }
         when (val res = PhoneUpdater.install(a)) {
-            "started" -> { dlState = "done"; msg = "已调起系统安装器，按提示覆盖安装即可" }
-            "need-permission" -> { pendingPerm = true; msg = "请打开「允许安装未知应用」，返回后自动继续安装" }
-            "no-apk" -> { dlState = "idle"; msg = "安装包不存在，请重新下载" }
-            else -> msg = res.removePrefix("error:")
+            "started" -> { UpdateBus.dlState = "done"; UpdateBus.msg = "已调起系统安装器，按提示覆盖安装即可" }
+            "need-permission" -> { pendingPerm = true; UpdateBus.msg = "请打开「允许安装未知应用」，返回后自动继续安装" }
+            "no-apk" -> { UpdateBus.dlState = "idle"; UpdateBus.msg = "安装包不存在，请重新下载" }
+            else -> UpdateBus.msg = res.removePrefix("error:")
         }
     }
 
@@ -1230,13 +1243,13 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && pendingPerm) {
                 pendingPerm = false
                 val a = act
-                if (a == null) { msg = "当前页面无法调起安装器" }
-                else if (!PhoneUpdater.canInstall(a)) { msg = "未授予「安装未知应用」权限，无法安装更新" }
+                if (a == null) { UpdateBus.msg = "当前页面无法调起安装器" }
+                else if (!PhoneUpdater.canInstall(a)) { UpdateBus.msg = "未授予「安装未知应用」权限，无法安装更新" }
                 else when (val res = PhoneUpdater.install(a)) {
-                    "started" -> msg = "已调起系统安装器，按提示覆盖安装即可"
-                    "need-permission" -> { pendingPerm = true; msg = "请打开「允许安装未知应用」，返回后自动继续安装" }
-                    "no-apk" -> { dlState = "idle"; msg = "安装包不存在，请重新下载" }
-                    else -> msg = res.removePrefix("error:")
+                    "started" -> UpdateBus.msg = "已调起系统安装器，按提示覆盖安装即可"
+                    "need-permission" -> { pendingPerm = true; UpdateBus.msg = "请打开「允许安装未知应用」，返回后自动继续安装" }
+                    "no-apk" -> { UpdateBus.dlState = "idle"; UpdateBus.msg = "安装包不存在，请重新下载" }
+                    else -> UpdateBus.msg = res.removePrefix("error:")
                 }
             }
         }
@@ -1245,23 +1258,28 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
     }
 
     fun startDownload() {
-        if (assetUrl.isEmpty() || dlState == "downloading") return
-        dlState = "downloading"; got = 0; total = assetSize; msg = ""
-        val job = scope.launch {
-            val res = PhoneUpdater.download(ctx, assetUrl) { g, t ->
-                got = g
-                if (t > 0) total = t
+        if (assetUrl.isEmpty() || UpdateBus.dlState == "downloading") return
+        UpdateBus.dlState = "downloading"; UpdateBus.got = 0; UpdateBus.total = assetSize; UpdateBus.msg = ""
+        val appCtx = ctx.applicationContext
+        UpdateBus.job = UpdateBus.scope.launch {
+            val res = PhoneUpdater.download(appCtx, assetUrl) { g, t ->
+                UpdateBus.got = g
+                if (t > 0) UpdateBus.total = t
             }
             res.onSuccess { f ->
-                dlState = "done"
-                msg = "下载完成（${fmtMb(f.length())} MB），点击「立即安装」"
+                UpdateBus.dlState = "done"
+                UpdateBus.msg = "下载完成（${fmtMb(f.length())} MB），点击「立即安装」"
             }.onFailure { e ->
-                dlState = "idle"
-                got = 0; total = assetSize
-                msg = "下载失败：" + (e.message ?: "未知错误")
+                if (e is CancellationException) {
+                    UpdateBus.dlState = "idle"; UpdateBus.got = 0; UpdateBus.total = assetSize
+                    UpdateBus.msg = "已取消下载"
+                } else {
+                    UpdateBus.dlState = "idle"
+                    UpdateBus.got = 0; UpdateBus.total = assetSize
+                    UpdateBus.msg = "下载失败：" + (e.message ?: "未知错误")
+                }
             }
         }
-        dlJob = job
     }
 
     SheetScaffold("软件更新", onClose) {
@@ -1346,8 +1364,8 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
                                     .clickable {
                                         when (dlState) {
                                             "downloading" -> {
-                                                dlJob?.cancel(); dlJob = null
-                                                dlState = "idle"; got = 0; total = assetSize; msg = "已取消下载"
+                                                UpdateBus.job?.cancel(); UpdateBus.job = null
+                                                UpdateBus.dlState = "idle"; UpdateBus.got = 0; UpdateBus.total = assetSize; UpdateBus.msg = "已取消下载"
                                             }
                                             "done" -> doInstall()
                                             else -> startDownload()
@@ -1410,7 +1428,7 @@ private fun AboutPanel(onClose: () -> Unit) {
                 SheetDivider()
                 AboutRow("界面框架", "Jetpack Compose")
                 SheetDivider()
-                AboutRow("开源仓库", "github.com/S1CCHEN/Possi")
+                AboutRow("开源仓库", "github.com/S1CCHEN/Possi-Phone")
             }
         }
     }
