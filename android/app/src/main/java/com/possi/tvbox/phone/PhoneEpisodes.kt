@@ -37,6 +37,9 @@ internal data class VersionInfo(
 
 internal enum class LineKind { SERIES, VERSIONS, SINGLE }
 
+/** 集号解析结果：num = 集号；prefix = 集号之前的文件名前缀（归一化后用来给「混着多个发布组」的线路分组） */
+internal data class EpParse(val num: Int, val prefix: String)
+
 internal data class LineAnalysis(
     val kind: LineKind,
     val slots: List<EpSlot>,       // SERIES：按集号升序；其它为空
@@ -80,10 +83,19 @@ internal data class LineAnalysis(
 internal object PhoneEpisodes {
 
     private val RE_SIZE = Regex("""\[\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGT]i?B)\s*\]""", RegexOption.IGNORE_CASE)
+    /* 文件名开头的 [969.01MB] / [5.35GB] 每集体积都不同，算「版本分组」时先剥掉 */
+    private val RE_SIZE_PREFIX = Regex("""^(\s*\[\s*[0-9]+(?:\.[0-9]+)?\s*[KMGT]i?B\s*\])+\s*""", RegexOption.IGNORE_CASE)
+    /* [41733E91] 这类 CRC / 哈希不是集号；不先去掉会被 E91 误认成第 91 集 */
+    private val RE_HEX_TAG = Regex("""\[[0-9A-Fa-f]{6,12}\]""")
     private val RE_SXXE = Regex("""(?i)(?:^|[^A-Za-z])S\d{1,2}[\s._-]*E(\d{1,4})(?![0-9])""")
     private val RE_E = Regex("""(?i)(?:^|[^A-Za-z])EP?[\s._-]*(\d{1,4})(?![0-9])""")
     private val RE_CN = Regex("""第\s*0*(\d{1,4})\s*[集话話期]""")
+    private val RE_CN_NUM = Regex("""第\s*([零〇一二两三四五六七八九十百]+)\s*[集话話期]""")
+    /* 字幕组常见的 [45] / [01] / [03v2] 集号（只认 1~3 位纯数字，[1080P] / [2160P] / [x264] 不会命中） */
+    private val RE_BRACKET = Regex("""\[0*(\d{1,3})(?:v\d+)?\]""", RegexOption.IGNORE_CASE)
     private val RE_PURE = Regex("""^(?:\[[^\]]+\]\s*)*0*(\d{1,4})\s*\.\s*(?:mp4|mkv|ts|m4v|avi|flv|mov|wmv|webm)\s*$""", RegexOption.IGNORE_CASE)
+    /* "Show Name - 01 (CR 1920x1080 …)" / "… - 03 [1080P]" 这种短横线集号 */
+    private val RE_DASH = Regex("""\s[-–—_]\s*0*(\d{1,3})(?:v\d+)?(?=\s*(?:[\[\(（]|$|\.(?:mp4|mkv|ts|m4v|avi|flv|mov|wmv|webm)\b))""", RegexOption.IGNORE_CASE)
     private val RE_NUM4K = Regex("""(?i)(?:^|[^0-9])(\d{1,4})[\s._-]*(?:4K|2160P)""")
     private val RE_MOVIE_TAG = Regex("""(?i)(?:^|[^a-z])(?:2160p|1080p|720p|bluray|blu-ray|bdrip|web-dl|webrip|remux|uhd|hdr|dovi|dv|hdrip)(?![a-z])""")
 
@@ -119,20 +131,65 @@ internal object PhoneEpisodes {
 
     private fun looksLikeMovie(name: String): Boolean = RE_MOVIE_TAG.containsMatchIn(name)
 
-    /** 从文件名解析真实集号（1..400），解析不到或像电影制式文件返回 null */
-    fun parseEpNum(name: String): Int? {
-        val s = name.trim()
-        fun ok(v: Int?): Int? = v?.takeIf { it in 1..400 }
-        RE_SXXE.find(s)?.let { return ok(it.groupValues[1].toIntOrNull()) }
-        RE_E.find(s)?.let { return ok(it.groupValues[1].toIntOrNull()) }
-        RE_CN.find(s)?.let { return ok(it.groupValues[1].toIntOrNull()) }
-        RE_PURE.find(s)?.let { return ok(it.groupValues[1].toIntOrNull()) }
+    private fun cnNumToInt(s: String): Int? {
+        var total = 0
+        var cur = 0
+        for (ch in s) {
+            when (ch) {
+                '零', '〇' -> cur = 0
+                '一' -> cur = 1
+                '二', '两' -> cur = 2
+                '三' -> cur = 3
+                '四' -> cur = 4
+                '五' -> cur = 5
+                '六' -> cur = 6
+                '七' -> cur = 7
+                '八' -> cur = 8
+                '九' -> cur = 9
+                '十' -> { if (cur == 0) cur = 1; total += cur * 10; cur = 0 }
+                '百' -> { if (cur == 0) cur = 1; total += cur * 100; cur = 0 }
+                else -> return null
+            }
+        }
+        return (total + cur).takeIf { it > 0 }
+    }
+
+    /** 集号前的前缀归一化：去开头体积、去空白/下划线/连字符差异，用于把同一发布组的文件归到一起 */
+    private fun normPrefix(raw: String): String {
+        val k = RE_SIZE_PREFIX.replace(raw, " ")
+        return k.replace(Regex("""[\s._\-–—]+"""), " ").trim().lowercase(Locale.ROOT)
+    }
+
+    /**
+     * 解析文件名里的集号，同时返回集号前缀。
+     * 支持：S01E01 / E01 / EP01 / 第01集 / 第十二集 / [45] / [03v2] / 01.mp4 / 219.4K.mp4 / "剧名 - 01 (CR …)"。
+     * 先剥掉 [41733E91] 这类哈希再匹配，避免被误当成第 91 集。
+     */
+    fun parseEp(name: String): EpParse? {
+        val raw = name.trim()
+        if (raw.isEmpty()) return null
+        val s = RE_HEX_TAG.replace(raw, " ")
+        fun ok(v: Int?, start: Int): EpParse? {
+            val n = v ?: return null
+            if (n !in 1..400) return null
+            return EpParse(n, normPrefix(s.substring(0, start.coerceIn(0, s.length))))
+        }
+        RE_SXXE.find(s)?.let { return ok(it.groupValues[1].toIntOrNull(), it.range.first) }
+        RE_CN.find(s)?.let { return ok(it.groupValues[1].toIntOrNull(), it.range.first) }
+        RE_CN_NUM.find(s)?.let { return ok(cnNumToInt(it.groupValues[1]), it.range.first) }
+        RE_BRACKET.find(s)?.let { return ok(it.groupValues[1].toIntOrNull(), it.range.first) }
+        RE_PURE.find(s)?.let { return ok(it.groupValues[1].toIntOrNull(), it.range.first) }
+        RE_DASH.find(s)?.let { return ok(it.groupValues[1].toIntOrNull(), it.range.first) }
+        RE_E.find(s)?.let { return ok(it.groupValues[1].toIntOrNull(), it.range.first) }
         // 219.4K.mp4 / 201.4K.mp4 这类「集号.4K」裸文件名；带 2160p/BluRay 等电影标签的不算
         if (!looksLikeMovie(s)) {
-            RE_NUM4K.find(s)?.let { return ok(it.groupValues[1].toIntOrNull()) }
+            RE_NUM4K.find(s)?.let { return ok(it.groupValues[1].toIntOrNull(), it.range.first) }
         }
         return null
     }
+
+    /** 从文件名解析真实集号（1..400），解析不到或像电影制式文件返回 null */
+    fun parseEpNum(name: String): Int? = parseEp(name)?.num
 
     /** 文件名里没有清晰度时按单集体积估算（动漫 / 剧集单集）：≥600MB≈4K，≥250MB≈1080P，≥80MB≈720P */
     private fun qualityFromSize(avgMb: Int?): String = when {
@@ -160,45 +217,87 @@ internal object PhoneEpisodes {
 
     fun analyze(line: TvLine): LineAnalysis {
         val eps = line.eps
-        val nums = eps.map { parseEpNum(it.name) }
         val sizes = eps.map { parseSizeMb(it.name) }
-        val numberedIdx = eps.indices.filter { nums[it] != null }
-        val distinctNums = numberedIdx.mapNotNull { nums[it] }.distinct()
+        val parses = eps.map { parseEp(it.name) }
 
-        // 至少两个不同集号才当成剧集；同一部电影的多个制式文件 → VERSIONS
-        if (eps.size > 1 && distinctNums.size >= 2) {
-            val byNum = LinkedHashMap<Int, Int>()
-            var dup = 0
-            for (i in numberedIdx) {
-                val n = nums[i]!!
-                val old = byNum[n]
-                if (old == null) byNum[n] = i
-                else {
-                    dup++
-                    val ns = sizes[i] ?: -1
-                    val os = sizes[old] ?: -1
-                    if (ns > os) byNum[n] = i
+        if (eps.size > 1) {
+            /* 同一条线路里可能混着好几个发布组 / 版本的剧集（阿里盘线路尤其常见：4K 字幕组 + 1080P 字幕组 + 合集 45–55…）。
+               按「集号前缀」分组，同组才算一套连续编号；取集数最多、清晰度最高、集号从 1 开始的那一组作为选集，
+               其余文件归入 extras。这样不会把 1080P 的 1–11 和合集 45–55 混成 1–55 再冒出一堆「缺」。 */
+            val groups = LinkedHashMap<String, MutableList<Int>>()
+            for (i in eps.indices) {
+                val p = parses[i] ?: continue
+                groups.getOrPut(p.prefix) { mutableListOf() }.add(i)
+            }
+            var bestByNum: LinkedHashMap<Int, Int>? = null
+            var bestDup = 0
+            var bestScore = 0L
+            var bestTotal = 0L
+            var bestStartOne = false
+            for (idxs in groups.values) {
+                val byNum = LinkedHashMap<Int, Int>()
+                var dup = 0
+                var score = 0L
+                for (i in idxs) {
+                    val n = parses[i]!!.num
+                    val old = byNum[n]
+                    if (old == null) byNum[n] = i
+                    else {
+                        dup++
+                        val ns = sizes[i] ?: -1
+                        val os = sizes[old] ?: -1
+                        if (ns > os) byNum[n] = i
+                    }
+                }
+                if (byNum.size < 2) continue
+                for (i in byNum.values) {
+                    val l = eps[i].name.lowercase(Locale.ROOT)
+                    if (l.contains("2160p") || l.contains("4k") || l.contains("uhd") || l.contains("3840x2160")) score += 2
+                    else if (l.contains("1080p") || l.contains("1920x1080")) score += 1
+                }
+                val total = byNum.values.sumOf { (sizes[it] ?: 0).toLong() }
+                val startOne = byNum.keys.min() == 1
+                val cur = bestByNum
+                val better = cur == null ||
+                    byNum.size > cur.size ||
+                    (byNum.size == cur.size && score > bestScore) ||
+                    (byNum.size == cur.size && score == bestScore && startOne && !bestStartOne) ||
+                    (byNum.size == cur.size && score == bestScore && startOne == bestStartOne && total > bestTotal)
+                if (better) {
+                    bestByNum = byNum; bestDup = dup; bestScore = score; bestTotal = total; bestStartOne = startOne
                 }
             }
-            val slots = byNum.entries.sortedBy { it.key }.map { EpSlot(it.key, it.value, sizes[it.value], eps[it.value].name) }
-            val extras = eps.indices.filter { nums[it] == null }.map { EpExtra(it, eps[it].name, sizes[it]) }
-            val minN = slots.first().num
-            val maxN = slots.last().num
-            val missing = if (maxN - minN in 0..6000) (minN..maxN).filter { it !in byNum } else emptyList()
-            val sz = slots.mapNotNull { it.sizeMb }
-            val nameQuality = majorityQuality(eps.map { it.name })
-            return LineAnalysis(
-                kind = LineKind.SERIES,
-                slots = slots,
-                extras = extras,
-                minNum = minN,
-                maxNum = maxN,
-                missing = missing,
-                quality = nameQuality.ifEmpty { qualityFromSize(if (sz.isEmpty()) null else sz.sum() / sz.size) },
-                sizeMinMb = sz.minOrNull(),
-                sizeMaxMb = sz.maxOrNull(),
-                dupIgnored = dup
-            )
+            val best = bestByNum
+            if (best != null) {
+                val chosen = best.values.toSet()
+                val rawSlots = best.entries.sortedBy { it.key }.map { EpSlot(it.key, it.value, sizes[it.value], eps[it.value].name) }
+                val minRaw = rawSlots.first().num
+                val maxRaw = rawSlots.last().num
+                /* 字幕组用全系列累计集号命名时（如「锻刀村篇」第一季度的第 45–55 集），选集按本季从第 1 集起展示；
+                   只有连续无缺的整段才归一化，真有缺集的仍按原集号显示缺集 */
+                val contiguousShift = minRaw > 1 && (maxRaw - minRaw + 1) == rawSlots.size
+                val shift = if (contiguousShift) minRaw - 1 else 0
+                val slots = if (shift == 0) rawSlots else rawSlots.map { EpSlot(it.num - shift, it.epsIdx, it.sizeMb, it.name) }
+                val extras = eps.indices.filter { it !in chosen }.map { EpExtra(it, eps[it].name, sizes[it]) }
+                val minN = slots.first().num
+                val maxN = slots.last().num
+                val missing = if (shift != 0) emptyList()
+                    else if (maxN - minN in 0..6000) (minN..maxN).filter { it !in best } else emptyList()
+                val sz = slots.mapNotNull { it.sizeMb }
+                val nameQuality = majorityQuality(slots.map { eps[it.epsIdx].name })
+                return LineAnalysis(
+                    kind = LineKind.SERIES,
+                    slots = slots,
+                    extras = extras,
+                    minNum = minN,
+                    maxNum = maxN,
+                    missing = missing,
+                    quality = nameQuality.ifEmpty { qualityFromSize(if (sz.isEmpty()) null else sz.sum() / sz.size) },
+                    sizeMinMb = sz.minOrNull(),
+                    sizeMaxMb = sz.maxOrNull(),
+                    dupIgnored = bestDup
+                )
+            }
         }
 
         val kind = if (eps.size > 1) LineKind.VERSIONS else LineKind.SINGLE

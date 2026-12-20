@@ -528,9 +528,10 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
     var lineIdx by remember(real) { mutableIntStateOf(real?.startLine ?: 0) }
     val curLine = lineAt(lineIdx)
     val totalEps = if (real != null) (curLine?.eps?.size?.coerceAtLeast(1) ?: 1) else (show?.eps ?: 0)
-    val isSeries = totalEps > 1
     /* 真实剧集（文件名带集号）：选集面板 / 顶部标题 / HUD 都显示真实集号（第 219 集），不再用 01/02 序号 */
     val curAnalysis = remember(curLine) { curLine?.let { PhoneEpisodes.analyze(it) } }
+    /* 多制式电影（VERSIONS / SINGLE）不算剧集，避免把多个版本文件显示成「第 01/02 集」 */
+    val isSeries = if (real != null) (curAnalysis?.isSeries ?: (totalEps > 1)) else totalEps > 1
     val numbered = isSeries && curAnalysis?.isSeries == true
     var ep by remember(real) {
         mutableIntStateOf(

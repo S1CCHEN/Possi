@@ -12,8 +12,8 @@ android {
          phoneVersion* → 手机版（-PabiV8），独立仓库 S1CCHEN/Possi-Phone，版本号从 V0.2.1 起
          tvVersion*    → TV 版（-PabiV7），仓库 S1CCHEN/Possi，版本号从 V2.6.0 起
        两边各改各的、更新日志也各是各的，互不跟随；不带 -P 的默认双 ABI 包用手机版版本号（仅本地调试用）。 */
-    def phoneVersionCode = 22
-    def phoneVersionName = "0.2.5"
+    def phoneVersionCode = 23
+    def phoneVersionName = "0.2.6"
     def tvVersionCode = 15
     def tvVersionName = "2.6.0"
 

@@ -84,6 +84,7 @@ public final class ScanUiStyler {
     private static String tokenQrTip = "";
 
     private static volatile String curQrUrl = "";
+    private static volatile String curDialogText = "";
     private static volatile Bitmap curQrBmp;
     private static volatile int qrGen = 0;
     private static volatile boolean launchedAuth = false;
@@ -202,7 +203,7 @@ public final class ScanUiStyler {
         tokenQrMode = false;
         tokenQrTip = "";
         curQrUrl = "";
-        curQrBmp = null;
+        curDialogText = "";
         launchedAuth = false;
         provider = "";
         qrGen++;
@@ -313,6 +314,7 @@ public final class ScanUiStyler {
     private static boolean isScanInstruction(String s) {
         if (s == null) return false;
         if (s.contains("网盘源")) return true;
+        if (s.contains("扫码") && (s.contains("登录") || s.contains("授权"))) return true;
         return s.contains("使用") && s.contains("扫码")
                 && (s.contains("APP") || s.contains("App") || s.contains("Doh") || s.contains("DNS"));
     }
@@ -334,6 +336,7 @@ public final class ScanUiStyler {
             if (qr == null) return false;
             FrameLayout box = (FrameLayout) custom;
             String origText = collectOriginalText(box);
+            curDialogText = origText == null ? "" : origText;
             tokenQrMode = isTokenQrText(origText);
             tokenQrTip = origText == null ? "" : origText.trim();
             curQrUrl = "";
@@ -349,6 +352,7 @@ public final class ScanUiStyler {
         }
 
         if (orig != null && orig.getDrawable() != curDrawable) {
+            curDialogText = collectOriginalText((ViewGroup) custom);
             Bitmap fresh = grabBitmap(orig);
             if (fresh != null) {
                 curDrawable = orig.getDrawable();
@@ -426,7 +430,7 @@ public final class ScanUiStyler {
                 ((TextView) tvSub).setText("本机未安装「" + brand.appName + "」App，安装后即可一键授权");
             } else if (canAuth) {
                 ((TextView) tvSub).setText(brand.browser
-                        ? "点击下方按钮交由本机「" + brand.appName + "」自动确认授权"
+                        ? "打开「" + brand.appName + "」→「扫一扫」→ 相册选刚保存的二维码确认登录"
                         : "点击下方按钮由本机「" + brand.appName + "」识别二维码并确认授权");
             } else {
                 ((TextView) tvSub).setText(showProvider.isEmpty()
@@ -440,7 +444,8 @@ public final class ScanUiStyler {
                 btn.setVisibility(View.VISIBLE);
                 btn.setText(launchedAuth
                         ? ("已打开「" + brand.appName + "」，确认后返回")
-                        : ("用本机「" + brand.appName + "」一键授权"));
+                        : (brand.browser ? ("打开「" + brand.appName + "」扫一扫")
+                                         : ("用本机「" + brand.appName + "」一键授权")));
             } else if (brand != null && !installed && brand.downloadUrl != null && !brand.downloadUrl.isEmpty()) {
                 /* 没装对应网盘 App：给一个去安装的入口，装完回来就是一键授权 */
                 btn.setVisibility(View.VISIBLE);
@@ -457,6 +462,11 @@ public final class ScanUiStyler {
     private static NetdiskBrands.Brand resolveBrand(Context ctx, String p) {
         NetdiskBrands.Brand b = NetdiskBrands.match(p);
         if (b != null) return b;
+        /* 弹窗原文（如「请使用夸克APP扫码登录」）比 URL host 可靠：夸克/UC 可能共用 uc.cn 域名 */
+        if (!curDialogText.isEmpty()) {
+            b = NetdiskBrands.match(curDialogText);
+            if (b != null) return b;
+        }
         if (!curQrUrl.isEmpty()) {
             try {
                 b = NetdiskBrands.matchHost(Uri.parse(curQrUrl).getHost());
@@ -554,6 +564,7 @@ public final class ScanUiStyler {
             List<ResolveInfo> ris = ctx.getPackageManager().queryIntentActivities(q, 0);
             if (ris == null) return null;
             ResolveInfo best = null;
+            int bestScore = 0;
             for (ResolveInfo ri : ris) {
                 if (ri.activityInfo == null) continue;
                 boolean pkgOk = false;
@@ -562,9 +573,20 @@ public final class ScanUiStyler {
                 }
                 if (!pkgOk) continue;
                 String an = ri.activityInfo.name.toLowerCase(java.util.Locale.ROOT);
-                boolean nice = an.contains("scan") || an.contains("image2scan") || an.contains("qr");
-                if (best == null || nice) best = ri;
-                if (nice) break;
+                /* 按名字打分：明确「图片转扫码」的最高；OCR / 试卷 / 翻译 / 去水印这些「scan」类工具页不算 */
+                int sc = 0;
+                if (an.contains("image2scan") || an.contains("openimage2scan")) sc = 100;
+                else if (an.contains("qr") || an.contains("qrcode") || an.contains("scanresult")) sc = 90;
+                else if (an.contains("scan")) {
+                    boolean tool = an.contains("paper") || an.contains("word") || an.contains("pdf")
+                            || an.contains("eraser") || an.contains("translate") || an.contains("solve")
+                            || an.contains("handwriting") || an.contains("watermark") || an.contains("excel")
+                            || an.contains("ocr") || an.contains("ppt");
+                    sc = tool ? 0 : 50;
+                }
+                if (sc <= 0) continue;
+                if (bestScore < sc) { best = ri; bestScore = sc; }
+                if (sc >= 100) break;
             }
             if (best == null) return null;
             Uri uri = saveQrToMediaStore(ctx, bmp);
@@ -656,13 +678,18 @@ public final class ScanUiStyler {
             return;
         }
         try {
+            /* 浏览器类（夸克 / UC）直接打开扫码 URL 通常只是普通网页、不会自动确认；
+               把二维码存进相册，用户回到 App「扫一扫 → 相册」选这张图即可真正确认登录 */
+            if (brand.browser && curQrBmp != null) saveQrToMediaStore(ctx, curQrBmp);
             a.startActivity(i);
             Log.i(TAG, "launched auth: " + brand.name + " -> "
                     + (i.getComponent() != null ? i.getComponent().flattenToShortString() : String.valueOf(i.getData())));
             launchedAuth = true;
             View hint = boxFindTag(card, TAG_HINT);
             if (hint instanceof TextView) {
-                ((TextView) hint).setText("已打开「" + brand.appName + "」，确认授权后返回即可自动播放");
+                ((TextView) hint).setText(brand.browser
+                        ? ("已打开「" + brand.appName + "」：点「扫一扫」→ 相册选刚保存的二维码确认，返回自动播放")
+                        : "已打开「" + brand.appName + "」，确认授权后返回即可自动播放");
             }
             updateCardTexts(card);
         } catch (Throwable t) {

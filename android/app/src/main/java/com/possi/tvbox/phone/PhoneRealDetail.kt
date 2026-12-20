@@ -532,53 +532,8 @@ internal fun RealDetailScreen(
                                 )
                             }
 
-                            // ---------- 版本（剧集：每个线路/网盘作为一个版本票根，替代原来的「播放线路」圆钮） ----------
-                            if (isSeries && d.lines.size > 1) {
-                                Spacer(Modifier.height(22.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("版本", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("${d.lines.size} 个版本 · 点选切换", fontSize = 12.sp, color = InkFaint, modifier = Modifier.weight(1f))
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    d.lines.indices.toList().chunked(2).forEach { rowIdxs ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            rowIdxs.forEach { i ->
-                                                val ln = d.lines[i]
-                                                val a = lineAnalyses.getOrNull(i) ?: PhoneEpisodes.analyze(ln)
-                                                /* 顶部版本名：网盘图标 + 网盘名 + 播放形态小胶囊（原画 / 智能），认不出的线路写「线路 N」 */
-                                                val (hdr, hdrMode) = versionHeads.getOrElse(i) { "线路 ${i + 1}" to "" }
-                                                val nm = if (hdrMode.isNotEmpty()) "$hdr $hdrMode" else hdr
-                                                /* C 款大票根：第一行 网盘图标 + 版本名，第二行 清晰度大字，下面集数范围 / 体积压底 */
-                                                VersionTicket(
-                                                    name = hdr,
-                                                    mode = hdrMode,
-                                                    title = a.quality.ifEmpty { "剧集" },
-                                                    tag = seriesTag(ln),
-                                                    sub = "",
-                                                    foot = PhoneEpisodes.seriesTicketFoot(a),
-                                                    icon = PhoneLines.brand(ln.from)?.key,
-                                                    selected = i == lineIdx,
-                                                    modifier = Modifier.weight(if (rowIdxs.size == 1) 2f else 1f)
-                                                ) {
-                                                    if (i == lineIdx) {
-                                                        onToast("当前版本：$nm")
-                                                    } else {
-                                                        val oldNum = curNum
-                                                        lineIdx = i
-                                                        epIdx = bestIndexForNum(a, oldNum)
-                                                        onToast("已切换版本：$nm")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // ---------- 播放线路（单片 / 电影多制式：放在「版本」上面，先选网盘线路再看版本） ----------
-                            if (!isSeries) {
+                            // ---------- 播放线路（剧集 / 电影统一：按网盘品牌合并圆钮；多网盘时先选网盘，再在下方选版本） ----------
+                            if (!isSeries || brandGroups.size > 1) {
                                 Spacer(Modifier.height(20.dp))
                                 Text("播放线路", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                                 Spacer(Modifier.height(10.dp))
@@ -630,6 +585,51 @@ internal fun RealDetailScreen(
                                                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
                                             )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // ---------- 版本（剧集：只列当前网盘下的原画 / 智能线路，不把所有网盘混成一堆票根） ----------
+                            if (isSeries && selectedGroup.size > 1) {
+                                Spacer(Modifier.height(22.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("版本", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("共 ${selectedGroup.size} 个 · 点选切换", fontSize = 12.sp, color = InkFaint, modifier = Modifier.weight(1f))
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    selectedGroup.chunked(2).forEach { rowIdxs ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            rowIdxs.forEach { i ->
+                                                val ln = d.lines[i]
+                                                val a = lineAnalyses.getOrNull(i) ?: PhoneEpisodes.analyze(ln)
+                                                /* 顶部版本名：网盘图标 + 网盘名 + 播放形态小胶囊（原画 / 智能），认不出的线路写「线路 N」 */
+                                                val (hdr, hdrMode) = versionHeads.getOrElse(i) { "线路 ${i + 1}" to "" }
+                                                val nm = if (hdrMode.isNotEmpty()) "$hdr $hdrMode" else hdr
+                                                /* C 款大票根：第一行 网盘图标 + 版本名，第二行 清晰度大字，下面集数范围 / 体积压底 */
+                                                VersionTicket(
+                                                    name = hdr,
+                                                    mode = hdrMode,
+                                                    title = a.quality.ifEmpty { "剧集" },
+                                                    tag = seriesTag(ln),
+                                                    sub = "",
+                                                    foot = PhoneEpisodes.seriesTicketFoot(a),
+                                                    icon = PhoneLines.brand(ln.from)?.key,
+                                                    selected = i == lineIdx,
+                                                    modifier = Modifier.weight(if (rowIdxs.size == 1) 2f else 1f)
+                                                ) {
+                                                    if (i == lineIdx) {
+                                                        onToast("当前版本：$nm")
+                                                    } else {
+                                                        val oldNum = curNum
+                                                        lineIdx = i
+                                                        epIdx = bestIndexForNum(a, oldNum)
+                                                        onToast("已切换版本：$nm")
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
