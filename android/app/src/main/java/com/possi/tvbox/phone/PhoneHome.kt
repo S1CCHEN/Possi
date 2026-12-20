@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -168,39 +169,44 @@ internal fun PossiTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(84.dp)
+            .heightIn(min = 84.dp)
             .padding(start = 16.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (tab == "mine") {
             GlassIconButton("back", 52.dp, 23.dp, haze = haze, onClick = onBack)
+            Spacer(Modifier.weight(1f))
         } else if (scrolled) {
             // 上滑后不再显示「Possi」字样（定稿：P ossi 大字随滚动淡出）；只有选了分类或切到直播/云盘时才出玻璃胶囊
-            if (pillText != "Possi") {
-                Box(
-                    modifier = Modifier
-                        .height(52.dp)
-                        .glass(RoundedCornerShape(26.dp), CardFill, haze = haze)
-                        .padding(horizontal = 22.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(pillText, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, letterSpacing = 0.2.sp)
+            // 左侧胶囊占满剩余宽度（上限内按内容收缩），长分类名截断，不再把右侧胶囊挤出屏幕
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (pillText != "Possi") {
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 52.dp)
+                            .glass(RoundedCornerShape(26.dp), CardFill, haze = haze)
+                            .padding(horizontal = 22.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(pillText, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, letterSpacing = 0.2.sp)
+                    }
                 }
             }
         } else {
-            Text(
-                if (tab == "history") "历史播放" else "Possi",
-                color = Ink,
-                fontSize = 31.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.9).sp
-            )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    if (tab == "history") "历史播放" else "Possi",
+                    color = Ink,
+                    fontSize = 31.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.9).sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         // 右上：分类 + 头像 合成一枚胶囊（52 高，圆角 26）
         Row(
             modifier = Modifier
-                .height(52.dp)
+                .heightIn(min = 52.dp)
                 .glass(RoundedCornerShape(26.dp), CardFill, haze = haze)
                 .padding(horizontal = 5.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -251,11 +257,12 @@ internal fun HomeDock(tab: String, haze: dev.chrisbanes.haze.HazeState? = null, 
             contentAlignment = Alignment.Center
         ) { PhoneIcon("history", 26.dp, if (historyOn) Ink else InkDim) }
 
-        /* 中间长胶囊：左 主页 · 右 直播（固定 192dp 宽，不随屏宽拉伸） */
+        /* 中间长胶囊：左 主页 · 右 直播（上限 192dp 固定，不随屏宽拉伸；极窄屏/超大显示时自动收窄，不挤掉两侧圆钮） */
         Row(
             modifier = Modifier
-                .width(192.dp)
-                .height(60.dp)
+                .weight(1f, fill = false)
+                .widthIn(max = 192.dp)
+                .heightIn(min = 60.dp)
                 .glass(RoundedCornerShape(30.dp), CardFill, haze = haze)
                 .padding(5.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -278,7 +285,7 @@ internal fun HomeDock(tab: String, haze: dev.chrisbanes.haze.HazeState? = null, 
 private fun DockSeg(icon: String, label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
-            .fillMaxHeight()
+            .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(25.dp))
             .background(if (active) CardFillLoud else Color.Transparent)
             .clickable(onClick = onClick),
@@ -484,9 +491,9 @@ internal fun WallPosterCard(s: TvItem, catName: String = "", onClick: () -> Unit
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(8.dp)
-                        .height(21.dp)
+                        .heightIn(min = 21.dp)
                         .glass(RoundedCornerShape(11.dp), CardFillStrong, elevation = 4.dp)
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -500,9 +507,9 @@ internal fun WallPosterCard(s: TvItem, catName: String = "", onClick: () -> Unit
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(8.dp)
-                        .height(22.dp)
+                        .heightIn(min = 22.dp)
                         .glass(RoundedCornerShape(11.dp), CardFillStrong, elevation = 4.dp)
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PhoneIcon("starFill", 10.dp, Ink)
@@ -564,7 +571,7 @@ internal fun CategoryMenu(cats: List<HomeCat>, current: String, haze: dev.chrisb
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(38.dp)
+                            .heightIn(min = 38.dp)
                             .then(
                                 if (on) Modifier.glass(RoundedCornerShape(19.dp), CardFillStrong, elevation = 6.dp)
                                 else Modifier.clip(RoundedCornerShape(19.dp))
@@ -592,17 +599,17 @@ internal fun CategoryMenu(cats: List<HomeCat>, current: String, haze: dev.chrisb
 internal fun PillChip(label: String, active: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .height(38.dp)
+            .heightIn(min = 38.dp)
             .then(
                 if (active) Modifier.glass(RoundedCornerShape(19.dp), Accent, elevation = 6.dp)
                 else Modifier.glass(RoundedCornerShape(19.dp), CardFill, elevation = 6.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            label, fontSize = 13.sp,
+            label, fontSize = 13.sp, maxLines = 1,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             color = if (active) OnAccent else Ink
         )

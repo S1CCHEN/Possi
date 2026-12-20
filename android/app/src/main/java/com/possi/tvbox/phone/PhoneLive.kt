@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -630,11 +631,11 @@ internal fun LiveScreen(
                         Spacer(Modifier.height(14.dp))
                         Box(
                             modifier = Modifier
-                                .height(40.dp)
+                                .heightIn(min = 40.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Accent)
                                 .clickable { refresh() }
-                                .padding(horizontal = 22.dp),
+                                .padding(horizontal = 22.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("重试", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OnAccent)
@@ -747,11 +748,11 @@ internal fun LiveScreen(
                                     Spacer(Modifier.weight(1f))
                                     Row(
                                         modifier = Modifier
-                                            .height(34.dp)
+                                            .heightIn(min = 34.dp)
                                             .clip(RoundedCornerShape(17.dp))
                                             .background(Color.White)
                                             .clickable { playChannel(feature) }
-                                            .padding(horizontal = 14.dp),
+                                            .padding(horizontal = 14.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         PhoneIcon("expand", 13.dp, Color(0xFF0C0D10), stroke = 2.4f)
@@ -782,14 +783,14 @@ internal fun LiveScreen(
                                 val label = if (g == "全部") "全部" else liveGroupLabel(g)
                                 Box(
                                     modifier = Modifier
-                                        .height(33.dp)
+                                        .heightIn(min = 33.dp)
                                         .clip(RoundedCornerShape(17.dp))
                                         .then(
                                             if (on) Modifier.background(Accent)
                                             else Modifier.glass(RoundedCornerShape(17.dp), CardFillSoft, elevation = 4.dp)
                                         )
                                         .clickable { group = g }
-                                        .padding(horizontal = 14.dp),
+                                        .padding(horizontal = 14.dp, vertical = 4.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(

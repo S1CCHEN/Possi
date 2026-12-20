@@ -5,11 +5,13 @@ package com.possi.tvbox.phone
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.Lifecycle
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,8 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.possi.tvbox.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -188,7 +196,7 @@ internal fun RealDetailScreen(
             return@LaunchedEffect
         }
         val raw = parseDetail(o)
-        /* 只保留原质量线路，蜘蛛的「智 / 智能」转码线路不展示；谐音来源名统一映射真实网盘 */
+        /* 原画 + 智能线路都保留（同一网盘在票根里分成「原画 / 智能」两张）；谐音来源名统一映射真实网盘 */
         val d = raw.copy(lines = PhoneLines.filterLines(raw.lines))
         if (d.lines.none { it.eps.isNotEmpty() }) {
             val q = fallback.ifEmpty { item.title }.trim()
@@ -238,7 +246,8 @@ internal fun RealDetailScreen(
                 .put("playId", ep.url)
                 .put("name", ep.name)
                 .put("header", ep.header)
-            val res = PhoneEngine.await("play", args)
+            /* 网盘扫码/跳 App 授权可能要等用户在网盘 App 里点确认，超时放宽到 3 分钟 */
+            val res = PhoneEngine.await("play", args, 180_000L)
             resolving = false
             if (res == null || !res.optBoolean("ok")) {
                 onToast(res?.optString("error")?.ifEmpty { null } ?: "获取播放地址失败")
@@ -327,7 +336,50 @@ internal fun RealDetailScreen(
                 val lineAnalyses = remember(d.lines) { d.lines.map { PhoneEpisodes.analyze(it) } }
                 val analysis = lineAnalyses.getOrElse(lineIdx) { lineAnalyses.firstOrNull() ?: PhoneEpisodes.analyze(line) }
                 val isSeries = analysis.isSeries
-                val isVersions = analysis.isVersions   // 一部电影的多个制式文件（1080P / 4K HDR / 4K 蓝光 / REMUX…）
+                /* 播放线路按网盘品牌合并：多条线路都叫「夸克」时顶部只显示一个「夸克」圆钮，
+                   同一网盘的多个文件/版本在下方「版本」票根里分开显示（夸克原1 / 夸克原2）；不同网盘仍各占一个圆钮 */
+                val brandGroups = remember(d.lines) {
+                    val map = LinkedHashMap<String, MutableList<Int>>()
+                    d.lines.forEachIndexed { i, ln ->
+                        val key = PhoneLines.displayName(ln.from, i)
+                        map.getOrPut(key) { mutableListOf() }.add(i)
+                    }
+                    map.values.map { it.toList() }
+                }
+                val selectedGroup = brandGroups.firstOrNull { lineIdx in it } ?: brandGroups.firstOrNull() ?: listOf(0)
+                /* 票根标题：网盘名（夸克 / UC / 阿里 …）+ 播放形态小胶囊（原画 = 网盘原始文件直链；智能 = 源站转码流，按网速自适应清晰度）；
+                   同一网盘同一形态有多条线路时网盘名后编号（夸克 1 / 夸克 2），认不出网盘的写「线路 N」、不带胶囊 */
+                val versionHeads: List<Pair<String, String>> = remember(d.lines) {
+                    val brandName = d.lines.mapIndexed { i, ln -> if (PhoneLines.brand(ln.from) != null) PhoneLines.displayName(ln.from, i) else "" }
+                    val mode = d.lines.map { ln -> if (PhoneLines.brand(ln.from) != null) PhoneLines.playMode(ln.from) else "" }
+                    val total = HashMap<String, Int>()
+                    for (i in d.lines.indices) {
+                        val k = brandName[i] + "|" + mode[i]
+                        total[k] = (total[k] ?: 0) + 1
+                    }
+                    val seen = HashMap<String, Int>()
+                    d.lines.indices.map { i ->
+                        if (brandName[i].isEmpty()) {
+                            "线路 ${i + 1}" to ""
+                        } else {
+                            val k = brandName[i] + "|" + mode[i]
+                            val nm = if ((total[k] ?: 0) > 1) {
+                                val n = (seen[k] ?: 0) + 1; seen[k] = n
+                                "${brandName[i]} $n"
+                            } else brandName[i]
+                            nm to mode[i]
+                        }
+                    }
+                }
+                /* 电影：把当前网盘分组下所有线路的全部文件摊平成版本票根（同网盘多线路、单线路多制式文件都列全；
+                   以前只在「分组全是单文件」或「当前线路本身多文件」时才出票根，一条多文件 + 一条单文件混在一起就整块不显示） */
+                val movieVersions: List<Pair<Int, Int>> = if (isSeries) emptyList() else selectedGroup.flatMap { li ->
+                    if (lineAnalyses.getOrNull(li)?.kind == LineKind.SERIES) emptyList()
+                    else d.lines.getOrNull(li)?.eps?.indices?.map { ei -> li to ei } ?: emptyList()
+                }
+                /* 电影：只要当前网盘分组里有资源就出「版本」票根，哪怕只有 1 个也显示（不少网盘只给单文件）；
+                   超过 1 个时同网盘多线路 / 单线路多制式文件全部摊平列出来供点选切换 */
+                val isVersions = !isSeries && movieVersions.isNotEmpty()
                 val curSlot = if (isSeries) analysis.slotAt(curEp) else null
                 val curNum: Int? = curSlot?.num
                 val curEpText = if (isSeries) "第 ${curNum ?: (curEp + 1)} 集" else ""
@@ -337,28 +389,13 @@ internal fun RealDetailScreen(
                 } else null
                 val lineName = PhoneEpisodes.lineVersionName(line.from, lineIdx)
                 val hostName = PhoneEpisodes.hostLabel(line.from, lineIdx)
-                val playTitle = when {
-                    isSeries -> "立即播放 · $curEpText"
-                    isVersions && curVer != null -> "立即播放 · ${curVer.title}"
-                    else -> "立即播放"
-                }
-                val playSub = when {
-                    isSeries -> listOfNotNull(
-                        lineName,
-                        analysis.quality.ifEmpty { null },
-                        curSlot?.sizeMb?.let { PhoneEpisodes.fmtSize(it) }
-                    ).joinToString(" · ").ifEmpty { "$hostName · 共 ${analysis.numberedCount} 集" }
-                    isVersions && curVer != null -> listOfNotNull(
-                        hostName, curVer.sizeText.ifEmpty { null }, "共 ${eps.size} 个版本"
-                    ).joinToString(" · ")
-                    curVer != null -> listOfNotNull(
-                        hostName, curVer.title.takeIf { it != "正片" }, curVer.sizeText
-                    ).joinToString(" · ").ifEmpty { "${d.item.siteName.ifEmpty { "当前片源" }} · 正片" }
-                    else -> "${d.item.siteName.ifEmpty { "当前片源" }} · 正片"
-                }
+                val playTitle = "立即播放"
                 val rating = parseRating(d.item.rating.ifEmpty { item.rating })
                 val ratingText = if (rating > 0f) String.format(java.util.Locale.US, "%.1f", rating) else dbRate
-                val desc = cleanDesc(d.item.desc.ifEmpty { item.desc })
+                val desc = cleanDesc(
+                    d.item.desc.ifEmpty { item.desc },
+                    listOf(d.item.siteName, item.siteName, lineName)
+                )
                 val region = d.area.trim().ifEmpty { "" }
                 val year = d.item.year.ifEmpty { item.year }
                 val type = d.item.type.ifEmpty { item.genre }.ifEmpty { item.type }
@@ -370,35 +407,45 @@ internal fun RealDetailScreen(
                 val curSegStart = segBlocks.lastOrNull { (curNum ?: analysis.minNum) in it.first..it.last }?.first
                     ?: segBlocks.firstOrNull()?.first ?: 0
                 val activeSeg = if (segBlocks.any { it.first == selSeg }) selSeg else curSegStart
+                /* 顶部大图不再固定 0.70 裁切：按海报真实宽高比撑开高度（Fit 完整显示），比例太宽的风景图保底 340dp 深色底 */
+                var heroRatio by remember(item.id) { mutableFloatStateOf(0.70f) }
 
                 Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     Column(Modifier.fillMaxWidth().glassSource(haze)) {
-                        // ---------- 全幅海报（保持 0.70 比例不动） ----------
-                        Box(Modifier.fillMaxWidth().aspectRatio(0.70f)) {
+                        // ---------- 全幅海报（按真实比例完整展示，不裁切） ----------
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val ratio = heroRatio.coerceIn(0.42f, 2.4f)
+                            val heroHeight = maxOf(maxWidth / ratio, 340.dp)
+                            Box(Modifier.fillMaxWidth().height(heroHeight).background(Color(0xFF101114))) {
                             WebPoster(
                                 url = heroPic.ifEmpty { goodPic(d.item.pic) },
                                 referer = heroRef.ifEmpty { d.item.picRef.ifEmpty { item.picRef } },
-                                modifier = Modifier.fillMaxSize(), radius = 0.dp, maxWidth = 0, hiRes = true
+                                modifier = Modifier.fillMaxSize(), radius = 0.dp, maxWidth = 0, hiRes = true,
+                                contentScale = ContentScale.Fit, bg = Color(0xFF101114),
+                                onImageSize = { w, h -> if (w > 0 && h > 0) heroRatio = w.toFloat() / h.toFloat() }
                             )
-                            // 文字区压暗：顶部给状态栏/返回键留底，越往下越暗保证白字可读
+                            // 文字区压暗：只在标题/标签背后压暗，越接近海报底部越收掉，避免整条底边发黑导致与浅色面板接缝生硬
                             Box(
                                 Modifier.fillMaxSize().background(
                                     Brush.verticalGradient(
                                         0.00f to Color(0x66000000), 0.28f to Color(0x14000000),
-                                        0.52f to Color(0x3D000000), 0.80f to Color(0x99000000),
-                                        1.00f to Color(0x99000000)
+                                        0.52f to Color(0x2E000000), 0.76f to Color(0x7A000000),
+                                        0.88f to Color(0x5C000000), 1.00f to Color(0x1F000000)
                                     )
                                 )
                             )
-                            /* 底部融入页面底色：最下方缓动渐隐到 PhoneBg 实色，和下方圆角面板无缝衔接（渐隐带压在最底部，给文字下移留出暗场）
-                               终点提前到 0.95：面板上提 30dp 后其圆角位于 0.943 处，渐隐到这里已是 PhoneBg 实色，圆角处不会露出海报 */
+                            /* 海报底部 → 浅色面板的柔和过渡：只占最下面约 24dp，多点缓动（透明 → PhoneBg），
+                               既把硬接缝化成雾化过渡，又尽量少遮挡海报底部；面板上沿圆角两侧也被 PhoneBg 盖平，不露月牙边 */
                             Box(
                                 Modifier.fillMaxSize().background(
                                     Brush.verticalGradient(
-                                        0.00f to Color.Transparent, 0.86f to Color.Transparent,
-                                        0.905f to PhoneBg.copy(alpha = 0.42f),
-                                        0.935f to PhoneBg.copy(alpha = 0.85f),
-                                        0.95f to PhoneBg, 1.00f to PhoneBg
+                                        0.000f to Color.Transparent,
+                                        0.898f to Color.Transparent,
+                                        0.912f to PhoneBg.copy(alpha = 0.12f),
+                                        0.925f to PhoneBg.copy(alpha = 0.42f),
+                                        0.936f to PhoneBg.copy(alpha = 0.76f),
+                                        0.943f to PhoneBg,
+                                        1.000f to PhoneBg
                                     )
                                 )
                             )
@@ -417,9 +464,9 @@ internal fun RealDetailScreen(
                                 Spacer(Modifier.height(8.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (ratingText.isNotEmpty()) {
-                                        PhoneIcon("starFill", 14.dp, Color.White)
+                                        PhoneIcon("starFill", 15.dp, Color(0xFFFFC83D))
                                         Spacer(Modifier.width(4.dp))
-                                        Text(ratingText, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                        Text(ratingText, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFD24A))
                                         MetaSep(color = Color(0xBFFFFFFF))
                                     }
                                     val meta = listOf(year, type, genre).filter { it.isNotBlank() }.distinct()
@@ -442,7 +489,7 @@ internal fun RealDetailScreen(
                                             add(prettyRemark(d.item.remarks))
                                         }
                                         if (d.item.siteName.isNotEmpty()) add(d.item.siteName)
-                                        if (isVersions) add("${eps.size} 个版本")
+                                        if (isVersions && movieVersions.size > 1) add("${movieVersions.size} 个版本")
                                     }
                                     tags.forEach { t ->
                                         Box(
@@ -454,6 +501,7 @@ internal fun RealDetailScreen(
                                         }
                                     }
                                 }
+                            }
                             }
                         }
 
@@ -468,29 +516,20 @@ internal fun RealDetailScreen(
                                 .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp)
                         ) {
                             // 黑色播放大胶囊
-                            Row(
-                                modifier = Modifier.fillMaxWidth().height(66.dp)
-                                    .clip(RoundedCornerShape(33.dp)).background(Accent)
+                            Box(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+                                    .clip(RoundedCornerShape(25.dp)).background(Accent)
                                     .clickable { startPlay(curEp, lineIdx) }
-                                    .padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(horizontal = 5.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(Modifier.size(50.dp).clip(CircleShape).background(OnAccent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                                    PhoneIcon("play", 20.dp, OnAccent)
+                                Box(Modifier.align(Alignment.CenterStart).size(38.dp).clip(CircleShape).background(OnAccent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                                    PhoneIcon("play", 16.dp, OnAccent)
                                 }
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        playTitle,
-                                        fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = OnAccent, maxLines = 1, overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        playSub,
-                                        fontSize = 11.sp, color = OnAccent.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
-                                }
-                                PhoneIcon("chev", 18.dp, OnAccent.copy(alpha = 0.6f))
+                                Text(
+                                    playTitle,
+                                    fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = OnAccent, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             // ---------- 版本（剧集：每个线路/网盘作为一个版本票根，替代原来的「播放线路」圆钮） ----------
@@ -503,20 +542,25 @@ internal fun RealDetailScreen(
                                 }
                                 Spacer(Modifier.height(10.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    d.lines.indices.toList().let { it.chunked(minOf(4, if (it.size <= 4) it.size else 4)) }.forEach { rowIdxs ->
+                                    d.lines.indices.toList().chunked(2).forEach { rowIdxs ->
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                             rowIdxs.forEach { i ->
                                                 val ln = d.lines[i]
                                                 val a = lineAnalyses.getOrNull(i) ?: PhoneEpisodes.analyze(ln)
-                                                val nm = PhoneEpisodes.lineVersionName(ln.from, i)
-                                                /* C 款紧凑票根：左侧真实网盘图标，大字只放清晰度；版本名 + 体积在右 */
-                                                val tTitle = a.quality.ifEmpty { nm }
-                                                val tSub = if (a.quality.isNotEmpty()) nm else ""
-                                                val tFoot = PhoneEpisodes.seriesTicketFoot(a)
+                                                /* 顶部版本名：网盘图标 + 网盘名 + 播放形态小胶囊（原画 / 智能），认不出的线路写「线路 N」 */
+                                                val (hdr, hdrMode) = versionHeads.getOrElse(i) { "线路 ${i + 1}" to "" }
+                                                val nm = if (hdrMode.isNotEmpty()) "$hdr $hdrMode" else hdr
+                                                /* C 款大票根：第一行 网盘图标 + 版本名，第二行 清晰度大字，下面集数范围 / 体积压底 */
                                                 VersionTicket(
-                                                    title = tTitle, tag = seriesTag(ln), sub = tSub, foot = tFoot,
+                                                    name = hdr,
+                                                    mode = hdrMode,
+                                                    title = a.quality.ifEmpty { "剧集" },
+                                                    tag = seriesTag(ln),
+                                                    sub = "",
+                                                    foot = PhoneEpisodes.seriesTicketFoot(a),
                                                     icon = PhoneLines.brand(ln.from)?.key,
-                                                    selected = i == lineIdx, modifier = Modifier.weight(1f)
+                                                    selected = i == lineIdx,
+                                                    modifier = Modifier.weight(if (rowIdxs.size == 1) 2f else 1f)
                                                 ) {
                                                     if (i == lineIdx) {
                                                         onToast("当前版本：$nm")
@@ -528,40 +572,105 @@ internal fun RealDetailScreen(
                                                     }
                                                 }
                                             }
-                                            repeat(minOf(4, if (d.lines.size <= 4) d.lines.size else 4) - rowIdxs.size) { Spacer(Modifier.weight(1f)) }
                                         }
                                     }
                                 }
                             }
 
-                            // ---------- 版本（电影：同一部片的多个制式文件，2×2 票根） ----------
+                            // ---------- 播放线路（单片 / 电影多制式：放在「版本」上面，先选网盘线路再看版本） ----------
+                            if (!isSeries) {
+                                Spacer(Modifier.height(20.dp))
+                                Text("播放线路", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                                Spacer(Modifier.height(10.dp))
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    itemsIndexed(brandGroups) { _, group ->
+                                        val rep = group.firstOrNull { it == lineIdx } ?: group.first()
+                                        val ln = d.lines[rep]
+                                        val on = lineIdx in group
+                                        val brand = PhoneLines.brand(ln.from)
+                                        val label = PhoneLines.displayName(ln.from, rep)
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
+                                            Box(
+                                                modifier = Modifier.size(52.dp)
+                                                    .glass(CircleShape, if (on) Accent else CardFill, elevation = 4.dp,
+                                                        border = if (on) Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)) else PhoneGlassBorder)
+                                                    .clickable {
+                                                        if (lineIdx !in group) {
+                                                            val oldVerTitle = curVer?.title
+                                                            val oldNum = curNum
+                                                            val target = group.first()
+                                                            lineIdx = target
+                                                            val na = lineAnalyses.getOrNull(target) ?: PhoneEpisodes.analyze(d.lines[target])
+                                                            epIdx = when {
+                                                                na.isSeries -> bestIndexForNum(na, oldNum)
+                                                                na.isVersions && oldVerTitle != null ->
+                                                                    (0 until d.lines[target].eps.size).firstOrNull {
+                                                                        PhoneEpisodes.versionInfo(d.lines[target].eps[it].name).title == oldVerTitle
+                                                                    } ?: 0
+                                                                else -> 0
+                                                            }
+                                                            onToast("已切换线路：$label")
+                                                        }
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (brand != null) {
+                                                    /* 真实网盘图标（assets/netdisk/<key>.jpg）替换文字徽标 */
+                                                    NetdiskBadge(brand.key, 40.dp)
+                                                } else {
+                                                    Text(
+                                                        lineBadge(ln.from, rep), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
+                                                        color = if (on) OnAccent else Ink, maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(5.dp))
+                                            Text(
+                                                label, fontSize = 10.5.sp, color = if (on) Ink else InkFaint,
+                                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // ---------- 版本（电影：当前网盘线路下的全部资源，2 列票根；同网盘多线路也合并到这里） ----------
                             if (isVersions) {
                                 Spacer(Modifier.height(22.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("版本", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("共 ${eps.size} 个 · 点选切换", fontSize = 12.sp, color = InkFaint, modifier = Modifier.weight(1f))
+                                    Text(if (movieVersions.size > 1) "共 ${movieVersions.size} 个 · 点选切换" else "共 1 个资源", fontSize = 12.sp, color = InkFaint, modifier = Modifier.weight(1f))
                                 }
                                 Spacer(Modifier.height(10.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    val movieIcon = PhoneLines.brand(d.lines.getOrNull(lineIdx)?.from ?: "")?.key
-                                    eps.indices.toList().let { it.chunked(minOf(4, if (it.size <= 4) it.size else 4)) }.forEach { rowIdxs ->
+                                    /* 选中网盘分组里每条线路的每个文件各占一张票根：
+                                       同网盘多线路 → 夸克原1 / 夸克原2；同一线路多制式 → 1080P / 2160P / 蓝光原盘…
+                                       点哪张卡就切到对应线路的那个文件 */
+                                    movieVersions.chunked(2).forEach { rowItems ->
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            rowIdxs.forEach { i ->
-                                                val e = eps[i]
+                                            rowItems.forEach { (li, ei) ->
+                                                val ln = d.lines[li]
+                                                val e = ln.eps[ei]
                                                 val v = PhoneEpisodes.versionInfo(e.name, PhoneEpisodes.parseSizeMb(e.name))
+                                                val lineKnown = PhoneLines.brand(ln.from) != null
+                                                val (hdr, hdrMode) = if (lineKnown) versionHeads.getOrElse(li) { "版本 ${li + 1}" to "" } else ("版本 ${ei + 1}" to "")
                                                 VersionTicket(
+                                                    name = hdr,
+                                                    mode = hdrMode,
                                                     title = v.title, tag = v.tag, sub = v.specs, foot = v.sizeText,
-                                                    icon = movieIcon,
-                                                    selected = i == curEp, modifier = Modifier.weight(1f)
+                                                    icon = PhoneLines.brand(ln.from)?.key,
+                                                    selected = li == lineIdx && ei == curEp,
+                                                    modifier = Modifier.weight(if (rowItems.size == 1) 2f else 1f)
                                                 ) {
-                                                    if (i != curEp) {
-                                                        epIdx = i
+                                                    if (li != lineIdx || ei != curEp) {
+                                                        lineIdx = li
+                                                        epIdx = ei
                                                         onToast("已选 ${v.title}")
                                                     }
                                                 }
                                             }
-                                            repeat(minOf(4, if (eps.size <= 4) eps.size else 4) - rowIdxs.size) { Spacer(Modifier.weight(1f)) }
                                         }
                                     }
                                 }
@@ -576,8 +685,8 @@ internal fun RealDetailScreen(
                                     val subText = "共 ${analysis.numberedCount} 集"
                                     Text(subText, fontSize = 12.sp, color = InkFaint, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Row(
-                                        modifier = Modifier.height(34.dp).glass(RoundedCornerShape(17.dp), CardFill, elevation = 2.dp)
-                                            .clickable { gridOpen = true }.padding(horizontal = 12.dp),
+                                        modifier = Modifier.heightIn(min = 34.dp).glass(RoundedCornerShape(17.dp), CardFill, elevation = 2.dp)
+                                            .clickable { gridOpen = true }.padding(horizontal = 12.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text("全部", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -592,10 +701,10 @@ internal fun RealDetailScreen(
                                             val on = r.first == activeSeg
                                             val label = if (r.last == analysis.maxNum) "最新 ${r.first}–${r.last}" else "${r.first}–${r.last}"
                                             Box(
-                                                modifier = Modifier.height(32.dp).clip(RoundedCornerShape(16.dp))
+                                                modifier = Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(16.dp))
                                                     .background(if (on) Accent else CardFill)
                                                     .clickable { selSeg = r.first }
-                                                    .padding(horizontal = 13.dp),
+                                                    .padding(horizontal = 13.dp, vertical = 4.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
@@ -631,61 +740,6 @@ internal fun RealDetailScreen(
                                                 )
                                             }
                                             repeat(6 - rowNums.size) { Spacer(Modifier.weight(1f)) }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // ---------- 播放线路（剧集已由「版本」票根承担，这里只在单片 / 电影多制式下展示） ----------
-                            if (!isSeries) {
-                                Spacer(Modifier.height(20.dp))
-                                Text("播放线路", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                                Spacer(Modifier.height(10.dp))
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    itemsIndexed(d.lines) { i, ln ->
-                                        val on = i == lineIdx
-                                        val brand = PhoneLines.brand(ln.from)
-                                        val label = PhoneLines.displayName(ln.from, i)
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
-                                            Box(
-                                                modifier = Modifier.size(52.dp)
-                                                    .glass(CircleShape, if (on) Accent else CardFill, elevation = 4.dp,
-                                                        border = if (on) Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)) else PhoneGlassBorder)
-                                                    .clickable {
-                                                        if (i != lineIdx) {
-                                                            val oldVerTitle = curVer?.title
-                                                            val oldNum = curNum
-                                                            lineIdx = i
-                                                            val na = lineAnalyses.getOrNull(i) ?: PhoneEpisodes.analyze(d.lines[i])
-                                                            epIdx = when {
-                                                                na.isSeries -> bestIndexForNum(na, oldNum)
-                                                                na.isVersions && oldVerTitle != null ->
-                                                                    (0 until d.lines[i].eps.size).firstOrNull {
-                                                                        PhoneEpisodes.versionInfo(d.lines[i].eps[it].name).title == oldVerTitle
-                                                                    } ?: 0
-                                                                else -> 0
-                                                            }
-                                                            onToast("已切换线路：$label")
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (brand != null) {
-                                                    /* 真实网盘图标（assets/netdisk/<key>.jpg）替换文字徽标 */
-                                                    NetdiskBadge(brand.key, 40.dp)
-                                                } else {
-                                                    Text(
-                                                        lineBadge(ln.from, i), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
-                                                        color = if (on) OnAccent else Ink, maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                            Spacer(Modifier.height(5.dp))
-                                            Text(
-                                                label, fontSize = 10.5.sp, color = if (on) Ink else InkFaint,
-                                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
-                                            )
                                         }
                                     }
                                 }
@@ -874,44 +928,159 @@ private fun seriesTag(ln: TvLine): String {
     }.take(1).joinToString(" ")
 }
 
-/** 版本票根（C 款紧凑卡：一行 4 个 · 左侧真实网盘图标 24dp · 右侧 清晰度大字 / 版本名 / 体积） */
+/** 版本卡第二行兜底：从网盘文件名里去掉扩展名 / 方括号体积 / 清晰度词 / 分隔符，留下可读的版本名；没东西就返回空 */
+private fun versionFileLabel(raw: String, title: String): String {
+    var t = raw.substringBeforeLast('.', raw)
+    t = Regex("""\[\s*[0-9]+(?:\.[0-9]+)?\s*[KMGT]i?B\s*\]""", RegexOption.IGNORE_CASE).replace(t, " ")
+    t = Regex("""(?i)(?:^|[^a-z0-9])(?:2160p|1080p|720p|4k|uhd|hdr10\+?|hdr|web[-.]?dl|webrip|bluray|blu-ray|remux|hevc|h\.?265|x265|h\.?264|x264|10bit)(?![a-z0-9])""").replace(t, " ")
+    t = t.replace(Regex("""[._\-]+"""), " ")
+    t = t.replace(Regex("""\s+"""), " ").trim(' ', '[', ']', '(', ')', '-', '·', '|')
+    if (t.length < 2 || t.equals(title, ignoreCase = true) || t.matches(Regex("""[0-9.\s]+"""))) return ""
+    return t.take(24)
+}
+
+/** 版本票根（R 款单色官标：第一行 网盘图标 + 版本名；第二行 清晰度大字；第三行 官方标志统一单色对齐；底部左侧体积、右侧文字规格） */
 @Composable
 private fun VersionTicket(
-    title: String, tag: String, sub: String, foot: String, selected: Boolean,
-    icon: String? = null, modifier: Modifier = Modifier, onClick: () -> Unit
+    name: String, title: String, tag: String, sub: String, foot: String, selected: Boolean,
+    icon: String? = null, mode: String = "", modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
     val fg = if (selected) OnAccent else Ink
     val dim = if (selected) OnAccent.copy(alpha = 0.68f) else InkFaint
+    val logoColor = if (selected) fg.copy(alpha = 0.9f) else Ink.copy(alpha = 0.84f)
     Column(
-        modifier = modifier.heightIn(min = 88.dp).clip(shape)
+        modifier = modifier.height(118.dp).clip(shape)
             .background(if (selected) Accent else CardFill)
             .border(1.dp, if (selected) Color.Transparent else Hairline, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 9.dp)
+            .padding(horizontal = 11.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 NetdiskBadge(icon, 24.dp)
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(6.dp))
             }
             Text(
-                title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = fg,
+                name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = dim,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
             )
+            /* 播放形态小胶囊：原画 / 智能 */
+            if (mode.isNotEmpty()) {
+                Spacer(Modifier.width(5.dp))
+                Box(
+                    modifier = Modifier.heightIn(min = 17.dp).clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) OnAccent.copy(alpha = 0.16f) else Ink.copy(alpha = 0.07f))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        mode, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                        color = if (selected) OnAccent.copy(alpha = 0.86f) else InkDim,
+                        maxLines = 1, softWrap = false
+                    )
+                }
+            }
         }
-        if (sub.isNotEmpty()) {
+        Spacer(Modifier.height(3.dp))
+        Text(
+            title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = fg, lineHeight = 22.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        /* 规格拆成「官方标志」和「文字规格」：杜比视界 / Atmos / 蓝光 / HDR / DTS 用真实官方图形，
+           统一单色（浅底黑、深底白）并统一视觉高度；WEB-DL、H.265、字幕、10bit 等文字放底部 */
+        val metaItems = (listOf(tag) + sub.split(" · ")).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        fun badgeKind(m: String): String? {
+            val u = m.uppercase()
+            return when {
+                u.contains("杜比视界") || u.contains("DOLBY VISION") || u == "DV" -> "DV"
+                u.contains("ATMOS") -> "ATMOS"
+                m.contains("蓝光") || m.contains("原盘") -> "BLURAY"
+                u.contains("DTS") -> "DTS"
+                u.contains("TRUEHD") || u.contains("TRUE HD") -> "TRUEHD"
+                u.contains("HDR") -> "HDR"
+                else -> null
+            }
+        }
+        fun logoWidth(kind: String): Float = when (kind) {
+            "DV" -> 37.5f; "ATMOS" -> 51f; "BLURAY" -> 31.5f; "HDR" -> 32f; "DTS" -> 34f; else -> 0f
+        }
+        val textItems = mutableListOf<String>()
+        val logoItems = mutableListOf<Pair<String, String>>()
+        for (m in metaItems) {
+            val k = badgeKind(m)
+            if (k != null && k != "TRUEHD") logoItems.add(k to m) else textItems.add(m)
+        }
+        val shownLogos = mutableListOf<Pair<String, String>>()
+        var usedW = 0f
+        for (item in logoItems) {
+            val w = logoWidth(item.first)
+            val need = if (shownLogos.isEmpty()) w else w + 6f
+            if (usedW + need <= 136f) {
+                shownLogos.add(item); usedW += need
+            } else {
+                textItems.add(item.second)
+            }
+        }
+        if (shownLogos.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
-            Text(sub, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (foot.isNotEmpty()) {
-            Spacer(Modifier.height(3.dp))
+            Row(
+                modifier = Modifier.height(18.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                shownLogos.forEach { (k, t) -> MetaBadge(k, t, logoColor) }
+            }
+        } else if (textItems.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
             Text(
-                foot, fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
-                color = if (selected) fg.copy(alpha = 0.86f) else InkDim, maxLines = 1, overflow = TextOverflow.Ellipsis
+                textItems.joinToString(" · "), fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold,
+                color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.weight(1f))
+        /* 体积压在官方标志正下方（左下角），不再把卡片中部撑出一块空白 */
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (foot.isNotEmpty()) {
+                Text(
+                    foot, fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+                    color = if (selected) fg.copy(alpha = 0.9f) else InkDim,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (shownLogos.isNotEmpty() && textItems.isNotEmpty()) {
+                if (foot.isNotEmpty()) Spacer(Modifier.width(6.dp))
+                Text(
+                    textItems.joinToString(" · "), fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold,
+                    color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
     }
+}
+
+/** 规格徽标：直接使用官方宣传标志（Dolby Vision / Dolby Atmos / Blu-ray Disc / HDR10 / DTS 原图），不再手绘；统一按前景色调成单色 */
+@Composable
+private fun MetaBadge(kind: String?, text: String, color: Color) {
+    when (kind) {
+        "DV" -> FormatLogo(R.drawable.fmt_dv, 250f / 94f, 14.dp, color)
+        "ATMOS" -> FormatLogo(R.drawable.fmt_atmos, 250f / 64f, 13.dp, color)
+        "BLURAY" -> FormatLogo(R.drawable.fmt_bluray, 250f / 135f, 17.dp, color)
+        "HDR" -> FormatLogo(R.drawable.fmt_hdr, 250f / 90f, 11.5.dp, color)
+        "DTS" -> FormatLogo(R.drawable.fmt_dts, 250f / 99f, 13.5.dp, color)
+        else -> Text(text, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** 官方 logo 原图；保留官方图形，统一按当前前景色着单色（选中黑底白标、未选浅底深标） */
+@Composable
+private fun FormatLogo(res: Int, ratio: Float, height: Dp, tint: Color?) {
+    Image(
+        painter = painterResource(res), contentDescription = null,
+        modifier = Modifier.height(height).aspectRatio(ratio),
+        contentScale = ContentScale.Fit,
+        colorFilter = tint?.let { ColorFilter.tint(it) }
+    )
 }
 
 @Composable
@@ -922,10 +1091,11 @@ private fun EpisodeCell(
     val compact = height < 48.dp
     val shape = RoundedCornerShape(if (compact) 10.dp else 14.dp)
     Column(
-        modifier = modifier.height(height).clip(shape)
+        modifier = modifier.heightIn(min = height).clip(shape)
             .background(if (selected) Accent else if (present) CardFill else Color.Transparent)
             .then(if (selected) Modifier else Modifier.border(1.dp, if (present) Hairline else Hairline.copy(alpha = 0.55f), shape))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -1051,8 +1221,8 @@ private fun splitPeople(raw: String): List<String> {
         .distinct()
 }
 
-/** 简介清洗：<br> 转换行，去其它 HTML 标签，解实体，压掉多余空行 */
-private fun cleanDesc(raw: String): String {
+/** 简介清洗：<br> 转换行，去 HTML 标签 / 方括号占位、解实体，剥掉源站水印 / 推广前缀（如「免费分享」「玩偶哥哥」「xxx.com」），只留正文 */
+private fun cleanDesc(raw: String, sourceNames: List<String> = emptyList()): String {
     var t = raw.trim()
     if (t.isEmpty()) return ""
     t = Regex("""(?i)<br\s*/?>""").replace(t, "\n")
@@ -1060,7 +1230,28 @@ private fun cleanDesc(raw: String): String {
     t = HtmlTagRe.replace(t, "")
     t = BracketsRe.replace(t, "")
     t = decodeEntities(t)
+    /* 网址 / 域名水印 */
+    t = Regex("""(?i)(?:https?://|www\.)[^\s，。；;、]+""").replace(t, " ")
+    t = Regex("""(?i)\b[a-z0-9-]+\.(?:com|cn|net|tv|cc|top|xyz|org|me|vip|la|io)\b[^\s，。；;、]*""").replace(t, " ")
+    /* 常见站名 / 推广话术（整词剥掉，不碰正文里的「哥哥」等正常词） */
+    val generic = listOf(
+        "玩偶哥哥", "玩偶", "免费分享", "免费观看", "免费在线观看", "免费在线", "免费高清", "免费下载",
+        "免费播放", "免费", "在线观看", "高清完整版", "高清免费", "最新更新", "每日更新", "极速更新",
+        "更多资源", "资源来自网络", "本站", "公众号", "微信公众号"
+    )
+    val tokens = (generic + sourceNames.flatMap { it.split(Regex("""[|｜/\\\s·,，-]+""")) })
+        .map { it.trim() }.filter { it.length >= 2 || it == "免费" }.distinct().sortedByDescending { it.length }
+    for (tk in tokens) {
+        if (tk.matches(Regex("""(?:4K|2K|1080P|720P|480P|HD|超清|高清|蓝光|弹幕|中字|国语|粤语|手机版|电脑版)""", RegexOption.IGNORE_CASE))) continue
+        t = Regex(Regex.escape(tk), RegexOption.IGNORE_CASE).replace(t, " ")
+    }
+    /* 开头的「简介：」「剧情简介：」之类标签 */
+    t = Regex("""^\s*(?:剧情简介|影片简介|内容简介|简介)\s*[:：]\s*""").replace(t, "")
     t = t.replace(Regex("""[ \t\u00A0]+"""), " ")
+    /* 每行行首行尾残留的标点 / 分隔符收干净 */
+    t = t.lines().joinToString("\n") { line ->
+        line.trim().trim('：', ':', '-', '_', '|', '/', '，', ',', '。', '、', '·', ' ', '\u3000')
+    }
     t = t.replace(Regex("""\n{3,}"""), "\n\n")
     return t.trim()
 }

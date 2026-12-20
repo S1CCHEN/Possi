@@ -30,8 +30,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,11 +43,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -894,7 +899,9 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
     val sources: List<LineChip> = remember(linesNow, show?.id) {
         if (real != null) linesNow.mapIndexed { i, l ->
             val nm = PhoneLines.displayName(l.from, i)
-            LineChip(nm, nm)
+            /* 同网盘的原画 / 智能两条线路会并排出现，chip 上带播放形态区分 */
+            val label = if (PhoneLines.brand(l.from) != null) "$nm·${PhoneLines.playMode(l.from)}" else nm
+            LineChip(label, label)
         }
         else PhoneData.sources(show!!).take(3).map { LineChip(it.name, it.short) }
     }
@@ -1145,7 +1152,8 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                 }
                 applyPlayUrl(res.optString("url"), res.optString("header"), res.optString("format"), danmaku = res.optString("danmaku"))
                 if (!auto) autoSwitched = false
-                showHud(if (auto) "已切换线路：${PhoneLines.displayName(ln.from, wantLine)}" else "已切换至$targetLabel")
+                val lnLabel = PhoneLines.displayName(ln.from, wantLine) + if (PhoneLines.brand(ln.from) != null) "·${PhoneLines.playMode(ln.from)}" else ""
+                showHud(if (auto) "已切换线路：$lnLabel" else "已切换至$targetLabel")
             } else {
                 val msg = res?.optString("error")?.ifEmpty { null } ?: if (res == null) "解析超时，请更换线路" else "切换失败，请更换线路"
                 showHud(msg)
@@ -1460,17 +1468,19 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
             modifier = Modifier.align(Alignment.TopCenter),
             enter = fadeIn(), exit = fadeOut()
         ) {
-            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 // 左：返回
                 DarkCircleButton("back", 44.dp, 20.dp) {
                     if (moreOpen) moreOpen = false else if (epsOpen) epsOpen = false else onBack()
                 }
                 // 中：标题胶囊（仅横屏；竖屏宽度窄，与返回/画中画/更多挤在一起会打架）
+                // 最大宽度按屏宽扣除两侧按钮（右 3 枚 40 + 间距、左返回 44）对称留白，长剧名省略号，绝不压到两侧按钮
                 if (!isPortrait) {
+                    val pillMaxW = (maxWidth - 288.dp).coerceAtLeast(72.dp)
                     Box(
-                        modifier = Modifier.align(Alignment.Center).height(40.dp)
+                        modifier = Modifier.align(Alignment.Center).heightIn(min = 40.dp).widthIn(max = pillMaxW)
                             .glass(RoundedCornerShape(20.dp), DarkGlassTint, elevation = 10.dp, border = DarkGlassBorder)
-                            .padding(horizontal = 18.dp),
+                            .padding(horizontal = 18.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -1568,14 +1578,14 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                             ctl.seekTo(target); position = target; showHud("快进 10s")
                         }
                         Box(
-                            modifier = Modifier.height(42.dp)
+                            modifier = Modifier.heightIn(min = 42.dp)
                                 .glass(RoundedCornerShape(21.dp), DarkGlassTint, elevation = 6.dp, border = DarkGlassBorder)
                                 .clickable {
                                     speedIdx = (speedIdx + 1) % SPEEDS.size
                                     ctl.setPlaybackSpeed(SPEEDS[speedIdx])
                                     showHud("${SPEEDS[speedIdx]}x 倍速")
                                 }
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1597,14 +1607,14 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                             if (isSeries) { epsOpen = true; moreOpen = false } else showHud("单集影片，无可选集数")
                         }
                         Box(
-                            modifier = Modifier.height(40.dp)
+                            modifier = Modifier.heightIn(min = 40.dp)
                                 .glass(RoundedCornerShape(20.dp), DarkGlassTint, elevation = 6.dp, border = DarkGlassBorder)
                                 .clickable {
                                     speedIdx = (speedIdx + 1) % SPEEDS.size
                                     ctl.setPlaybackSpeed(SPEEDS[speedIdx])
                                     showHud("${SPEEDS[speedIdx]}x 倍速")
                                 }
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1615,7 +1625,6 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                     }
                     // 中
                     Row(
-                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -1712,40 +1721,45 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         Text(
                             if (numbered && curAnalysis != null) "共 ${curAnalysis.numberedCount} 集 · 当前第 $curEpNo 集"
                             else "共 $totalEps 集 · 当前第 ${if (ep < 10) "0$ep" else "$ep"} 集",
-                            fontSize = 12.sp, color = Color(0x99FFFFFF), modifier = Modifier.weight(1f), maxLines = 1
+                            fontSize = 12.sp, color = Color(0x99FFFFFF), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
-                        // 线路切换
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            sources.forEachIndexed { i, s ->
-                                val on = if (real != null) i == lineIdx else i == sourceIdx
-                                Box(
-                                    modifier = Modifier.height(30.dp)
-                                        .clip(RoundedCornerShape(15.dp))
-                                        .background(if (on) Color.White else Color(0x24FFFFFF))
-                                        .clickable {
-                                            if (real != null) {
-                                                val keepEp = if (numbered) {
-                                                    val target = linesNow.getOrNull(i) ?: linesNow[lineIdx]
-                                                    PhoneEpisodes.bestIndexForNum(PhoneEpisodes.analyze(target), curEpNo)
-                                                } else (ep - 1).coerceIn(0, (totalEps - 1).coerceAtLeast(0))
-                                                if (i != lineIdx) switchEpisode(i, keepEp)
-                                                else showHud("当前线路：${s.name}")
-                                            } else {
-                                                sourceIdx = i
-                                                showHud("已切换线路：${s.name}")
-                                            }
-                                        }
-                                        .padding(horizontal = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(s.short, fontSize = 12.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, color = if (on) Color(0xFF0C0D10) else Color(0xD9FFFFFF))
-                                }
-                            }
-                            Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0x24FFFFFF)).clickable { epsOpen = false },
+                            contentAlignment = Alignment.Center
+                        ) { PhoneIcon("close", 13.dp, Color.White) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    // 线路切换：单独一行、可横向滑动，线路多或大字号时不会把标题和集数挤没
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        sources.forEachIndexed { i, s ->
+                            val on = if (real != null) i == lineIdx else i == sourceIdx
                             Box(
-                                modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0x24FFFFFF)).clickable { epsOpen = false },
+                                modifier = Modifier.heightIn(min = 30.dp)
+                                    .clip(RoundedCornerShape(15.dp))
+                                    .background(if (on) Color.White else Color(0x24FFFFFF))
+                                    .clickable {
+                                        if (real != null) {
+                                            val keepEp = if (numbered) {
+                                                val target = linesNow.getOrNull(i) ?: linesNow[lineIdx]
+                                                PhoneEpisodes.bestIndexForNum(PhoneEpisodes.analyze(target), curEpNo)
+                                            } else (ep - 1).coerceIn(0, (totalEps - 1).coerceAtLeast(0))
+                                            if (i != lineIdx) switchEpisode(i, keepEp)
+                                            else showHud("当前线路：${s.name}")
+                                        } else {
+                                            sourceIdx = i
+                                            showHud("已切换线路：${s.name}")
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center
-                            ) { PhoneIcon("close", 13.dp, Color.White) }
+                            ) {
+                                Text(s.short, fontSize = 12.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, color = if (on) Color(0xFF0C0D10) else Color(0xD9FFFFFF), maxLines = 1)
+                            }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -1766,7 +1780,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(40.dp)
+                                    .heightIn(min = 40.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (cur) Color.White else if (present) Color(0x1FFFFFFF) else Color.Transparent)
                                     .border(1.dp, if (cur) Color.Transparent else if (present) Color(0x26FFFFFF) else Color(0x1AFFFFFF), RoundedCornerShape(12.dp))
@@ -1790,7 +1804,8 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                                 Text(
                                     if (present) "$n" else "缺", fontSize = 13.5.sp,
                                     fontWeight = if (cur) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (cur) Color(0xFF0C0D10) else if (present) Color(0xD9FFFFFF) else Color(0x59FFFFFF)
+                                    color = if (cur) Color(0xFF0C0D10) else if (present) Color(0xD9FFFFFF) else Color(0x59FFFFFF),
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -1807,7 +1822,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                     modifier = Modifier
                         .align(if (isPortrait) Alignment.Center else Alignment.CenterEnd)
                         .padding(end = 16.dp)
-                        .width(220.dp)
+                        .widthIn(max = 220.dp)
                         .glass(RoundedCornerShape(26.dp), DarkGlassTint2, elevation = 22.dp, border = DarkGlassBorder)
                         .padding(8.dp)
                 ) {
@@ -1830,7 +1845,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                     )
                     menu.forEach { (ic, label) ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(18.dp))
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(18.dp))
                                 .clickable {
                                     moreOpen = false
                                     when {
@@ -1850,12 +1865,12 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                                         }
                                         else -> showHud(label)
                                     }
-                                }.padding(horizontal = 14.dp),
+                                }.padding(horizontal = 14.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             PhoneIcon(if (ic == "speed") "bolt" else ic, 17.dp, Color(0xE6FFFFFF))
                             Spacer(Modifier.width(10.dp))
-                            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -1869,15 +1884,15 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                 contentAlignment = Alignment.Center
             ) {
                 Column(
-                    modifier = Modifier.width(336.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 336.dp).fillMaxWidth()
                         .glass(RoundedCornerShape(26.dp), DarkGlassTint2, elevation = 24.dp, border = DarkGlassBorder)
                         .clickable { }
                         .padding(horizontal = 18.dp, vertical = 15.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("弹幕设置", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Spacer(Modifier.weight(1f))
-                        Text("即时生效 · 自动保存", fontSize = 10.sp, color = Color(0x80FFFFFF))
+                        Spacer(Modifier.width(8.dp))
+                        Text("即时生效 · 自动保存", fontSize = 10.sp, color = Color(0x80FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(6.dp))
                     DmStepperRow("字体大小", "${DM_SIZE_OPTS[dmSizeIdx].toInt()} sp",
@@ -1926,9 +1941,9 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
         if (switching) {
             Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
                 Row(
-                    modifier = Modifier.height(44.dp).glass(RoundedCornerShape(22.dp), DarkGlassTint2, elevation = 14.dp, border = DarkGlassBorder).padding(horizontal = 18.dp),
+                    modifier = Modifier.heightIn(min = 44.dp).glass(RoundedCornerShape(22.dp), DarkGlassTint2, elevation = 14.dp, border = DarkGlassBorder).padding(horizontal = 18.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
-                ) { Text("正在解析播放地址…", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                ) { Text("正在解析播放地址…", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1) }
             }
         }
 
@@ -1936,9 +1951,9 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
         if (altSearching) {
             Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
                 Row(
-                    modifier = Modifier.height(44.dp).glass(RoundedCornerShape(22.dp), DarkGlassTint2, elevation = 14.dp, border = DarkGlassBorder).padding(horizontal = 18.dp),
+                    modifier = Modifier.heightIn(min = 44.dp).glass(RoundedCornerShape(22.dp), DarkGlassTint2, elevation = 14.dp, border = DarkGlassBorder).padding(horizontal = 18.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
-                ) { Text("当前片源不可用，正在自动换源…", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                ) { Text("当前片源不可用，正在自动换源…", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1) }
             }
         } else if (!switching && hud == null && playing && ctl.playbackState == Player.STATE_BUFFERING && !mediaError) {
             Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
@@ -1973,27 +1988,27 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.height(40.dp).glass(RoundedCornerShape(20.dp), Color(0x33FFFFFF), elevation = 8.dp, border = DarkGlassBorder)
-                                .clickable { retryPlay() }.padding(horizontal = 20.dp),
+                            modifier = Modifier.heightIn(min = 40.dp).glass(RoundedCornerShape(20.dp), Color(0x33FFFFFF), elevation = 8.dp, border = DarkGlassBorder)
+                                .clickable { retryPlay() }.padding(horizontal = 20.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
-                        ) { Text("重试", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                        ) { Text("重试", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1) }
                         if (real != null && linesNow.size > 1) {
                             Box(
-                                modifier = Modifier.height(40.dp).glass(RoundedCornerShape(20.dp), Color(0xE6FFFFFF), elevation = 8.dp)
+                                modifier = Modifier.heightIn(min = 40.dp).glass(RoundedCornerShape(20.dp), Color(0xE6FFFFFF), elevation = 8.dp)
                                     .clickable {
                                         val nxt = (lineIdx + 1) % linesNow.size
                                         val na = linesNow.getOrNull(nxt)?.let { PhoneEpisodes.analyze(it) }
                                         val wantIdx = if (na != null && na.isSeries) PhoneEpisodes.bestIndexForNum(na, if (numbered) curEpNo else null) else (ep - 1).coerceAtLeast(0)
                                         switchEpisode(nxt, wantIdx)
-                                    }.padding(horizontal = 20.dp),
+                                    }.padding(horizontal = 20.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center
-                            ) { Text("换线路", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0C0D10)) }
+                            ) { Text("换线路", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0C0D10), maxLines = 1) }
                         }
                         Box(
-                            modifier = Modifier.height(40.dp).glass(RoundedCornerShape(20.dp), Color(0x33FFFFFF), elevation = 8.dp, border = DarkGlassBorder)
-                                .clickable { onBack() }.padding(horizontal = 18.dp),
+                            modifier = Modifier.heightIn(min = 40.dp).glass(RoundedCornerShape(20.dp), Color(0x33FFFFFF), elevation = 8.dp, border = DarkGlassBorder)
+                                .clickable { onBack() }.padding(horizontal = 18.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
-                        ) { Text("返回", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                        ) { Text("返回", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1) }
                     }
                 }
             }
@@ -2116,13 +2131,13 @@ private fun DarkCircleButton(icon: String, size: androidx.compose.ui.unit.Dp, ic
 
 @Composable
 private fun DmStepperRow(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = Color(0xE6FFFFFF))
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = Color(0xE6FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0x26FFFFFF)).clickable { onMinus() }, contentAlignment = Alignment.Center) {
                 Text("−", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
-            Text(value, Modifier.width(92.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+            Text(value, Modifier.widthIn(min = 96.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
             Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0x26FFFFFF)).clickable { onPlus() }, contentAlignment = Alignment.Center) {
                 Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }

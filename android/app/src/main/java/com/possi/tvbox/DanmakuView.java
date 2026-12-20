@@ -4,8 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.os.Handler;
-import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextPaint;
 import android.util.TypedValue;
 import android.view.View;
@@ -21,8 +20,8 @@ import java.util.List;
  * 压在 PlayerView 之上的一层极简「滚动弹幕」：
  * - 轨道数按「显示区域占比」动态计算（字号 × 1.6 为一行高，最多 16 行）
  * - 每条轨道记录上一颗弹幕尾巴完全进屏的时间，空出来才放下一个，避免叠字
- * - 时间轴完全跟播放器走（Activity 每 200ms 推一次 setPosition），暂停 / 快进 / 换集都自动对齐
- * - 匀速滚动（按屏宽归一），长弹幕自然占用轨道更久，不会追尾
+ * - 时间轴：播放器每 200ms 同步一次进度，弹幕层自己用 uptimeMillis 在两次同步之间插值，
+ *   每一帧用 postInvalidateOnAnimation 跟随 vsync 重绘 —— 不会每 200ms 跳一次
  * - 只画一遍带阴影填充文字（不再描边两次）：描边会走字形轮廓三角化，一屏几十条时 GPU 很吃紧
  */
 public class DanmakuView extends View {
@@ -38,6 +37,7 @@ public class DanmakuView extends View {
         Item item;
         int lane;
         float width;
+        long spawnPos;
     }
 
     private final List<Item> items = new ArrayList<>();
@@ -46,13 +46,16 @@ public class DanmakuView extends View {
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     private int cursor;
+    /** 最近一次与播放器同步的进度，以及对应的 uptime 锚点 */
     private long positionMs;
+    private long anchorUptime;
     private boolean playing = true;
     private boolean enabled = true;
     private float textSp = 17f;
     private float textPx = 30f;
     private float laneHeight;
     private int laneCount = 7;
+    private int laneCursor = 0;
     /** 一颗弹幕横穿一屏的秒数（默认 12s） */
     private float speedSec = 12f;
     /** 不透明度百分比（30 / 50 / 70 / 85 / 100） */
@@ -60,19 +63,17 @@ public class DanmakuView extends View {
     /** 显示区域：弹幕最多占画面高度的百分比（30 / 50 / 75 / 100） */
     private int areaPct = 50;
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable ticker = new Runnable() {
-        @Override
-        public void run() {
-            invalidate();
-            if (playing && enabled) handler.postDelayed(this, 16L);
-        }
-    };
-
     public DanmakuView(Context context) {
         super(context);
         textPaint.setStyle(Paint.Style.FILL);
+        anchorUptime = SystemClock.uptimeMillis();
         setTextSizeSp(textSp);
+    }
+
+    /** 当前实际播放进度：两次 200ms 同步之间按系统时钟平滑外推 */
+    private long livePositionMs() {
+        if (!playing) return positionMs;
+        return positionMs + Math.max(0L, SystemClock.uptimeMillis() - anchorUptime);
     }
 
     private void applyPaint() {
@@ -91,7 +92,7 @@ public class DanmakuView extends View {
         textSp = sp;
         textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp,
                 getResources().getDisplayMetrics());
-        laneHeight = Math.max(8f, textPx * 1.60f);
+        laneHeight = Math.max(8f, textPx * 1.70f);
         applyPaint();
         active.clear();
         resetLanes();
@@ -109,7 +110,7 @@ public class DanmakuView extends View {
                 return Long.compare(a.time, b.time);
             }
         });
-        seekTo(positionMs);
+        seekTo(livePositionMs());
     }
 
     public int count() {
@@ -126,27 +127,31 @@ public class DanmakuView extends View {
 
     private void resetLanes() {
         for (int i = 0; i < MAX_LANES; i++) laneFreeAt[i] = 0L;
+        laneCursor = 0;
     }
 
     private void recomputeCursor() {
         int i = 0;
-        long from = Math.max(0L, positionMs - 1500L);
+        long from = Math.max(0L, livePositionMs() - 1500L);
         while (i < items.size() && items.get(i).time < from) i++;
         cursor = i;
     }
 
-    /** 播放器推进度；发生跳变（快进/换集）时重算游标并清场 */
+    /** 播放器推进度；发生跳变（快进/换集）时重算游标并清场，小幅变化只校准锚点 */
     public void setPosition(long ms) {
-        if (ms < positionMs - 1200L || ms > positionMs + 2600L) {
+        long cur = livePositionMs();
+        if (ms < cur - 1200L || ms > cur + 2600L) {
             seekTo(ms);
             return;
         }
         positionMs = ms;
+        anchorUptime = SystemClock.uptimeMillis();
         if (!playing) invalidate();
     }
 
     private void seekTo(long ms) {
-        positionMs = ms;
+        positionMs = Math.max(0L, ms);
+        anchorUptime = SystemClock.uptimeMillis();
         active.clear();
         resetLanes();
         recomputeCursor();
@@ -155,17 +160,22 @@ public class DanmakuView extends View {
 
     public void setPlaying(boolean p) {
         if (playing == p) return;
-        playing = p;
-        handler.removeCallbacks(ticker);
-        if (p && enabled) handler.post(ticker);
-        else invalidate();
+        if (p) {
+            anchorUptime = SystemClock.uptimeMillis();
+            playing = true;
+            if (enabled) postInvalidateOnAnimation();
+        } else {
+            positionMs = livePositionMs();
+            anchorUptime = SystemClock.uptimeMillis();
+            playing = false;
+            invalidate();
+        }
     }
 
     public void setDanmakuEnabled(boolean on) {
         enabled = on;
         setVisibility(on ? VISIBLE : GONE);
-        handler.removeCallbacks(ticker);
-        if (on) handler.post(ticker);
+        if (on && playing) postInvalidateOnAnimation();
         else invalidate();
     }
 
@@ -204,7 +214,6 @@ public class DanmakuView extends View {
     }
 
     public void release() {
-        handler.removeCallbacks(ticker);
         active.clear();
         items.clear();
     }
@@ -217,6 +226,7 @@ public class DanmakuView extends View {
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
 
+        long pos = livePositionMs();
         float top = h * 0.055f;
         float avail = Math.max(laneHeight, h * (areaPct / 100f) - top);
         int wantLanes = Math.max(1, Math.min(MAX_LANES, (int) (avail / laneHeight)));
@@ -233,18 +243,19 @@ public class DanmakuView extends View {
         int guard = 0;
         while (cursor < items.size() && guard++ < 30) {
             Item it = items.get(cursor);
-            if (it.time > positionMs + 90L) break;
-            if (it.time < positionMs - 6000L) { cursor++; continue; }
+            if (it.time > pos + 90L) break;
+            if (it.time < pos - 2000L) { cursor++; continue; }
             float tw = textPaint.measureText(it.text);
-            int lane = pickLane(positionMs);
+            int lane = pickLane(pos);
             if (lane < 0) break;
             /* 同一轨道下一条要等上一条尾巴完全进屏并留出字距，否则密集弹幕会首尾贴在一起 */
-            float gap = Math.max(48f, textPx * 1.15f);
-            laneFreeAt[lane] = positionMs + (long) ((tw + gap) / speed) + 30L;
+            float gap = Math.max(68f, textPx * 1.45f);
+            laneFreeAt[lane] = pos + (long) ((tw + gap) / speed) + 50L;
             Active a = new Active();
             a.item = it;
             a.lane = lane;
             a.width = tw;
+            a.spawnPos = pos;
             active.add(a);
             cursor++;
         }
@@ -252,7 +263,7 @@ public class DanmakuView extends View {
         /* 2. 淘汰已经走完的 */
         for (int i = active.size() - 1; i >= 0; i--) {
             Active a = active.get(i);
-            float age = positionMs - a.item.time;
+            float age = pos - a.spawnPos;
             float x = w - age * speed;
             if (x + a.width < 0) active.remove(i);
         }
@@ -262,7 +273,7 @@ public class DanmakuView extends View {
         textPaint.setAlpha(a255);
         for (int i = 0; i < active.size(); i++) {
             Active a = active.get(i);
-            float age = positionMs - a.item.time;
+            float age = pos - a.spawnPos;
             if (age < 0) continue;
             float x = w - age * speed;
             if (x > w) continue;
@@ -270,11 +281,20 @@ public class DanmakuView extends View {
             textPaint.setColor(a.item.color);
             canvas.drawText(a.item.text, x, y, textPaint);
         }
+
+        /* 4. 跟随 vsync 请求下一帧；暂停/关闭后自然停止 */
+        if (playing && enabled) postInvalidateOnAnimation();
     }
 
     private int pickLane(long time) {
-        for (int i = 0; i < laneCount; i++) {
-            if (laneFreeAt[i] <= time) return i;
+        /* 轮转挑轨道：同屏稀疏时也铺开到不同行，不全都堆在最上面一行 */
+        int n = laneCount;
+        for (int k = 0; k < n; k++) {
+            int i = (laneCursor + k) % n;
+            if (laneFreeAt[i] <= time) {
+                laneCursor = (i + 1) % n;
+                return i;
+            }
         }
         return -1;
     }

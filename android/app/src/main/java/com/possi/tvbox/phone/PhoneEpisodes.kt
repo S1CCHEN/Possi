@@ -137,7 +137,7 @@ internal object PhoneEpisodes {
     /** 文件名里没有清晰度时按单集体积估算（动漫 / 剧集单集）：≥600MB≈4K，≥250MB≈1080P，≥80MB≈720P */
     private fun qualityFromSize(avgMb: Int?): String = when {
         avgMb == null || avgMb <= 0 -> ""
-        avgMb >= 600 -> "4K"
+        avgMb >= 600 -> "2160P"
         avgMb >= 250 -> "1080P"
         avgMb >= 80 -> "720P"
         else -> ""
@@ -153,7 +153,7 @@ internal object PhoneEpisodes {
         }
         return when {
             c2160 == 0 && c1080 == 0 -> ""
-            c2160 >= c1080 -> "4K"
+            c2160 >= c1080 -> "2160P"
             else -> "1080P"
         }
     }
@@ -246,14 +246,12 @@ internal object PhoneEpisodes {
             else -> ""
         }
 
+        /* 清晰度行只写纯分辨率（2160P / 1080P / 720P），REMUX / 蓝光 / HDR 全部放到下面的规格行，避免长串被截断 */
         val title = when {
-            is4k && remux -> "4K REMUX"
-            is4k && bluray -> "4K 蓝光"
-            is4k && (dv || hdr) -> "4K HDR"
-            is4k -> "4K"
+            is4k -> "2160P"
             is1080 -> "1080P"
             has("720p") -> "720P"
-            remux -> "REMUX"
+            remux -> "原盘"
             else -> "正片"
         }
         val tag = when {

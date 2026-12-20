@@ -247,7 +247,7 @@ private fun SheetScaffold(title: String, onClose: () -> Unit, content: @Composab
             ) {
                 GlassIconButton("back", 46.dp, 20.dp, onClick = onClose)
                 Spacer(Modifier.width(12.dp))
-                Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) { content() }
         }

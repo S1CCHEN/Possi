@@ -11,23 +11,29 @@ public final class NetdiskBrands {
     public static final class Brand {
         public final String key;
         public final String name;
+        public final String appName;   // 提示文案里的 App 名（UC浏览器 / 百度网盘 / 阿里云盘 …）
         public final String[] packages;
+        public final boolean browser;  // 浏览器类网盘（UC / 夸克）：App 自带登录态，直接用它打开扫码确认 URL 即可自动授权
+        public final String downloadUrl; // 本机没装这个网盘 App 时，卡片按钮跳转的下载页
 
-        public Brand(String key, String name, String[] packages) {
+        public Brand(String key, String name, String appName, String[] packages, boolean browser, String downloadUrl) {
             this.key = key;
             this.name = name;
+            this.appName = appName;
             this.packages = packages;
+            this.browser = browser;
+            this.downloadUrl = downloadUrl;
         }
     }
 
-    public static final Brand UC = new Brand("uc", "UC", new String[]{"com.UCMobile", "com.ucmobile", "com.ucmobile.lite"});
-    public static final Brand QUARK = new Brand("quark", "夸克", new String[]{"com.quark.browser"});
-    public static final Brand BAIDU = new Brand("baidu", "百度", new String[]{"com.baidu.netdisk"});
-    public static final Brand ALIYUN = new Brand("aliyun", "阿里", new String[]{"com.alicloud.databox"});
-    public static final Brand TIANYI = new Brand("tianyi", "天翼", new String[]{"com.ct.client", "com.chinatelecom.client.cloud"});
-    public static final Brand XUNLEI = new Brand("xunlei", "迅雷", new String[]{"com.xunlei.downloadprovider"});
-    public static final Brand PAN115 = new Brand("pan115", "115", new String[]{"com.115.personal"});
-    public static final Brand PAN123 = new Brand("pan123", "123", new String[]{"com.123pan"});
+    public static final Brand UC = new Brand("uc", "UC", "UC浏览器", new String[]{"com.UCMobile", "com.ucmobile", "com.ucmobile.lite"}, true, "https://www.uc.cn/");
+    public static final Brand QUARK = new Brand("quark", "夸克", "夸克", new String[]{"com.quark.browser"}, true, "https://quark.cn/");
+    public static final Brand BAIDU = new Brand("baidu", "百度", "百度网盘", new String[]{"com.baidu.netdisk"}, false, "https://pan.baidu.com/download");
+    public static final Brand ALIYUN = new Brand("aliyun", "阿里", "阿里云盘", new String[]{"com.alicloud.databox"}, false, "https://www.aliyundrive.com/download");
+    public static final Brand TIANYI = new Brand("tianyi", "天翼", "天翼云盘", new String[]{"com.ct.client", "com.chinatelecom.client.cloud"}, false, "https://cloud.189.cn/");
+    public static final Brand XUNLEI = new Brand("xunlei", "迅雷", "迅雷", new String[]{"com.xunlei.downloadprovider"}, false, "https://pan.xunlei.com/");
+    public static final Brand PAN115 = new Brand("pan115", "115", "115", new String[]{"com.115.personal"}, false, "https://115.com/");
+    public static final Brand PAN123 = new Brand("pan123", "123", "123云盘", new String[]{"com.123pan"}, false, "https://www.123pan.com/");
 
     private NetdiskBrands() {
     }
@@ -49,18 +55,18 @@ public final class NetdiskBrands {
         return null;
     }
 
-    /** 从扫码二维码 URL 的 host 推断网盘品牌（toast 文案还没到时兜底） */
+    /** 从扫码二维码 URL 的 host / 文本推断网盘品牌（提示 Toast 还没到时兜底） */
     public static Brand matchHost(String host) {
         if (host == null) return null;
         String h = host.toLowerCase(Locale.ROOT);
+        if (h.contains("aliyundrive") || h.contains("alipan") || h.contains("aliyun")) return ALIYUN;
         if (h.contains("quark")) return QUARK;
         if (h.contains("uc.cn") || h.contains("ucweb")) return UC;
         if (h.contains("baidu")) return BAIDU;
-        if (h.contains("aliyun") || h.contains("alipan")) return ALIYUN;
         if (h.contains("xunlei")) return XUNLEI;
         if (h.contains("115")) return PAN115;
-        if (h.contains("123pan")) return PAN123;
-        if (h.contains("189.cn") || h.contains("telecom")) return TIANYI;
+        if (h.contains("123pan") || h.contains("pan123") || h.contains("123684") || h.contains("123865") || h.contains("123912")) return PAN123;
+        if (h.contains("189.cn") || h.contains("telecom") || h.contains("ecloud")) return TIANYI;
         return null;
     }
 

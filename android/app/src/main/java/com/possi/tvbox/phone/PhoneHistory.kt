@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -261,8 +262,8 @@ internal fun HistoryScreen(
                 Spacer(Modifier.weight(1f))
                 Text("共 ${entries.size} 条", fontSize = 12.sp, color = InkFaint, modifier = Modifier.padding(end = 10.dp))
                 Row(
-                    modifier = Modifier.height(32.dp).glass(RoundedCornerShape(16.dp), CardFill, elevation = 2.dp)
-                        .clickable(onClick = onClear).padding(horizontal = 12.dp),
+                    modifier = Modifier.heightIn(min = 32.dp).glass(RoundedCornerShape(16.dp), CardFill, elevation = 2.dp)
+                        .clickable(onClick = onClear).padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PhoneIcon("trash", 13.dp, InkDim)

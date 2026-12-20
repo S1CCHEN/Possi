@@ -23,18 +23,14 @@ internal object PhoneLines {
 
     fun isSmartQuality(from: String): Boolean {
         val f = from.trim()
-        return f.contains("智") || f.contains("智能")
+        return f.contains("智") || f.contains("转码") || f.contains("秒播") || f.contains("直连")
     }
 
-    /** 过滤掉智能质量线路；若整份数据全是智能线路（极端情况），保留原列表避免详情变空 */
-    fun filterLines(lines: List<TvLine>): List<TvLine> {
-        if (lines.isEmpty()) return lines
-        val kept = lines.filter { ln ->
-            val label = ln.from.ifEmpty { ln.eps.firstOrNull()?.from.orEmpty() }
-            !isSmartQuality(label)
-        }
-        return if (kept.isNotEmpty()) kept else lines
-    }
+    /** 播放形态标注（版本票根 / 播放器线路 chip 用）：源站转码流 → 智能；网盘原始文件直链 → 原画 */
+    fun playMode(from: String): String = if (isSmartQuality(from)) "智能" else "原画"
+
+    /** 不再剔除智能线路：同一网盘的「原画 / 智能」都保留，详情页合并成一个网盘圆钮，在「版本」票根里按 原画 / 智能 分开列 */
+    fun filterLines(lines: List<TvLine>): List<TvLine> = lines
 }
 
 /**

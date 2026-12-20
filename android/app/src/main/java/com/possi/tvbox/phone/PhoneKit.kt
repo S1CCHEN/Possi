@@ -434,7 +434,9 @@ fun WebPoster(
     maxWidth: Int = 480,
     contentScale: ContentScale = ContentScale.Crop,
     hiRes: Boolean = false,
-    alts: List<Pair<String, String>> = emptyList()
+    alts: List<Pair<String, String>> = emptyList(),
+    onImageSize: ((Int, Int) -> Unit)? = null,
+    bg: Color? = null
 ) {
     /* 候选封面：主地址 + 同条目其它片源的封面。
        豆瓣图片默认给的是 270 宽的 s_ratio_poster：普通卡片升到 m（540），
@@ -476,7 +478,11 @@ fun WebPoster(
         }
         if (loaded != null) value = loaded
     }
-    Box(modifier.clip(RoundedCornerShape(radius)).background(if (phoneDark) Color(0xFF23252C) else Color(0xFFE2E2E6))) {
+    LaunchedEffect(bmp) {
+        val b = bmp
+        if (b != null && b.width > 0 && b.height > 0) onImageSize?.invoke(b.width, b.height)
+    }
+    Box(modifier.clip(RoundedCornerShape(radius)).background(bg ?: if (phoneDark) Color(0xFF23252C) else Color(0xFFE2E2E6))) {
         val it = bmp
         if (it != null) {
             Image(
@@ -526,9 +532,10 @@ fun PhoneIcon(
     kind: String,
     size: Dp = 24.dp,
     color: Color = Ink,
-    stroke: Float = 1.8f
+    stroke: Float = 1.8f,
+    modifier: Modifier = Modifier
 ) {
-    Canvas(Modifier.size(size)) {
+    Canvas(modifier.size(size)) {
         drawPhoneGlyph(kind, color, stroke)
     }
 }

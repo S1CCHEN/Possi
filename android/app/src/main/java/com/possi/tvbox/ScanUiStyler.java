@@ -1,7 +1,9 @@
 package com.possi.tvbox;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ComponentName;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
@@ -12,9 +14,12 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -31,6 +36,7 @@ import com.google.zxing.MultiFormatReader;
 import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 
+import java.io.OutputStream;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -78,6 +84,7 @@ public final class ScanUiStyler {
     private static String tokenQrTip = "";
 
     private static volatile String curQrUrl = "";
+    private static volatile Bitmap curQrBmp;
     private static volatile int qrGen = 0;
     private static volatile boolean launchedAuth = false;
     private static volatile int autoAuthGen = -1;
@@ -195,6 +202,7 @@ public final class ScanUiStyler {
         tokenQrMode = false;
         tokenQrTip = "";
         curQrUrl = "";
+        curQrBmp = null;
         launchedAuth = false;
         provider = "";
         qrGen++;
@@ -329,6 +337,7 @@ public final class ScanUiStyler {
             tokenQrMode = isTokenQrText(origText);
             tokenQrTip = origText == null ? "" : origText.trim();
             curQrUrl = "";
+            curQrBmp = qr;
             launchedAuth = false;
             curPal = pal();
             injectCard(box, orig, qr);
@@ -350,6 +359,7 @@ public final class ScanUiStyler {
                 }
                 if (mine != null) mine.setImageBitmap(fresh);
                 curQrUrl = "";
+                curQrBmp = fresh;
                 final int gen = ++qrGen;
                 decodeQrAsync(fresh, gen);
             }
@@ -401,14 +411,23 @@ public final class ScanUiStyler {
         }
         String p = provider == null ? "" : provider.trim();
         NetdiskBrands.Brand brand = resolveBrand(card.getContext(), p);
-        String showProvider = !p.isEmpty() ? p : (brand != null ? brand.name : "");
+        String showProvider = !p.isEmpty() ? p : (brand != null ? brand.appName : "");
+        boolean installed = brand != null && isInstalled(card.getContext(), brand);
+        boolean canAuth = brand != null && !curQrUrl.isEmpty() && installed;
         if (tvTitle instanceof TextView) {
-            ((TextView) tvTitle).setText(showProvider.isEmpty() ? "扫码登录网盘" : ("使用" + showProvider + "扫码登录"));
+            String t;
+            if (brand != null && !installed) t = "登录「" + brand.appName + "」";
+            else if (!showProvider.isEmpty()) t = "使用" + showProvider + "扫码登录";
+            else t = "扫码登录网盘";
+            ((TextView) tvTitle).setText(t);
         }
-        boolean canAuth = brand != null && !curQrUrl.isEmpty() && findLocalAuthTarget(card.getContext(), brand, curQrUrl) != null;
         if (tvSub instanceof TextView) {
-            if (canAuth) {
-                ((TextView) tvSub).setText("点击下方按钮由本机「" + brand.name + "」直接授权，也可扫码");
+            if (brand != null && !installed) {
+                ((TextView) tvSub).setText("本机未安装「" + brand.appName + "」App，安装后即可一键授权");
+            } else if (canAuth) {
+                ((TextView) tvSub).setText(brand.browser
+                        ? "点击下方按钮交由本机「" + brand.appName + "」自动确认授权"
+                        : "点击下方按钮由本机「" + brand.appName + "」识别二维码并确认授权");
             } else {
                 ((TextView) tvSub).setText(showProvider.isEmpty()
                         ? "用手机扫一扫，完成后自动播放"
@@ -420,8 +439,12 @@ public final class ScanUiStyler {
             if (canAuth) {
                 btn.setVisibility(View.VISIBLE);
                 btn.setText(launchedAuth
-                        ? ("已打开「" + brand.name + "」，确认登录后返回")
-                        : ("用本机「" + brand.name + "」直接授权"));
+                        ? ("已打开「" + brand.appName + "」，确认后返回")
+                        : ("用本机「" + brand.appName + "」一键授权"));
+            } else if (brand != null && !installed && brand.downloadUrl != null && !brand.downloadUrl.isEmpty()) {
+                /* 没装对应网盘 App：给一个去安装的入口，装完回来就是一键授权 */
+                btn.setVisibility(View.VISIBLE);
+                btn.setText("安装「" + brand.appName + "」App");
             } else {
                 btn.setVisibility(View.GONE);
             }
@@ -436,17 +459,67 @@ public final class ScanUiStyler {
         if (b != null) return b;
         if (!curQrUrl.isEmpty()) {
             try {
-                String host = Uri.parse(curQrUrl).getHost();
-                b = NetdiskBrands.matchHost(host);
+                b = NetdiskBrands.matchHost(Uri.parse(curQrUrl).getHost());
                 if (b != null) return b;
             } catch (Throwable ignored) {
             }
+            /* 整个 URL 文本里带网盘标识（如 /apps/xxx/scan_confirm?…uc…）也认 */
+            b = NetdiskBrands.matchHost(curQrUrl);
+            if (b != null) return b;
         }
         return null;
     }
 
-    private static ComponentName findLocalAuthTarget(Context ctx, NetdiskBrands.Brand brand, String url) {
-        if (ctx == null || brand == null || brand.packages == null || url == null || url.isEmpty()) return null;
+    /**
+     * 拉起本机网盘 App 完成授权：
+     *  1) 浏览器类（UC / 夸克）→ 直接用 App 打开扫码确认 URL，App 自带登录态，确认页自动通过；
+     *  2) 原生网盘 App（百度网盘 / 阿里云盘 / 天翼 / 迅雷 …）→ 把二维码图片通过 ACTION_SEND 交给
+     *     App 的「识图扫码」页（如百度网盘 NetdiskOpenImage2ScanActivity），App 自己识别二维码后弹确认登录；
+     *  3) 没有识图入口再退回 URL VIEW（App 注册过的域名）→ 启动页兜底。
+     */
+    private static Intent buildAuthIntent(Context ctx, NetdiskBrands.Brand brand, String url) {
+        if (ctx == null || brand == null || url == null || url.isEmpty()) return null;
+        if (brand.browser) {
+            ComponentName comp = findBrowserViewTarget(ctx, brand, url);
+            if (comp != null) {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                i.setComponent(comp);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                return i;
+            }
+        }
+        Intent img = buildQrImageSendIntent(ctx, brand);
+        if (img != null) return img;
+        try {
+            Intent probe = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            List<ResolveInfo> ris = ctx.getPackageManager().queryIntentActivities(probe, 0);
+            if (ris != null) {
+                for (String pkg : brand.packages) {
+                    for (ResolveInfo ri : ris) {
+                        if (ri.activityInfo != null && pkg.equals(ri.activityInfo.packageName)) {
+                            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                            i.setComponent(new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name));
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            return i;
+                        }
+                    }
+                }
+            }
+            for (String pkg : brand.packages) {
+                if (!isInstalled(ctx, pkg)) continue;
+                Intent li = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+                if (li != null) {
+                    li.setData(Uri.parse(url));
+                    li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    return li;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static ComponentName findBrowserViewTarget(Context ctx, NetdiskBrands.Brand brand, String url) {
         try {
             Intent probe = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             List<ResolveInfo> ris = ctx.getPackageManager().queryIntentActivities(probe, 0);
@@ -459,19 +532,90 @@ public final class ScanUiStyler {
                     }
                 }
             }
-            /* 夸克等 App 不声明通用 http 的隐式 VIEW（查不到 ResolveInfo），
-               但本机已安装且主 Activity 能接收 VIEW + URL：直接按组件拉起 */
+            /* 夸克等不声明通用 http 隐式 VIEW（查不到 ResolveInfo），按已知浏览器主入口拉起 */
             for (String pkg : brand.packages) {
                 if (!isInstalled(ctx, pkg)) continue;
-                if ("com.quark.browser".equals(pkg)) {
-                    return new ComponentName(pkg, "com.ucpro.MainActivity");
-                }
+                if ("com.quark.browser".equals(pkg)) return new ComponentName(pkg, "com.ucpro.MainActivity");
                 Intent li = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
                 if (li != null && li.getComponent() != null) return li.getComponent();
             }
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /** 把二维码图片交给网盘 App 的识图扫码 Activity（ACTION_SEND image/*），App 识别后直接弹确认授权 */
+    private static Intent buildQrImageSendIntent(Context ctx, NetdiskBrands.Brand brand) {
+        Bitmap bmp = curQrBmp;
+        if (ctx == null || brand == null || bmp == null) return null;
+        try {
+            Intent q = new Intent(Intent.ACTION_SEND);
+            q.setType("image/*");
+            List<ResolveInfo> ris = ctx.getPackageManager().queryIntentActivities(q, 0);
+            if (ris == null) return null;
+            ResolveInfo best = null;
+            for (ResolveInfo ri : ris) {
+                if (ri.activityInfo == null) continue;
+                boolean pkgOk = false;
+                for (String pkg : brand.packages) {
+                    if (pkg.equals(ri.activityInfo.packageName)) { pkgOk = true; break; }
+                }
+                if (!pkgOk) continue;
+                String an = ri.activityInfo.name.toLowerCase(java.util.Locale.ROOT);
+                boolean nice = an.contains("scan") || an.contains("image2scan") || an.contains("qr");
+                if (best == null || nice) best = ri;
+                if (nice) break;
+            }
+            if (best == null) return null;
+            Uri uri = saveQrToMediaStore(ctx, bmp);
+            if (uri == null) return null;
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("image/png");
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.setClipData(ClipData.newRawUri("qr", uri));
+            i.setComponent(new ComponentName(best.activityInfo.packageName, best.activityInfo.name));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            Log.i(TAG, "qr image -> " + best.activityInfo.name);
+            return i;
+        } catch (Throwable t) {
+            Log.w(TAG, "qr send intent: " + t);
+            return null;
+        }
+    }
+
+    /** 把当前二维码落到相册（Pictures/Possi），供网盘 App 的识图扫码页读取；先清掉上一张 */
+    private static Uri saveQrToMediaStore(Context ctx, Bitmap bmp) {
+        try {
+            if (Build.VERSION.SDK_INT < 29) return null;
+            android.content.ContentResolver cr = ctx.getContentResolver();
+            try {
+                cr.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        MediaStore.Images.Media.DISPLAY_NAME + " LIKE ?", new String[]{"possi_qr_%"});
+            } catch (Throwable ignored) {
+            }
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, "possi_qr_" + System.currentTimeMillis() + ".png");
+            v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Possi");
+            Uri uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) return null;
+            OutputStream os = cr.openOutputStream(uri);
+            if (os == null) return null;
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
+            os.close();
+            return uri;
+        } catch (Throwable t) {
+            Log.w(TAG, "saveQr: " + t);
+            return null;
+        }
+    }
+
+    private static boolean isInstalled(Context ctx, NetdiskBrands.Brand brand) {
+        if (ctx == null || brand == null || brand.packages == null) return false;
+        for (String pkg : brand.packages) {
+            if (isInstalled(ctx, pkg)) return true;
+        }
+        return false;
     }
 
     private static boolean isInstalled(Context ctx, String pkg) {
@@ -486,27 +630,43 @@ public final class ScanUiStyler {
     private static void launchLocalAuth(View card) {
         Activity a = ACT != null ? ACT.get() : null;
         if (a == null || curQrUrl.isEmpty()) return;
-        NetdiskBrands.Brand brand = resolveBrand(card.getContext(), provider == null ? "" : provider);
-        if (brand == null) return;
-        ComponentName comp = findLocalAuthTarget(card.getContext(), brand, curQrUrl);
-        if (comp == null) {
-            PossiToast.show(a, "未检测到可用的「" + brand.name + "」App");
+        Context ctx = card.getContext();
+        NetdiskBrands.Brand brand = resolveBrand(ctx, provider == null ? "" : provider);
+        if (brand == null) {
+            PossiToast.show(a, "未识别到对应的网盘 App");
+            return;
+        }
+        if (!isInstalled(ctx, brand)) {
+            try {
+                if (brand.downloadUrl != null && !brand.downloadUrl.isEmpty()) {
+                    Intent dl = new Intent(Intent.ACTION_VIEW, Uri.parse(brand.downloadUrl));
+                    dl.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    a.startActivity(dl);
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+            PossiToast.show(a, "本机未安装「" + brand.appName + "」App，安装后即可一键授权");
+            updateCardTexts(card);
+            return;
+        }
+        Intent i = buildAuthIntent(ctx, brand, curQrUrl);
+        if (i == null) {
+            PossiToast.show(a, "未找到「" + brand.appName + "」的授权入口");
             return;
         }
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(curQrUrl));
-            i.setComponent(comp);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             a.startActivity(i);
-            Log.i(TAG, "launched auth: " + brand.name + " -> " + comp.flattenToShortString());
+            Log.i(TAG, "launched auth: " + brand.name + " -> "
+                    + (i.getComponent() != null ? i.getComponent().flattenToShortString() : String.valueOf(i.getData())));
             launchedAuth = true;
             View hint = boxFindTag(card, TAG_HINT);
             if (hint instanceof TextView) {
-                ((TextView) hint).setText("已打开「" + brand.name + "」，确认登录后返回即可自动播放");
+                ((TextView) hint).setText("已打开「" + brand.appName + "」，确认授权后返回即可自动播放");
             }
             updateCardTexts(card);
         } catch (Throwable t) {
-            PossiToast.show(a, "打开「" + brand.name + "」失败");
+            PossiToast.show(a, "打开「" + brand.appName + "」失败");
         }
     }
 
@@ -522,23 +682,28 @@ public final class ScanUiStyler {
                     public void run() {
                         if (gen != qrGen) return;
                         curQrUrl = url;
+                        curQrBmp = bmp;
                         Log.i(TAG, "qr decoded: " + url);
                         View card = curCard != null ? curCard.get() : null;
                         if (card != null) {
                             updateCardTexts(card);
                             if (!launchedAuth && autoAuthGen != gen) {
                                 autoAuthGen = gen;
-                                /* 二维码解出且识别到本机网盘 App：自动拉起其确认登录页 */
+                                /* 二维码解出且本机装了对应网盘 App：自动拉起授权（浏览器类直接确认 / 原生 App 识图扫码） */
                                 H.postDelayed(new Runnable() {
                                     @Override
                                     public void run() {
                                         if (gen != qrGen || launchedAuth) return;
                                         View c = curCard != null ? curCard.get() : null;
                                         if (c == null) return;
-                                        NetdiskBrands.Brand brand = resolveBrand(c.getContext(), provider == null ? "" : provider);
-                                        if (brand != null && findLocalAuthTarget(c.getContext(), brand, curQrUrl) != null) {
+                                        Context cx = c.getContext();
+                                        NetdiskBrands.Brand brand = resolveBrand(cx, provider == null ? "" : provider);
+                                        if (brand != null && isInstalled(cx, brand) && buildAuthIntent(cx, brand, curQrUrl) != null) {
                                             Log.i(TAG, "auto launch auth: " + brand.name + " " + curQrUrl);
                                             launchLocalAuth(c);
+                                        } else if (brand != null && !isInstalled(cx, brand)) {
+                                            Log.i(TAG, "auto launch skip, not installed: " + brand.appName);
+                                            updateCardTexts(c);
                                         }
                                     }
                                 }, 450L);

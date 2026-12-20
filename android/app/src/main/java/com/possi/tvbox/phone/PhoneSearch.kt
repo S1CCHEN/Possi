@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
@@ -507,8 +508,8 @@ internal fun SearchScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Text("${rest.size} 部", fontSize = 12.sp, color = InkFaint, modifier = Modifier.weight(1f))
                                         Row(
-                                            modifier = Modifier.height(36.dp).glass(RoundedCornerShape(18.dp), CardFill, elevation = 6.dp)
-                                                .clickable { wallOpen = true }.padding(horizontal = 14.dp),
+                                            modifier = Modifier.heightIn(min = 36.dp).glass(RoundedCornerShape(18.dp), CardFill, elevation = 6.dp)
+                                                .clickable { wallOpen = true }.padding(horizontal = 14.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("全部", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -527,8 +528,8 @@ internal fun SearchScreen(
                                         Spacer(Modifier.width(8.dp))
                                         Text("0 部", fontSize = 12.sp, color = InkFaint, modifier = Modifier.weight(1f))
                                         Row(
-                                            modifier = Modifier.height(36.dp).glass(RoundedCornerShape(18.dp), CardFill, elevation = 6.dp)
-                                                .clickable { wallOpen = true }.padding(horizontal = 14.dp),
+                                            modifier = Modifier.heightIn(min = 36.dp).glass(RoundedCornerShape(18.dp), CardFill, elevation = 6.dp)
+                                                .clickable { wallOpen = true }.padding(horizontal = 14.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("全部", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -547,9 +548,9 @@ internal fun SearchScreen(
                                         Text("当前筛选无结果", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
                                         Spacer(Modifier.height(10.dp))
                                         Box(
-                                            modifier = Modifier.height(42.dp).glass(RoundedCornerShape(21.dp), CardFill, elevation = 4.dp)
+                                            modifier = Modifier.heightIn(min = 42.dp).glass(RoundedCornerShape(21.dp), CardFill, elevation = 4.dp)
                                                 .clickable { typeFilter = "全部"; sourceFilter = "全部"; sort = SORTS[0] }
-                                                .padding(horizontal = 18.dp),
+                                                .padding(horizontal = 18.dp, vertical = 6.dp),
                                             contentAlignment = Alignment.Center
                                         ) { Text("清除筛选", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink) }
                                     }
@@ -558,27 +559,30 @@ internal fun SearchScreen(
                         }
 
                         // ---------- 底栏三件套：筛选 · 排序胶囊 · 回顶 ----------
+                        /* 与首页底栏对齐：navigationBarsPadding + bottom 4dp（原来只有 bottom 16dp、没吃手势条 inset，
+                           在全面屏上会贴着/压到手势条，比首页底栏低约 12dp） */
                         Row(
                             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                .navigationBarsPadding()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             GlassIconButton("sliders", 52.dp, 22.dp, haze = haze, onClick = { filterOpen = true })
                             Row(
-                                modifier = Modifier.weight(1f).height(52.dp)
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                                     .glass(RoundedCornerShape(26.dp), CardFill, elevation = 14.dp, haze = haze)
                                     .clickable {
                                         val i = SORTS.indexOf(sort)
                                         sort = SORTS[(i + 1) % SORTS.size]
                                         scope.launch { gridState.animateScrollToItem(0) }
                                     }
-                                    .padding(start = 20.dp, end = 16.dp),
+                                    .padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("$sort · ${list.size} 部", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
-                                    Text("点按切换", fontSize = 10.5.sp, color = InkFaint)
+                                    Text("$sort · ${list.size} 部", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("点按切换", fontSize = 10.5.sp, color = InkFaint, maxLines = 1)
                                 }
                                 PhoneIcon("sort", 20.dp, Ink)
                             }
@@ -596,7 +600,7 @@ internal fun SearchScreen(
             GlassIconButton("back", 46.dp, 20.dp, onClick = onClose, haze = haze)
             Spacer(Modifier.width(9.dp))
             Row(
-                modifier = Modifier.weight(1f).height(46.dp)
+                modifier = Modifier.weight(1f).heightIn(min = 46.dp)
                     .glass(RoundedCornerShape(23.dp), CardFill, elevation = 8.dp, haze = haze)
                     .padding(start = 14.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -604,7 +608,7 @@ internal fun SearchScreen(
                 PhoneIcon("search", 18.dp, InkDim)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (field.text.isEmpty()) Text("搜索影片、剧集、演员", color = InkFaint, fontSize = 15.sp)
+                    if (field.text.isEmpty()) Text("搜索影片、剧集、演员", color = InkFaint, fontSize = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     BasicTextField(
                         value = field,
                         onValueChange = { v -> field = v; composing = v.composition != null },
@@ -809,7 +813,7 @@ private fun BestMatchCard(
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(
-                    modifier = Modifier.height(24.dp).clip(RoundedCornerShape(12.dp)).background(Accent).padding(horizontal = 10.dp),
+                    modifier = Modifier.heightIn(min = 24.dp).clip(RoundedCornerShape(12.dp)).background(Accent).padding(horizontal = 10.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PhoneIcon("spark", 11.dp, OnAccent)
@@ -847,11 +851,11 @@ private fun BestMatchCard(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
                     .clip(RoundedCornerShape(26.dp))
                     .background(Accent)
                     .clickable(onClick = onPlay)
-                    .padding(horizontal = 7.dp),
+                    .padding(horizontal = 7.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(38.dp).clip(CircleShape).background(OnAccent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
@@ -966,17 +970,18 @@ private fun FilterSheet(
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
-                    modifier = Modifier.height(52.dp).glass(RoundedCornerShape(26.dp), CardFill, elevation = 6.dp)
+                    modifier = Modifier.heightIn(min = 52.dp).glass(RoundedCornerShape(26.dp), CardFill, elevation = 6.dp)
                         .clickable { tSort = SORTS[0]; tType = "全部"; tSource = "全部" }
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) { Text("重置", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink) }
                 Row(
-                    modifier = Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(Accent)
-                        .clickable { onApply(tSort, tType, tSource) },
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(Accent)
+                        .clickable { onApply(tSort, tType, tSource) }
+                        .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
                 ) {
-                    Text("查看 ${countFor(tSort, tType, tSource)} 个结果", fontSize = 15.5.sp, fontWeight = FontWeight.ExtraBold, color = OnAccent)
+                    Text("查看 ${countFor(tSort, tType, tSource)} 个结果", fontSize = 15.5.sp, fontWeight = FontWeight.ExtraBold, color = OnAccent, maxLines = 1)
                 }
             }
         }
