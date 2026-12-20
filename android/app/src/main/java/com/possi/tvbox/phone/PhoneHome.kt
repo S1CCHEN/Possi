@@ -231,14 +231,15 @@ internal fun PossiTopBar(
     }
 }
 
-/** 底部悬浮导航：历史播放圆钮 60 ｜ 主页·直播 托盘（自适应宽度，默认 192×60）｜ 搜索圆钮 60
- *  与顶栏 PossiTopBar 同一套边距（左右各 16dp）：任意系统「显示大小」/ 字体缩放下，左右两枚圆钮始终贴住屏幕两侧 16dp 边距，不会被挤窄 */
+/** 底部悬浮导航：历史播放圆钮 60 ｜ 主页·直播 托盘（固定 192×60，不拉伸）｜ 搜索圆钮 60
+ *  与顶栏 PossiTopBar 同一套边距（左右各 16dp）：任意系统「显示大小」/ 字体缩放下，左右两枚圆钮始终贴住屏幕两侧 16dp 边距，
+ *  中间托盘保持 192dp 固定宽度居中，多出来的宽度只均分到两侧空隙（默认 366dp 屏宽下两侧各 11dp，与旧版完全一致） */
 @Composable
 internal fun HomeDock(tab: String, haze: dev.chrisbanes.haze.HazeState? = null, onTab: (String) -> Unit, onSearch: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         val historyOn = tab == "history"
         /* 左下圆钮：历史播放 */
@@ -250,10 +251,10 @@ internal fun HomeDock(tab: String, haze: dev.chrisbanes.haze.HazeState? = null, 
             contentAlignment = Alignment.Center
         ) { PhoneIcon("history", 26.dp, if (historyOn) Ink else InkDim) }
 
-        /* 中间长胶囊：左 主页 · 右 直播（weight 吃掉两侧圆钮之外的剩余宽度，默认屏宽下仍是 192dp） */
+        /* 中间长胶囊：左 主页 · 右 直播（固定 192dp 宽，不随屏宽拉伸） */
         Row(
             modifier = Modifier
-                .weight(1f)
+                .width(192.dp)
                 .height(60.dp)
                 .glass(RoundedCornerShape(30.dp), CardFill, haze = haze)
                 .padding(5.dp),
