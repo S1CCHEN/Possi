@@ -1388,6 +1388,18 @@ private fun UpdatePanel(onClose: () -> Unit, onToast: (String) -> Unit) {
                         Text(msg, fontSize = 12.sp, color = InkDim, lineHeight = 17.sp,
                             modifier = Modifier.padding(start = 4.dp, top = 8.dp))
                     }
+                    if (msg.startsWith("下载失败") && assetUrl.isNotEmpty()) {
+                        Text(
+                            "用浏览器下载安装包",
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                            modifier = Modifier.padding(start = 4.dp, top = 6.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    if (!PhoneUpdater.openUrl(ctx, PhoneUpdater.browserUrl(assetUrl))) onToast("无法打开浏览器")
+                                }
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                 }
             }

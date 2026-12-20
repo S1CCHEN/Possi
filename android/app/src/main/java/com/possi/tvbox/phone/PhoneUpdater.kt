@@ -3,9 +3,11 @@ package com.possi.tvbox.phone
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Base64
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,46 +21,69 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Collections
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * 手机版应用内更新：从 GitHub Release 下载手机 arm64 APK，并调起系统安装器。
+ * 手机版应用内更新：多源选择 + 分片并发下载手机 arm64 APK，并调起系统安装器。
  *
- * 下载策略（多源并发）：
- *  1. 先探测释放地址：跟随 302 拿到 objects.githubusercontent.com 的最终签名地址、总大小、是否支持 Range；
- *  2. 支持 Range 时按 6 个分片并发拉取（多连接并行，避免单连接被 CDN 限速到几十 KB/s），
- *     每片失败自动重试 3 次，任一分片最终失败则清掉 .part 回退单流；
- *  3. 不支持 Range / 文件太小 / 分片失败 → 回退原来的单连接流式下载。
- * 下载源只允许 GitHub 域名（含跳转后的 objects.githubusercontent.com），进度回到 Compose 主线程。
+ * 解决国内直连 GitHub Release CDN（release-assets.githubusercontent.com）经常 DNS 解析失败 / 只有几十 KB 的问题：
+ *  1. 候选源 = 多个 GitHub 镜像（按实测速度排序）+ GitHub 官方直连，所有源并发探测（各读 128KB 测真实速度，最多 3 秒）；
+ *  2. 选吞吐最快的可用源；支持 Range 时用 6 路 Range 分片并发写 .part（每片独立计数，重试清零不虚增进度），
+ *     每片失败重试，仍失败则换下一个源重来（不跨源拼接，避免坏源污染）；
+ *  3. 完成后校验：文件长度必须等于总大小 + APK 签名必须与当前已安装 App 一致（镜像站无法塞包）；
+ *  4. 单个源失败自动依次回退其余源；全部失败才报错（更新页提供「用浏览器下载」兜底）。
+ * 进度按真实已写字节统计，永远不会超过总大小。
  */
 internal object PhoneUpdater {
     private const val DIR = "update"
     private const val APK = "possi-update.apk"
     private const val PART = "possi-update.apk.part"
 
-    /** 并发分片数：手机网络下 6 路足够把单连接限速吃满，又不至于被 CDN 判成滥用 */
+    /** 并发分片数 */
     private const val PARALLEL = 6
-    /** 小于 2MB 的包不值得分片 */
-    private const val MIN_PARALLEL = 2L * 1024 * 1024
-    /** 每片最小 512KB，避免小包切出一堆碎片 */
-    private const val MIN_SEG = 512L * 1024
+    /** 小于 1MB 的包不值得分片 */
+    private const val MIN_PARALLEL = 1L * 1024 * 1024
+    /** 每片最小 256KB */
+    private const val MIN_SEG = 256L * 1024
+    /** 探针读取字节数 */
+    private const val PROBE_BYTES = 128 * 1024
+
+    /** GitHub 镜像前缀（按实测速度排序，镜像 URL = 前缀 + 原始 GitHub 链接） */
+    private val MIRRORS = listOf(
+        "https://hk.gh-proxy.org/",
+        "https://hk.gh-proxy.com/",
+        "https://gh-proxy.org/",
+        "https://ghfast.top/",
+        "https://gh-proxy.com/"
+    )
+    private val MIRROR_HOSTS = setOf(
+        "hk.gh-proxy.org", "hk.gh-proxy.com", "gh-proxy.org", "ghfast.top", "gh-proxy.com"
+    )
 
     fun apkFile(c: Context): File = File(File(c.cacheDir, DIR), APK)
 
     fun hasApk(c: Context): Boolean = apkFile(c).let { it.isFile && it.length() > 1024L * 1024L }
 
+    /** 浏览器兜底下载链接（走最快的镜像） */
+    fun browserUrl(orig: String): String =
+        if (orig.startsWith("https://github.com/")) MIRRORS[0] + orig else orig
+
     private fun hostOk(u: URL): Boolean {
         if (!"https".equals(u.protocol, ignoreCase = true)) return false
         val h = (u.host ?: "").lowercase(Locale.ROOT)
-        return h == "github.com" || h == "api.github.com" || h.endsWith(".githubusercontent.com")
+        return h == "github.com" || h == "api.github.com" || h.endsWith(".githubusercontent.com") || MIRROR_HOSTS.contains(h)
     }
 
-    private fun open(u: URL, range: String? = null): HttpURLConnection =
+    private fun open(u: URL, range: String? = null, readMs: Int = 20000): HttpURLConnection =
         (u.openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = false
-            connectTimeout = 15000
-            readTimeout = 30000
+            connectTimeout = 7000
+            readTimeout = readMs
             setRequestProperty("User-Agent", "Possi-Phone-Updater")
             setRequestProperty("Accept", "application/octet-stream")
             /* 二进制包不做压缩协商，Content-Length / Range 才能和实际字节数对上 */
@@ -66,13 +91,13 @@ internal object PhoneUpdater {
             if (range != null) setRequestProperty("Range", range)
         }
 
-    /** 跟随跳转（最多 6 跳），拿到最终地址；每一跳都校验 GitHub 域名。 */
-    private fun resolveUrl(url: String, range: String? = null): Pair<String, HttpURLConnection> {
+    /** 跟随跳转（最多 6 跳），每一跳都校验允许的主机；返回最终 URL 与已拿到的连接。 */
+    private fun resolve(url: String, range: String?, readMs: Int = 20000): Pair<String, HttpURLConnection> {
         var cur = url
         for (hop in 0 until 6) {
             val u = URL(cur)
             if (!hostOk(u)) throw Exception("下载地址不受信任")
-            val c = open(u, range)
+            val c = open(u, range, readMs)
             val code = c.responseCode
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                 val loc = c.getHeaderField("Location")
@@ -86,26 +111,78 @@ internal object PhoneUpdater {
         throw Exception("跳转次数过多")
     }
 
-    private class Probe(val url: String, val total: Long, val ranged: Boolean)
+    private class Src(val url: String, val finalUrl: String, val total: Long, val ranged: Boolean, val speed: Long)
 
-    /** 用 Range: bytes=0-0 探测最终地址、总大小与是否支持分片。 */
-    private fun probe(url: String): Probe {
-        val (finalUrl, c) = resolveUrl(url, "bytes=0-0")
+    /** 探测单个源：读最多 128KB（最多 3 秒）测吞吐，返回 null 表示不可用。 */
+    private fun probe(cand: String): Src? {
+        val t0 = System.nanoTime()
         try {
-            val code = c.responseCode
-            val cr = c.getHeaderField("Content-Range")
-            val len = c.contentLengthLong
-            if (code == 206 && cr != null && cr.contains("/")) {
-                val total = cr.substringAfterLast("/").trim().toLongOrNull() ?: -1L
-                if (total > 0) return Probe(finalUrl, total, true)
+            val (finalUrl, c) = resolve(cand, "bytes=0-${PROBE_BYTES - 1}", 6000)
+            try {
+                val code = c.responseCode
+                if (code != 206 && code != 200) return null
+                val cr = c.getHeaderField("Content-Range")
+                val total: Long
+                val ranged: Boolean
+                if (code == 206 && cr != null && cr.contains("/")) {
+                    total = cr.substringAfterLast("/").trim().toLongOrNull() ?: -1L
+                    ranged = total > 0
+                } else {
+                    total = c.contentLengthLong
+                    ranged = false
+                }
+                var got = 0L
+                try {
+                    c.inputStream.use { inp ->
+                        val buf = ByteArray(16384)
+                        while (got < PROBE_BYTES) {
+                            val want = minOf(buf.size.toLong(), PROBE_BYTES - got).toInt()
+                            val n = inp.read(buf, 0, want)
+                            if (n < 0) break
+                            got += n
+                            if (System.nanoTime() - t0 > 3_000_000_000L) break
+                        }
+                    }
+                } catch (_: Throwable) {
+                    /* 读超时也按已读字节算速度 */
+                }
+                if (got < 8192) return null
+                val ms = maxOf(1L, (System.nanoTime() - t0) / 1_000_000L)
+                return Src(cand, finalUrl, total, ranged, got * 1000L / ms)
+            } finally {
+                runCatching { c.disconnect() }
             }
-            return Probe(finalUrl, if (code == 200) len else -1L, false)
-        } finally {
-            runCatching { c.disconnect() }
+        } catch (_: Throwable) {
+            return null
         }
     }
 
-    /** 下载到 cacheDir/update/possi-update.apk（先写 .part 再重命名）。 */
+    /** 所有候选源并发探测，按实测速度从快到慢返回可用源。 */
+    private fun pickSources(orig: String): List<Src> {
+        val cands = ArrayList<String>()
+        for (m in MIRRORS) cands.add(m + orig)
+        cands.add(orig)
+        val pool = Executors.newFixedThreadPool(cands.size)
+        val results: MutableList<Src> = Collections.synchronizedList(ArrayList())
+        val latch = CountDownLatch(cands.size)
+        for (c in cands) {
+            pool.execute {
+                try {
+                    probe(c)?.let { results.add(it) }
+                } finally {
+                    latch.countDown()
+                }
+            }
+        }
+        try {
+            latch.await(7500, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+        }
+        runCatching { pool.shutdownNow() }
+        return synchronized(results) { results.sortedByDescending { it.speed } }
+    }
+
+    /** 下载到 cacheDir/update/possi-update.apk（先写 .part，校验通过再重命名）。 */
     suspend fun download(ctx: Context, url: String, onProgress: suspend (Long, Long) -> Unit): Result<File> =
         withContext(Dispatchers.IO) {
             val app = ctx.applicationContext
@@ -115,44 +192,57 @@ internal object PhoneUpdater {
             val apk = File(dir, APK)
             if (part.exists()) part.delete()
             try {
-                if (apk.exists()) apk.delete()
-                val pr = probe(url)
-                var total = pr.total
-                if (pr.ranged && pr.total >= MIN_PARALLEL) {
+                val sources = pickSources(url)
+                if (sources.isEmpty()) throw Exception("所有下载源均连接失败，请检查网络")
+                var lastErr: Throwable? = null
+                for (src in sources) {
                     try {
-                        parallelDownload(pr.url, pr.total, part, onProgress)
-                        if (part.length() < 1024L * 1024L) throw Exception("下载的安装包不完整")
+                        if (part.exists()) part.delete()
+                        val total = src.total
+                        if (src.ranged && total >= MIN_PARALLEL) {
+                            try {
+                                parallelDownload(src, part, onProgress)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Throwable) {
+                                /* 并行失败：清掉残片，换同一源单流再试 */
+                                runCatching { if (part.exists()) part.delete() }
+                                singleDownload(src.finalUrl, total, part, onProgress)
+                            }
+                        } else {
+                            singleDownload(src.finalUrl, total, part, onProgress)
+                        }
+                        val len = part.length()
+                        if (len < 1024L * 1024L) throw Exception("安装包不完整")
+                        if (total > 0 && len != total) throw Exception("安装包大小不一致（$len/$total）")
+                        if (!sameSignature(app, part)) throw Exception("安装包签名校验失败，已拒绝该下载源")
+                        if (apk.exists()) apk.delete()
                         if (!part.renameTo(apk)) throw Exception("保存安装包失败")
-                        withContext(Dispatchers.Main.immediate) { onProgress(pr.total, pr.total) }
+                        val done = len
+                        withContext(Dispatchers.Main.immediate) { onProgress(done, if (total > 0) total else done) }
                         return@withContext Result.success(apk)
                     } catch (e: Throwable) {
                         if (e is CancellationException) throw e
-                        /* 分片失败：清掉残片，回退单流再试一次 */
+                        lastErr = e
                         runCatching { if (part.exists()) part.delete() }
                     }
                 }
-                singleDownload(pr.url, total, part, onProgress)
-                if (part.length() < 1024L * 1024L) throw Exception("下载的安装包不完整")
-                if (apk.exists()) apk.delete()
-                if (!part.renameTo(apk)) throw Exception("保存安装包失败")
-                val done = part.length().let { if (it > 0) it else total }
-                withContext(Dispatchers.Main.immediate) { onProgress(done, if (total > 0) total else done) }
-                Result.success(apk)
+                throw Exception(lastErr?.message ?: "下载失败")
             } catch (t: Throwable) {
                 runCatching { if (part.exists()) part.delete() }
+                if (t is CancellationException) throw t
                 Result.failure(t)
             }
         }
 
-    /** 单连接流式下载（回退方案）。total 仅用于进度展示，未知传 -1。 */
+    /** 单连接流式下载（回退方案）。knownTotal 仅用于进度展示，未知传 -1。 */
     private suspend fun singleDownload(
         url: String,
         knownTotal: Long,
         part: File,
         onProgress: suspend (Long, Long) -> Unit
     ) {
-        val (_, c0) = resolveUrl(url)
-        val c = c0
+        val (_, c) = resolve(url, null)
         var inp: java.io.InputStream? = null
         var out: FileOutputStream? = null
         try {
@@ -172,7 +262,8 @@ internal object PhoneUpdater {
                 val now = System.currentTimeMillis()
                 if (now - last >= 200) {
                     last = now
-                    withContext(Dispatchers.Main.immediate) { onProgress(got, total) }
+                    val g = if (total > 0 && got > total) total else got
+                    withContext(Dispatchers.Main.immediate) { onProgress(g, total) }
                 }
             }
             out.flush()
@@ -183,28 +274,26 @@ internal object PhoneUpdater {
         }
     }
 
-    /** 多连接分片并发下载：6 片并行 Range 拉取，各自随机写 .part 的不重叠区间。 */
-    private suspend fun parallelDownload(
-        finalUrl: String,
-        total: Long,
-        part: File,
-        onProgress: suspend (Long, Long) -> Unit
-    ) {
-        val n = minOf(PARALLEL.toInt(), maxOf(2, (total / MIN_SEG).toInt()))
+    /** 多连接分片并发下载：每片独立计数（重试清零），总进度 = 各片真实已写字节之和，绝不超过总大小。 */
+    private suspend fun parallelDownload(src: Src, part: File, onProgress: suspend (Long, Long) -> Unit) {
+        val total = src.total
+        val n = minOf(PARALLEL, maxOf(2, (total / MIN_SEG).toInt()))
         val seg = (total + n - 1) / n
         RandomAccessFile(part, "rw").use { it.setLength(total) }
-        val got = AtomicLong(0)
+        val counts = Array(n) { AtomicLong(0) }
         val lastEmit = AtomicLong(0)
         coroutineScope {
             val pump = launch {
                 while (isActive) {
-                    val g = got.get()
                     val now = System.currentTimeMillis()
                     if (now - lastEmit.get() >= 200) {
                         lastEmit.set(now)
-                        withContext(Dispatchers.Main.immediate) { onProgress(g, total) }
+                        var sum = 0L
+                        for (c in counts) sum += c.get()
+                        if (sum > total) sum = total
+                        withContext(Dispatchers.Main.immediate) { onProgress(sum, total) }
                     }
-                    delay(120)
+                    delay(100)
                 }
             }
             try {
@@ -212,7 +301,7 @@ internal object PhoneUpdater {
                     val start = i * seg
                     val end = minOf(total, start + seg) - 1
                     if (start > end) null else launch(Dispatchers.IO) {
-                        fetchRange(finalUrl, part, start, end, got)
+                        fetchRange(src.finalUrl, part, start, end, counts[i])
                     }
                 }
                 jobs.forEach { it?.join() }
@@ -220,20 +309,23 @@ internal object PhoneUpdater {
                 pump.cancel()
             }
         }
-        if (got.get() < total) throw Exception("分段下载不完整")
+        var sum = 0L
+        for (c in counts) sum += c.get()
+        if (sum < total) throw Exception("分段下载不完整")
     }
 
-    private fun fetchRange(finalUrl: String, part: File, start: Long, end: Long, got: AtomicLong) {
+    /** 下载单个分片 [start, end]；每次重试先把该片计数清零再计。 */
+    private fun fetchRange(finalUrl: String, part: File, start: Long, end: Long, segGot: AtomicLong) {
         var attempt = 0
         while (true) {
+            segGot.set(0)
             try {
                 var cur = finalUrl
                 var conn: HttpURLConnection? = null
-                /* 签名地址过期 / 再次跳转都能跟（最多 4 跳） */
                 for (hop in 0 until 4) {
                     val u = URL(cur)
                     if (!hostOk(u)) throw Exception("下载地址不受信任")
-                    val c = open(u, "bytes=$start-$end")
+                    val c = open(u, "bytes=$start-$end", 20000)
                     val code = c.responseCode
                     if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                         val loc = c.getHeaderField("Location")
@@ -248,27 +340,26 @@ internal object PhoneUpdater {
                 val c = conn ?: throw Exception("分段连接失败")
                 try {
                     val code = c.responseCode
-                    if (code != 206 && code != 200) throw Exception("分段下载返回 $code")
+                    if (code != 206) throw Exception("分段下载返回 $code")
                     RandomAccessFile(part, "rw").use { raf ->
                         raf.seek(start)
                         c.inputStream.use { inp ->
                             val buf = ByteArray(65536)
                             var pos = start
-                            var added = 0L
+                            var pending = 0L
                             while (pos <= end) {
                                 val want = minOf(buf.size.toLong(), end - pos + 1).toInt()
                                 val n = inp.read(buf, 0, want)
                                 if (n < 0) break
                                 raf.write(buf, 0, n)
                                 pos += n
-                                added += n
-                                /* 每 128KB 汇总一次，避免多线程抢 AtomicLong */
-                                if (added >= 131072L) {
-                                    got.addAndGet(added)
-                                    added = 0
+                                pending += n
+                                if (pending >= 65536L) {
+                                    segGot.addAndGet(pending)
+                                    pending = 0
                                 }
                             }
-                            if (added > 0) got.addAndGet(added)
+                            if (pending > 0) segGot.addAndGet(pending)
                             if (pos <= end) throw Exception("分段下载中断")
                         }
                     }
@@ -279,9 +370,39 @@ internal object PhoneUpdater {
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 attempt++
-                if (attempt >= 3) throw e
-                runCatching { Thread.sleep(400L * attempt) }
+                if (attempt >= 4) throw e
+                runCatching { Thread.sleep(300L * attempt) }
             }
+        }
+    }
+
+    /** 校验下载的 APK 签名与当前已安装 App 一致（防止镜像站返回被篡改的包）。 */
+    private fun sameSignature(ctx: Context, apk: File): Boolean {
+        return try {
+            val pm = ctx.packageManager
+            val archive = if (Build.VERSION.SDK_INT >= 28) {
+                pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNATURES)
+            } ?: return false
+            val installed = if (Build.VERSION.SDK_INT >= 28) {
+                pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES)
+            }
+            val a = if (Build.VERSION.SDK_INT >= 28) archive.signingInfo?.apkContentsSigners else {
+                @Suppress("DEPRECATION") archive.signatures
+            }
+            val b = if (Build.VERSION.SDK_INT >= 28) installed.signingInfo?.apkContentsSigners else {
+                @Suppress("DEPRECATION") installed.signatures
+            }
+            if (a.isNullOrEmpty() || b.isNullOrEmpty()) return false
+            val setB = b.map { Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP) }.toSet()
+            a.all { Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP) in setB }
+        } catch (_: Throwable) {
+            false
         }
     }
 

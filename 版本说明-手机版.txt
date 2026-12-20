@@ -72,4 +72,9 @@
 【网盘授权】
    · 网盘授权全部改为自动跳 App 一键授权：UC / 夸克用 App 登录态直接打开确认页；百度等原生网盘 App 走「识图扫码」入口自动拉起并弹确认；
      本机未装对应 App 时显示「安装「XX」App」跳下载页；授权等待超时放宽到 3 分钟，确认后返回自动起播。
+【应用内更新修复】
+   · 下载改为多镜像源竞速（hk.gh-proxy.org / hk.gh-proxy.com / gh-proxy.org / ghfast.top / gh-proxy.com + 官方直连），
+     解决国内直连 release-assets.githubusercontent.com 时 DNS 解析失败；并发探测自动选最快源，源失败自动顺序回退。
+   · 6 路 Range 分片每片独立计数（重试先清零），进度严格等于真实已写字节，修复进度虚增到 50+ MB 却永远不完成的问题。
+   · 下载完成先校验文件长度与 APK 签名（与已安装 App 一致）再重命名安装；全部源失败时更新页提供「用浏览器下载安装包」兜底入口。
    · 版本号 0.2.4 / versionCode 21；仅手机 arm64-v8a 包（S1CCHEN/Possi-Phone）。
