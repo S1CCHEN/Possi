@@ -107,8 +107,12 @@ public class IjkPlayerCore implements PossiPlayer {
         p.setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "reconnect_delay_max", 5);
         /* 缓冲期先攒数据再往外吐，避免「播两秒、卡一秒」的锯齿 */
         p.setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "packet-buffering", 1);
+        /* 起播探测别磨蹭：probesize 512KB / analyzemaxduration 100ms（只有 0.1 秒，不是会让
+           prepare 死等的几十秒），让 IJK 兜底路径也能快点出第一帧 */
+        p.setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "probesize", 524288);
+        p.setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "analyzemaxduration", 100);
         p.setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "dns_cache_timeout", 600000000L);
-        /* 注意：不要动 probesize / analyzemaxduration / max-buffer-size。
+        /* 注意：不要动 probesize / analyzemaxduration / max-buffer-size 到几十秒级。
            实测（2026-10-29 真机）给 analyzemaxduration 设几十秒会让 IJK 死等数据，
            prepare 永不返回（表现就是纯黑屏）；影视仓那套参数本来就没这三项。 */
 

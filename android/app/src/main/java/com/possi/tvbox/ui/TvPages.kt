@@ -51,6 +51,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +94,10 @@ fun HallScreen(
     val firstFocus = remember { FocusRequester() }
     val actionFocus = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
+    /* 当前聚焦格：左右只在本行走，走到行首/行尾就停住。
+       不拦的话 Compose 会按二维距离把焦点甩到右上角的顶栏搜索上，
+       表现就是「按一下跳一下」 */
+    var focusIdx by remember { mutableIntStateOf(0) }
 
     fun load(id: String, p: Int) {
         loading = true
@@ -172,9 +181,20 @@ fun HallScreen(
                     state = gridState,
                     /* 旧版 .hall-grid：页面顶部 8.6rem + 网格自身 .4rem、底部 4rem，
                        gap 2.4rem 2.6rem */
-                    modifier = Modifier.fillMaxSize().padding(start = rem.r(3f), end = rem.r(3f)),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = rem.r(3f), end = rem.r(3f))
+                        .onKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyDown) {
+                                val col = focusIdx % 6
+                                if ((e.key == Key.DirectionRight && col == 5) ||
+                                    (e.key == Key.DirectionLeft && col == 0)
+                                ) return@onKeyEvent true
+                            }
+                            false
+                        },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        top = rem.r(9f), bottom = rem.r(4f)
+                        top = rem.r(9f), bottom = rem.r(1.2f)
                     ),
                     horizontalArrangement = Arrangement.spacedBy(rem.r(2.6f)),
                     verticalArrangement = Arrangement.spacedBy(rem.r(2.4f))
@@ -189,43 +209,36 @@ fun HallScreen(
                             hall = true,
                             nameSize = 1.02f,
                             lineSize = 0.8f,
-                            metaTop = 0.38f
+                            metaTop = 0.38f,
+                            onFocus = { if (it) focusIdx = i }
                         ) { onPick(items[i]) }
                     }
                 }
             }
-        }
-
-        // 底部分页条
-        if (items.isNotEmpty()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = rem.r(3f), end = rem.r(3f), top = rem.r(0.8f), bottom = rem.r(1.4f)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    if (siteName.isEmpty()) "共 $page / $pageCount 页" else "$siteName · 第 $page / $pageCount 页",
-                    color = Tok.t4,
-                    fontSize = rem.sp(0.95f)
-                )
-                Spacer(Modifier.weight(1f))
-                PagerPill(rem, "上一页", enabled = page > 1) {
-                    if (page > 1) load(catId, page - 1)
-                }
-                Spacer(Modifier.width(rem.r(0.8f)))
-                PagerPill(rem, "下一页", enabled = page < pageCount) {
-                    if (page < pageCount) load(catId, page + 1)
+            /* 分页只留右下角两颗小胶囊：原来底部整条「第 x / y 页」纯占高度，把这一条让给海报墙 */
+            if (items.isNotEmpty() && !loading) {
+                Row(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = rem.r(3f), bottom = rem.r(1f)),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PagerPill(rem, "上一页", enabled = page > 1) {
+                        if (page > 1) load(catId, page - 1)
+                    }
+                    Spacer(Modifier.width(rem.r(0.8f)))
+                    PagerPill(rem, "下一页", enabled = page < pageCount) {
+                        if (page < pageCount) load(catId, page + 1)
+                    }
                 }
             }
         }
-        }
     }
+}
 }
 
 @Composable
-private fun PagerPill(rem: Rem, text: String, enabled: Boolean, onClick: () -> Unit) {
-    var focus by remember { mutableStateOf(false) }
+private fun PagerPill(rem: Rem, text: String, enabled: Boolean, onClick: () -> Unit) {    var focus by remember { mutableStateOf(false) }
     Box(
         Modifier
             .height(rem.r(2.7f))
@@ -299,10 +312,10 @@ private val SET_NAV: List<Pair<String, List<SetTab>>> = listOf(
         SetTab("字幕与弹幕", "doc")
     ),
     "网络与数据" to listOf(
-        SetTab("直播与云盘", "cloud")
+        SetTab("网络与搜索", "cloud"),
+        SetTab("存储与同步", "download")
     ),
     "系统" to listOf(
-        SetTab("软件更新", "download"),
         SetTab("系统与关于", "info")
     )
 )
@@ -326,6 +339,7 @@ private val SetSwitchOn = Color(0xFF34C759)
 private val SetSwitchOff = Color(0xFFD8D8DB)
 
 private fun intOpts(vararg v: Int) = v.map { Opt(it.toString(), it) }
+private fun opts(vararg v: String) = v.map { Opt(it, it) }
 
 @Composable
 fun SettingsScreen(
@@ -375,36 +389,48 @@ fun SettingsScreen(
         }
     }
 
+    fun toast(s: String) {
+        android.widget.Toast.makeText(ctx, s, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    fun clearCacheNow() {
+        runCatching { ctx.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
+        toast("缓存已清空")
+    }
+
+    fun clearSearchHistNow() {
+        ctx.getSharedPreferences("possi_tv_search", android.content.Context.MODE_PRIVATE)
+            .edit().clear().apply()
+        toast("搜索历史已清空")
+    }
+
+    var davText by remember { mutableStateOf("") }
+
     fun panelsFor(t: String): List<SetPanel> = when (t) {
         "外观与首页" -> listOf(
             SetPanel(
                 "外观与阅读", "monitor",
                 listOf(
-                    SetRow(
-                        "fontScale", "界面字号", "",
-                        listOf(Opt("标准", "标准"), Opt("大", "大"), Opt("特大", "特大"))
-                    ),
-                    SetRow("crispText", "文字清晰", "", toggle = true),
-                    SetRow("posterRail", "首页海报行", "", toggle = true)
+                    SetRow("theme", "明暗主题", "", opts("深色", "浅色", "跟随日出日落")),
+                    SetRow("fontScale", "字体大小", "", opts("标准", "大", "特大")),
+                    SetRow("fx", "界面特效", "", opts("自动", "完整特效", "兼容模式")),
+                    SetRow("perf", "性能优化", "", opts("自动", "流畅优先", "画质优先")),
+                    SetRow("motion", "聚焦缩放动画", "", toggle = true),
+                    SetRow("safeArea", "电视安全区", "", toggle = true)
                 ),
-                "界面字号只放大文字、不放大盒子；文字清晰去掉小字投影，把半透明白提成实白。"
+                "界面特效决定「好不好看」（毛玻璃、模糊、过渡），性能优化决定「花多少内存」。两者互不干扰，卡的时候先看性能优化。"
             ),
             SetPanel(
                 "首页布局", "layers",
                 listOf(
+                    SetRow("homeWall", "海报墙（首页）", "", toggle = true),
                     SetRow(
-                        "homePoster", "首页海报来源", "",
-                        listOf(Opt("豆瓣热播", "豆瓣热播"), Opt("站点推荐", "站点推荐"))
+                        "homePoster", "首页海报推荐", "",
+                        opts("豆瓣热播", "站点推荐")
                     ),
-                    SetRow(
-                        "startPage", "启动页", "",
-                        listOf(
-                            Opt("首页", "首页"), Opt("放映厅", "放映厅"),
-                            Opt("云盘", "云盘"), Opt("直播", "直播")
-                        )
-                    )
+                    SetRow("posterRail", "首页海报展示", "", toggle = true)
                 ),
-                "海报推荐决定首页海报行取哪一份；启动页决定开机后先落在哪一页。"
+                "海报墙关掉后首页不再加载（剧照轮播、海报行取色全部跳过）；海报推荐决定首页热播/历史两列的先后。"
             )
         )
 
@@ -412,24 +438,32 @@ fun SettingsScreen(
             SetPanel(
                 "播放与解码", "layers",
                 listOf(
+                    SetRow("hwDecode", "优先硬件解码", "", toggle = true),
+                    SetRow("autoPlay", "自动播放", "", toggle = true),
+                    SetRow(
+                        "buffer", "缓冲预载", "单位：秒",
+                        listOf(Opt("8 秒", "8"), Opt("15 秒", "15"), Opt("25 秒", "25"), Opt("40 秒", "40"))
+                    ),
                     SetRow(
                         "quality", "画质上限", "",
-                        listOf(Opt("自动", "自动"), Opt("4K", "4K"), Opt("1080P", "1080P"), Opt("720P", "720P"))
+                        listOf(Opt("自动", "自动"), Opt("高清", "高清"), Opt("超清", "超清"), Opt("4K", "4K"))
                     ),
-                    SetRow("buffer", "缓冲预载", "单位：秒", intOpts(8, 15, 25, 40)),
                     SetRow(
-                        "screenScale", "画面缩放", "",
+                        "screenScale", "画面缩放方式", "",
                         listOf(
                             Opt("默认", "默认"), Opt("16:9", "16:9"), Opt("4:3", "4:3"),
                             Opt("填充", "填充"), Opt("原始", "原始"), Opt("裁剪", "裁剪")
                         )
-                    ),
-                    SetRow(
-                        "kernel", "播放内核", "",
-                        listOf(Opt("Media3", "Media3"), Opt("IJK", "IJK"))
                     )
                 ),
-                "画质上限只影响多码率片源；缓冲与画面缩放在播放器里生效，换内核后需要重新进播放页。"
+                "解码 / 缓冲 / 画质 / 画面比例都在播放器里生效：画质上限只影响多码率片源，单码率不会降质；硬解失败会自动落软解重试。"
+            ),
+            SetPanel(
+                "播放兼容性", "monitor",
+                listOf(
+                    SetRow("hwAccel", "图形兼容", "", opts("自动", "开启", "关闭"))
+                ),
+                "图形兼容改的是渲染层：自动走窗口级硬件加速；只有画面花屏 / 撕裂 / 整屏黑时才去动它。"
             )
         )
 
@@ -460,31 +494,142 @@ fun SettingsScreen(
                         SetRow("tvbox", "源仓库地址", "填一个配置地址（json / txt）", input = true)
                     ),
                     "切过的仓会重新拉配置；改完地址回首页会重新载入。"
+                ),
+                SetPanel(
+                    "接口与音乐", "layers",
+                    listOf(
+                        SetRow("api", "苹果CMS 接口", "留空 = 跟随源仓库", input = true),
+                        SetRow("musicMode", "音乐来源", "", opts("在线音乐", "云盘音乐")),
+                        SetRow("", "播放音源", "", info = true, fixed = "自动（网易云优先）"),
+                        SetRow(
+                            "musicBit", "音质", "",
+                            listOf(Opt("标准 · 128k", "128"), Opt("高品质 · 320k", "320"), Opt("无损 · 999k", "999"))
+                        ),
+                        SetRow("musicAlt", "自动换源", "", toggle = true),
+                        SetRow(
+                            "", "清空音乐缓存", "点一下清掉", fixed = "点一下清掉",
+                            onAction = { clearCacheNow() }
+                        )
+                    ),
+                    "苹果CMS 接口只在你手动填了独立接口时才生效；音乐来源 / 音质 / 自动换源作用于「音乐」页的在线音源。"
                 )
             )
         }
 
         "字幕与弹幕" -> listOf(
             SetPanel(
-                "字幕与弹幕", "doc",
+                "在线字幕", "doc",
                 listOf(
-                    SetRow("subSize", "字幕字号", "单位：sp", intOpts(18, 20, 24, 28)),
-                    SetRow("danmakuSize", "弹幕字号", "单位：sp", intOpts(15, 17, 20, 24)),
-                    SetRow("danmakuApi", "弹幕接口", "留空 = 用内置候选弹幕库", input = true)
+                    SetRow("assrtToken", "assrt 射手 Token", "未配置", input = true),
+                    SetRow("osubKey", "OpenSubtitles Key", "未配置", input = true),
+                    SetRow(
+                        "subSize", "字幕字号", "",
+                        listOf(Opt("小", "18"), Opt("标准", "20"), Opt("大", "24"), Opt("特大", "28"))
+                    ),
+                    SetRow("", "怎么用", "", info = true, fixed = "播放器 → 字幕 → 在线字幕")
                 ),
-                "字幕字号在播放器里即时生效；弹幕接口留空时用内置候选弹幕库按顺序兜底。"
+                ""
+            ),
+            SetPanel(
+                "弹幕", "layers",
+                listOf(
+                    SetRow("", "弹幕源", "", info = true, fixed = "内置默认 · 4 个源联合"),
+                    SetRow(
+                        "danmakuSize", "弹幕字号", "",
+                        listOf(Opt("小", "15"), Opt("标准", "17"), Opt("大", "20"), Opt("特大", "24"))
+                    ),
+                    SetRow("danmakuApi", "自定义弹幕接口", "留空 = 用内置候选", input = true)
+                ),
+                "两项都在播放器里生效：字幕走「播放器 → 字幕 → 在线字幕」，弹幕按内置候选联合请求（多个源合并去重）。"
             )
         )
 
-        "直播与云盘" -> listOf(
+        "网络与搜索" -> listOf(
             SetPanel(
-                "WebDAV 云盘", "cloud",
+                "搜索", "cloud",
                 listOf(
-                    SetRow("davUrl", "WebDAV 地址", "https://…", input = true),
-                    SetRow("davUser", "WebDAV 账号", "", input = true),
-                    SetRow("davPass", "WebDAV 密码", "", input = true)
+                    SetRow(
+                        "searchThreads", "搜索并发线程", "",
+                        listOf(
+                            Opt("2 线程", "2"), Opt("4 线程", "4"), Opt("6 线程", "6"),
+                            Opt("8 线程", "8"), Opt("12 线程", "12"), Opt("16 线程", "16")
+                        )
+                    ),
+                    SetRow("searchMode", "搜索匹配方式", "", opts("模糊匹配", "精确匹配")),
+                    SetRow("searchHistOn", "记住搜索历史", "", toggle = true),
+                    SetRow(
+                        "searchHistMax", "搜索历史上限", "",
+                        listOf(
+                            Opt("10 条", "10"), Opt("20 条", "20"), Opt("30 条", "30"),
+                            Opt("50 条", "50"), Opt("100 条", "100")
+                        )
+                    ),
+                    SetRow("", "清空搜索历史", "点一下清掉", fixed = "点一下清掉",
+                        onAction = { clearSearchHistNow() })
                 ),
-                "云盘页读这里的地址与账号；没填时云盘页会给出填写引导。"
+                "搜索线程越多并发越高，默认 6；老盒子建议 4~6。精确匹配会过滤掉片名不含关键词的结果。"
+            ),
+            SetPanel(
+                "网络与直播引擎", "server",
+                listOf(
+                    SetRow(
+                        "doh", "安全 DNS（DoH）", "",
+                        listOf(
+                            Opt("关闭（系统 DNS）", "off"), Opt("阿里 DNS", "alidns"),
+                            Opt("腾讯 DNS", "dnspod"), Opt("360 DNS", "360")
+                        )
+                    ),
+                    SetRow("p2pOn", "P2P 直播引擎", "", toggle = true),
+                    SetRow("", "P2P 引擎状态", "", info = true,
+                        fixed = if (prefOn(prefs, "p2pOn")) "已开启 · TVBus 兼容层" else "已关闭")
+                ),
+                "安全 DNS 走加密查询解析片源与接口域名；P2P 引擎开启后支持 p2p://、tvbus://、jp:// 直播协议。"
+            )
+        )
+
+        "存储与同步" -> listOf(
+            SetPanel(
+                "本地缓存", "download",
+                listOf(
+                    SetRow("videoCache", "视频磁盘缓存", "", toggle = true),
+                    SetRow("", "缓存管理", "", fixed = "点一下清空",
+                        onAction = { clearCacheNow() }),
+                    SetRow(
+                        "cacheDays", "缓存保留天数", "",
+                        listOf(
+                            Opt("永久", "0"), Opt("3 天", "3"),
+                            Opt("7 天", "7"), Opt("30 天", "30")
+                        )
+                    ),
+                    SetRow("imgCache", "图片缓存", "", toggle = true)
+                ),
+                "视频磁盘缓存会把看过的分片存到本机（上限 512MB，自动淘汰）；缓存管理可一键清空海报 / 爬虫 / 视频缓存。"
+            ),
+            SetPanel(
+                "网络存储 · WebDAV", "cloud",
+                listOf(
+                    SetRow("davUrl", "服务器地址", "https://…", input = true),
+                    SetRow("davUser", "账号", "", input = true),
+                    SetRow("davPass", "密码", "", input = true),
+                    SetRow("davMusic", "音乐目录", "默认 /音乐", input = true),
+                    SetRow("", "连接测试", "",
+                        fixed = davText.ifEmpty { "点一下测试" },
+                        onAction = {
+                            davText = "测试中…"
+                            scope.launch {
+                                val r = engine.await(
+                                    "dav",
+                                    JSONObject().put("path", "/")
+                                )
+                                davText = when {
+                                    r == null -> "连接失败"
+                                    !r.optBoolean("ok", true) -> "失败：" + r.optString("error")
+                                    else -> "连接成功"
+                                }
+                            }
+                        })
+                ),
+                "填好地址与账号后，顶栏「云盘」直接浏览视频文件；「音乐目录」是音乐页选「云盘音乐」时读的路径。"
             )
         )
 
@@ -529,15 +674,49 @@ fun SettingsScreen(
 
         else -> listOf(
             SetPanel(
-                "系统与关于", "info",
+                "系统", "info",
                 listOf(
-                    SetRow("", "应用", info = true,
+                    SetRow("resumeOn", "记录继续观看", "", toggle = true),
+                    SetRow("startPage", "启动页", "", opts("首页", "放映厅", "云盘")),
+                    SetRow("bootStart", "开机自启", "", toggle = true)
+                ),
+                "启动页只决定冷启动 / 开机自启后落到哪一页，不影响返回栈；「记录继续观看」关闭后不再写入本地播放进度。"
+            ),
+            SetPanel(
+                "关于与更新", "info",
+                listOf(
+                    SetRow("", "应用", "", info = true,
                         fixed = meta.optString("appName", "Possi") + " · " + meta.optString("version", "V2.6.0")),
-                    SetRow("", "界面", info = true, fixed = "电视端原生界面（Compose）"),
-                    SetRow("", "数据层", info = true, fixed = "隐藏 WebView 跑 api.js，与网页版同一份源适配"),
-                    SetRow("", "站点", info = true,
+                    SetRow("", "界面", "", info = true, fixed = "电视端原生界面（Compose）"),
+                    SetRow("", "数据层", "", info = true, fixed = "隐藏 WebView 跑 api.js，与网页版同一份源适配"),
+                    SetRow("", "站点", "", info = true,
                         fixed = meta.optString("siteName").ifEmpty { "未选择" } + " · " + meta.optString("siteCount", "")),
-                    SetRow("", "引擎", info = true, fixed = "Possi Engine v1 · native-engine.js")
+                    SetRow("", "引擎", "", info = true, fixed = "Possi Engine v1 · native-engine.js"),
+                    SetRow(
+                        "__update", "检查更新", "",
+                        fixed = updateText.ifEmpty { "从 GitHub 取最新 Release" },
+                        onAction = {
+                            if (!busy) {
+                                busy = true
+                                updateText = "正在检查…"
+                                scope.launch {
+                                    val r = engine.await("update", JSONObject().put("product", "tv"))
+                                    busy = false
+                                    updateText = when {
+                                        r == null -> "检查失败"
+                                        !r.optBoolean("ok") -> "检查失败：" + r.optString("error")
+                                        else -> {
+                                            val tag = r.optString("tag")
+                                            val latestVer = r.optString("version").trimStart('v', 'V')
+                                            val cur2 = meta.optString("version").trimStart('v', 'V')
+                                            if (tag.isEmpty()) "没取到版本号"
+                                            else "最新 $tag" + (if (latestVer == cur2) " · 已是最新" else " · 有新版")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    )
                 ),
                 "原生界面只负责画与焦点，取源、解析、起播全部走引擎，和网页版同一套源适配。"
             )
@@ -793,8 +972,17 @@ private fun rowValue(prefs: JSONObject, row: SetRow, meta: JSONObject): String {
     return row.opts.firstOrNull()?.label ?: ""
 }
 
-private fun looseEq(a: Any, b: Any?): Boolean {
-    if (b == null || b == JSONObject.NULL) return false
+/** 开关型偏好：Boolean / "1" / "true" / "开" 都算开 */
+private fun prefOn(prefs: JSONObject, key: String): Boolean {
+    val v = prefs.opt(key)
+    return when (v) {
+        is Boolean -> v
+        null, JSONObject.NULL -> false
+        else -> v.toString() == "true" || v.toString() == "1" || v.toString() == "开"
+    }
+}
+
+private fun looseEq(a: Any, b: Any?): Boolean {    if (b == null || b == JSONObject.NULL) return false
     if (a is Boolean) return b is Boolean && a == b
     if (a is Int) {
         val n = when (b) {

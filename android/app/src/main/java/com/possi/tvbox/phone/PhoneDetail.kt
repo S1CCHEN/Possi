@@ -115,7 +115,7 @@ internal fun DetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(haze)
+                .glassSource(haze)
                 .verticalScroll(scroll)
                 .background(PhoneBg)
         ) {

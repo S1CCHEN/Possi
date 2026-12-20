@@ -60,10 +60,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,13 +88,17 @@ private const val PREF_SEARCH = "possi_phone"
 
 internal data class PhoneHit(
     val item: TvItem,
-    val variants: List<TvItem>
+    val variants: List<TvItem>,
+    val relevance: Int = 0
 ) {
     val key: String get() = item.id.ifEmpty { "h-${item.title}-${item.year}" }
     val title: String get() = item.title
     val en: String get() = item.original
-    val poster: String get() = item.pic
-    val posterRef: String get() = item.picRef
+    val poster: String get() = item.pic.ifEmpty { variants.firstOrNull { it.pic.isNotEmpty() }?.pic ?: "" }
+    val posterRef: String get() = if (item.pic.isNotEmpty()) item.picRef else variants.firstOrNull { it.pic.isNotEmpty() }?.picRef ?: ""
+    /** 同条目其它片源的封面：主封面拉不动时兜底（例：玩偶 HD 版的百度转存图会空回，用 4K 版的豆瓣图） */
+    val posterAlts: List<Pair<String, String>> get() =
+        variants.map { it.pic to it.picRef }.filter { it.first.isNotEmpty() && it.first != poster }.distinct()
     val year: Int get() = item.year.toIntOrNull() ?: 0
     val yearText: String get() = item.year.ifEmpty { item.type.ifEmpty { item.genre }.ifEmpty { "—" } }
     val type: String get() = item.type.ifEmpty { item.genre }.ifEmpty { "影片" }
@@ -101,18 +107,30 @@ internal data class PhoneHit(
     val rating: Float get() = parseRating(item.rating)
     val region: String get() = item.siteName.ifEmpty { item.siteKey }
     val sourceNames: List<String> get() = variants.map { it.siteName.ifEmpty { it.siteKey } }.filter { it.isNotEmpty() }.distinct()
-    /** 打开/播放优先选 CMS 直连接口：聚合结果里排第一的 spider 源可能挂在被拦截的域名上 */
-    val playItem: TvItem get() = variants.firstOrNull { it.siteKind == "cms" }
-        ?: variants.firstOrNull { !it.siteName.contains("玩偶") && !it.siteKey.contains("玩偶") }
+    /** 有玩偶哥哥线路时优先用玩偶哥哥（用户指定）；没有再退回 CMS 直连/其它源 */
+    val playItem: TvItem get() = variants.firstOrNull { isWoggSite(it) }
+        ?: variants.firstOrNull { it.siteKind == "cms" }
         ?: variants.firstOrNull() ?: item
     fun hasSource(s: String): Boolean = s == "全部" || s == SOURCE_ALL || variants.any { it.siteName.ifEmpty { it.siteKey } == s }
+    /** 含玩偶哥哥站的结果：相关度排序时整体置顶 */
+    val hasWogg: Boolean get() = variants.any { isWoggSite(it) }
+    /** 正片等级：0 = 正片；2 = 预告 / 解说 / 短视频 / 弹幕站之类（排到最后） */
+    val contentTier: Int get() = variants.minOfOrNull { contentRank(it) } ?: 2
 }
 
+/* 正则全部提到顶层只编译一次：搜索流式回包会把几十个站点、上百条标题反复做归一化/相关度计算，
+   原来 normKey / normText / minutesOf 每调用一次就 new 一个 Regex。 */
+private val NORM_KEY_RE = Regex("[\\s·:：\\-—《》]+")
+private val NORM_TEXT_RE = Regex("[\\s\\p{Punct}·，。！？、；：“”‘’《》【】（）()\\-—]+")
+private val COLON_TIME_RE = Regex("^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$")
+private val MINUTE_RE = Regex("(\\d{1,3})\\s*(分钟|分鐘|min)", RegexOption.IGNORE_CASE)
+private val HOUR_RE = Regex("(\\d{1,2})\\s*(小时|小時)")
+
 private fun normKey(it: TvItem): String =
-    (it.title.trim().lowercase().replace(Regex("[\\s·:：\\-—《》]+"), "") + "|" + it.year.trim())
+    (it.title.trim().lowercase().replace(NORM_KEY_RE, "") + "|" + it.year.trim())
 
 private fun normText(s: String): String =
-    s.trim().lowercase().replace(Regex("[\\s\\p{Punct}·，。！？、；：“”‘’《》【】（）()\\-—]+"), "")
+    s.trim().lowercase().replace(NORM_TEXT_RE, "")
 
 private fun lcsLen(a: String, b: String): Int {
     if (a.isEmpty() || b.isEmpty()) return 0
@@ -129,46 +147,151 @@ private fun lcsLen(a: String, b: String): Int {
 }
 
 private fun isShortDrama(it: TvItem): Boolean {
-    val blob = listOf(it.title, it.type, it.genre, it.remarks, it.siteName).joinToString(" ")
+    val blob = it.title + " " + it.type + " " + it.genre + " " + it.remarks + " " + it.siteName
     return blob.contains("短剧")
 }
 
-/** 标题相关度：完全一致 > 包含 > 高度字序重合；对不上字的直接 0 分剔除 */
-private fun relevanceScore(query: String, title: String): Int {
-    val q = normText(query)
+/* ---------------- 搜索排序：正片优先 + 玩偶哥哥优先 ----------------
+   聚合搜索会同时搜几十个源：除了正片 CMS/网盘源，还有弹幕站（B 站合集）、AI 短剧、
+   短视频站，它们返回的解说 / reaction / 预告标题里都带片名，只按标题相关度排就会
+   顶到最前面。这里给每条结果分两层：
+     1) 站点：玩偶哥哥（用户指定）优先；哔哩哔哩/弹幕/AI 剧这类视频站直接算非正片
+     2) 内容：标题/备注含解说、预告、花絮、混剪… 或备注时长不足 60 分钟的算非正片
+   非正片不删除，只是统一排到正片后面。 */
+
+internal fun isWoggSite(it: TvItem): Boolean {
+    val b = (it.siteName + " " + it.siteKey).lowercase()
+    return b.contains("玩偶") || b.contains("wogg")
+}
+
+private val CLIP_SITES = listOf("bili", "哔哔", "ai剧", "aidj", "抖音", "快手", "西瓜", "小红书", "微视")
+
+/** 弹幕/短视频/解说类站点 */
+private fun isClipSite(it: TvItem): Boolean {
+    val b = (it.siteName + " " + it.siteKey).lowercase()
+    return CLIP_SITES.any { w -> b.contains(w) }
+}
+
+/** 正片版本词：先剔掉再查噪音，免得「加长彩蛋版」「导演剪辑版」被误判成花絮/混剪 */
+private val FEATURE_EDITION = Regex("(导演剪辑版|未删减版|未删减|加长彩蛋版|加长版|加长|重映版|修复版|完整版|正片|臻彩版|加码臻享版|高码版)")
+
+private val CLIP_WORDS = listOf(
+    "解说", "解析", "讲透", "看懂", "万字", "一口气", "影评", "吐槽", "reaction", "反应", "恶搞",
+    "名场面", "混剪", "盘点", "速看", "预告", "片花", "花絮", "片段", "合集", "幕后", "采访", "探班",
+    "彩蛋", "拆解", "测评", "回顾", "总结", "看点", "高能", "删减片段", "试镜", "发布会", "首映礼",
+    "特辑", "陪看", "主题曲", "片尾曲", "解说版", "解析版", "ai生成", "ai换脸", "测试用", "预告片"
+)
+
+private val REMARK_NOISE = listOf("解说", "预告", "花絮", "片段", "特辑", "合集", "混剪", "速看", "彩蛋", "解析")
+
+/** 备注里的时长（分钟）：「18分钟」「81分鐘」「02:54:06」；解析不到返回 -1 */
+private fun minutesOf(text: String): Int {
+    val s = text.trim()
+    if (s.isEmpty()) return -1
+    COLON_TIME_RE.find(s)?.let { m ->
+        val g = m.groupValues
+        return if (g[3].isNotEmpty()) g[1].toInt() * 60 + g[2].toInt() else g[1].toInt()
+    }
+    MINUTE_RE.find(s)?.let { return it.groupValues[1].toInt() }
+    HOUR_RE.find(s)?.let { return it.groupValues[1].toInt() * 60 }
+    return -1
+}
+
+/** 正片等级：0 = 正片；2 = 明显的预告 / 解说 / 短视频类 */
+internal fun contentRank(it: TvItem): Int {
+    if (isClipSite(it)) return 2
+    val title = it.title.lowercase().replace(FEATURE_EDITION, " ")
+    if (CLIP_WORDS.any { w -> title.contains(w) }) return 2
+    val remarks = it.remarks.lowercase()
+    if (REMARK_NOISE.any { w -> remarks.contains(w) }) return 2
+    val mins = minutesOf(it.remarks)
+    if (mins in 1 until 60) return 2
+    return 0
+}
+
+/** 查询分段：全角/半角逗号、空格、中点、书名号等都能把用户输入拆成多段 */
+private val QUERY_SPLIT_RE = Regex("[\\s\\u3000,，、;；:：·•\\-—《》【】\\[\\]()（）!！?？\"'“”‘’]+")
+
+/** 标题相关度：完全一致 > 包含 > 多段查询每段都命中 > 高度字序重合；对不上字的直接 0 分剔除 */
+private fun scoreOfTitle(query: String, title: String): Int {
+    val nq = normText(query)
     val t = normText(title)
-    if (q.isEmpty()) return 1
+    if (nq.isEmpty()) return 1
     if (t.isEmpty()) return 0
-    if (t == q) return 100
-    if (t.contains(q)) return 88 - (t.length - q.length).coerceAtMost(18)
-    if (q.contains(t) && t.length >= 2) return 66
-    val l = lcsLen(q, t)
-    val ratio = l.toFloat() / q.length
+    if (t == nq) return 100
+    if (t.contains(nq)) return 88 - (t.length - nq.length).coerceAtMost(18)
+    if (nq.contains(t) && t.length >= 2) return 66
+    /* 多段查询（「鬼灭之刃，猗窝座再袭」）：标题里各段都在（顺序/中间插了「剧场版…」都算）→ 高相关 */
+    val parts = query.split(QUERY_SPLIT_RE).map { normText(it) }.filter { it.length >= 2 }.distinct()
+    if (parts.size >= 2) {
+        val hits = parts.count { t.contains(it) }
+        if (hits == parts.size) return (84 - (t.length - nq.length).coerceAtLeast(0).coerceAtMost(16)).coerceAtLeast(66)
+        if (hits >= 2 && hits * 2 >= parts.size) return 58
+    }
+    val l = lcsLen(nq, t)
+    val ratio = l.toFloat() / nq.length
     if (l >= 1 && ratio >= 0.72f) return (60f * ratio).toInt()
     return 0
 }
 
-internal fun mergeHits(items: List<TvItem>, query: String = ""): List<PhoneHit> {
-    val map = LinkedHashMap<String, MutableList<TvItem>>()
+/** 豆瓣联想出的官方片名加成：站点标题和官方片名对得上 → 相关度直接往前提 */
+private fun hintBoost(title: String, hints: List<String>): Int {
+    if (hints.isEmpty()) return 0
+    val t = normText(title)
+    if (t.isEmpty()) return 0
+    var best = 0
+    for (h in hints) {
+        val hn = normText(h)
+        if (hn.isEmpty()) continue
+        when {
+            t == hn -> best = maxOf(best, 28)
+            t.contains(hn) || (hn.contains(t) && t.length >= 4) -> best = maxOf(best, 18)
+            else -> {
+                val l = lcsLen(hn, t)
+                if (l >= 4 && l.toFloat() / hn.length >= 0.8f) best = maxOf(best, 10)
+            }
+        }
+    }
+    return best
+}
+
+internal fun mergeHits(items: List<TvItem>, query: String = "", hints: List<String> = emptyList()): List<PhoneHit> {
+    val map = LinkedHashMap<String, MutableList<Pair<TvItem, Int>>>()
     for (it in items) {
         if (it.title.isBlank()) continue
-        val score = relevanceScore(query, it.title)
+        /* 相关度只算一次（原来过滤算一遍、组完排序又算一遍，LCS 的 DP 数组翻倍分配） */
+        val score = scoreOfTitle(query, it.title)
         if (score <= 0) continue
         /* 带「短剧」标签但片名并非精确命中的资源一律不进结果 */
         if (isShortDrama(it) && score < 85) continue
         val k = normKey(it)
         val list = map.getOrPut(k) { mutableListOf() }
-        if (list.none { v -> v.id == it.id || (v.siteKey == it.siteKey && v.vodId == it.vodId) }) list.add(it)
+        if (list.none { v -> v.first.id == it.id || (v.first.siteKey == it.siteKey && v.first.vodId == it.vodId) }) list.add(it to score)
     }
-    return map.values.map { vs -> PhoneHit(vs.first(), vs) }
-        .sortedByDescending { relevanceScore(query, it.title) }
+    return map.values.map { rawVs ->
+        /* 同名条目排序：玩偶哥哥最前 → 正片在前（解说/短视频站不占主卡位）→ 其余保持搜索返回顺序 */
+        val vs = rawVs.sortedWith(
+            compareBy<Pair<TvItem, Int>> { if (isWoggSite(it.first)) 0 else 1 }
+                .thenBy { contentRank(it.first) }
+        ).map { it.first }
+        val rel = (rawVs.first().second + hintBoost(vs.first().title, hints)).coerceAtMost(124)
+        PhoneHit(vs.first(), vs, rel)
+    }.sortedByDescending { it.relevance }
 }
 
 private fun sortHits(list: List<PhoneHit>, sort: String): List<PhoneHit> = when (sort) {
-    "最新年份" -> list.sortedByDescending { it.year }
-    "评分最高" -> list.sortedByDescending { it.rating }
-    "片源最多" -> list.sortedByDescending { it.variants.size }
-    else -> list
+    "最新年份" -> list.sortedWith(compareBy<PhoneHit> { it.contentTier }.thenByDescending { it.year })
+    "评分最高" -> list.sortedWith(compareBy<PhoneHit> { it.contentTier }.thenByDescending { it.rating })
+    "片源最多" -> list.sortedWith(compareBy<PhoneHit> { it.contentTier }.thenByDescending { it.variants.size })
+    // 相关度（默认）：玩偶哥哥置顶 → 正片在前 → 标题相关度 → 高分/新年份热门优先 → 片源多者优先
+    else -> list.sortedWith(
+        compareBy<PhoneHit> { if (it.hasWogg) 0 else 1 }
+            .thenBy { it.contentTier }
+            .thenByDescending { it.relevance }
+            .thenByDescending { it.rating }
+            .thenByDescending { it.year }
+            .thenByDescending { it.variants.size }
+    )
 }
 
 @Composable
@@ -208,12 +331,22 @@ internal fun SearchScreen(
         ctx.getSharedPreferences(PREF_SEARCH, Context.MODE_PRIVATE).edit().putStringSet("recent", recent.toSet()).apply()
     }
 
-    var query by remember { mutableStateOf(initialQuery) }
+    /* 输入框用 TextFieldValue：保留输入法组合态（composition）。拼音还在拼写、字没上屏时
+       文本框里是「fuchouzhelianmeng」这种拼音串，不能拿它去搜全站 */
+    var field by remember { mutableStateOf(TextFieldValue(initialQuery)) }
+    var composing by remember { mutableStateOf(false) }
+    fun setQuery(s: String) { field = TextFieldValue(s); composing = false }
     var searching by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<PhoneHit>>(emptyList()) }
+    /* 豆瓣联想出的官方片名（「鬼灭之刃，猗窝座再袭」→「鬼灭之刃 剧场版 无限城篇…」），
+       只用于给对应站点标题加权，不改关键词本身 */
+    var hints by remember { mutableStateOf<List<String>>(emptyList()) }
     var nonce by remember { mutableIntStateOf(0) }
+    var submitSeq by remember { mutableIntStateOf(0) }
+    /* 初值与 submitSeq 一致：刚进页面时的打字不算「明确提交」，否则第一次输入会被当成按了搜索键立刻发请求 */
+    var lastSubmitSeq by remember { mutableIntStateOf(0) }
     var sort by remember { mutableStateOf(SORTS[0]) }
     var typeFilter by remember { mutableStateOf("全部") }
     var sourceFilter by remember { mutableStateOf("全部") }
@@ -223,21 +356,60 @@ internal fun SearchScreen(
     val gridState = remember { LazyGridState() }
     val scope = rememberCoroutineScope()
     val haze = rememberHazeState()
-
-    val q = query.trim()
+    val q = field.text.trim()
+    /* 搜索代号：每次输入变化/重新提交都自增。旧关键词的搜索即使回包也直接丢弃，
+       不再串到新关键词的结果里（同时引擎那边也会停掉旧搜索剩下的站点） */
+    val searchGen = remember { intArrayOf(0) }
 
     // 真实搜索：按站点流式回包、累积结果
-    LaunchedEffect(q, nonce) {
+    LaunchedEffect(q, composing, nonce, submitSeq) {
+        val myGen = ++searchGen[0]
         if (q.isEmpty()) {
+            PhoneEngine.request("cancelSearch") { }
+            searching = false; finished = false; searchError = ""; hits = emptyList(); hints = emptyList()
+            return@LaunchedEffect
+        }
+        /* 明确提交（键盘搜索键 / 点热门词 / 点最近搜索 / 刷新）立刻发请求；
+           只是打字才需要防抖 */
+        val explicit = submitSeq != lastSubmitSeq
+        if (explicit) lastSubmitSeq = submitSeq
+        /* 输入法还在拼写（候选字没上屏）：不搜，等选字后文本/组合态变化再触发 */
+        if (composing && !explicit) {
+            PhoneEngine.request("cancelSearch") { }
+            return@LaunchedEffect
+        }
+        /* 只打了一个字/一个字母不自动预搜（太宽泛、结果杂也费资源）；按键盘搜索键才搜 */
+        if (!explicit && q.length < 2) {
+            PhoneEngine.request("cancelSearch") { }
             searching = false; finished = false; searchError = ""; hits = emptyList()
             return@LaunchedEffect
         }
-        searching = true; finished = false; searchError = ""; hits = emptyList()
+        /* 打字防抖：手停下来 700ms 才发搜索。原来是 160ms，打「复仇者联盟4」几乎每选一个字就会
+           发起一轮 30 个站点的聚合搜索，既费流量/性能，前一次没搜完就被下一次盖掉 */
+        if (!explicit) delay(700)
+        if (myGen != searchGen[0]) return@LaunchedEffect
+        searching = true; finished = false; searchError = ""; hits = emptyList(); hints = emptyList()
         typeFilter = "全部"; sourceFilter = "全部"
-        delay(420)
         val acc = LinkedHashMap<String, List<TvItem>>()
-        fun emit() { hits = mergeHits(acc.values.flatten(), q) }
+        fun emit() { if (myGen == searchGen[0]) hits = mergeHits(acc.values.flatten(), q, hints) }
+        /* 豆瓣联想与站点搜索并行：联想回来后再重排一次，把官方片名对应的条目顶上去 */
+        launch {
+            val sr = PhoneEngine.await("suggest", JSONObject().put("kw", q), 4_000L)
+            if (myGen != searchGen[0]) return@launch
+            val arr = sr?.optJSONArray("items")
+            val hs = mutableListOf<String>()
+            if (arr != null) for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val t = o.optString("title").trim()
+                if (t.isNotEmpty()) hs.add(t)
+            }
+            if (hs.isNotEmpty()) {
+                hints = hs
+                hits = mergeHits(acc.values.flatten(), q, hints)
+            }
+        }
         PhoneEngine.request("search", JSONObject().put("kw", q)) { obj ->
+            if (myGen != searchGen[0]) return@request
             val groups = obj.optJSONArray("groups")
             if (groups != null) {
                 for (i in 0 until groups.length()) {
@@ -282,16 +454,18 @@ internal fun SearchScreen(
     val contentTopPad = statusTop + 66.dp
     Box(Modifier.fillMaxSize().background(PhoneBg)) {
         // 内容区从状态栏下方铺起，向上滚动时从悬浮顶栏的毛玻璃下方穿过
+        // 还没开始搜（防抖中 / 拼音组合中 / 只打了一个字）：保持搜前页，不显示「没有找到」
+        val inputPending = !searching && hits.isEmpty() && !finished && searchError.isEmpty()
         when {
-            q.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = contentTopPad)) {
-                SearchIdle(recent, hotTerms, hotLoading, onPick = { query = it; rememberQuery(it) }, onClear = {
+            q.isEmpty() || inputPending -> Box(Modifier.fillMaxSize().padding(top = contentTopPad)) {
+                SearchIdle(recent, hotTerms, hotLoading, onPick = { setQuery(it); rememberQuery(it); submitSeq++ }, onClear = {
                     recent.clear()
                     ctx.getSharedPreferences(PREF_SEARCH, Context.MODE_PRIVATE).edit().putStringSet("recent", emptySet()).apply()
                 })
             }
             searching && hits.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = contentTopPad)) { SearchSkeleton(q) }
             !searching && hits.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = contentTopPad)) {
-                SearchEmpty(q, searchError, hotTerms) { query = it; rememberQuery(it) }
+                SearchEmpty(q, searchError, hotTerms) { setQuery(it); rememberQuery(it); submitSeq++ }
             }
             else -> {
                 val best = list.firstOrNull()
@@ -299,7 +473,7 @@ internal fun SearchScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     state = gridState,
-                    modifier = Modifier.fillMaxSize().hazeSource(haze),
+                    modifier = Modifier.fillMaxSize().glassSource(haze),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = contentTopPad + 4.dp, bottom = 130.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -317,8 +491,8 @@ internal fun SearchScreen(
                                     BestMatchCard(
                                         s = best,
                                         played = playedId == best.key,
-                                        onPlay = { playedId = best.key; rememberQuery(query); onPlay(best.playItem) },
-                                        onOpen = { rememberQuery(query); onOpenShow(best.playItem) },
+                                        onPlay = { playedId = best.key; rememberQuery(field.text); onPlay(best.playItem) },
+                                        onOpen = { rememberQuery(field.text); onOpenShow(best.playItem) },
                                         onToast = onToast
                                     )
                                 }
@@ -344,7 +518,7 @@ internal fun SearchScreen(
                                     }
                                 }
                                 gridItems(rest, key = { it.key }) { s ->
-                                    SlimPosterCard(s) { rememberQuery(query); onOpenShow(s.playItem) }
+                                    SlimPosterCard(s) { rememberQuery(field.text); onOpenShow(s.playItem) }
                                 }
                             } else if (best != null) {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "allhdr") {
@@ -430,21 +604,21 @@ internal fun SearchScreen(
                 PhoneIcon("search", 18.dp, InkDim)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("搜索影片、剧集、演员", color = InkFaint, fontSize = 15.sp)
+                    if (field.text.isEmpty()) Text("搜索影片、剧集、演员", color = InkFaint, fontSize = 15.sp)
                     BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
+                        value = field,
+                        onValueChange = { v -> field = v; composing = v.composition != null },
                         singleLine = true,
                         textStyle = TextStyle(color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium),
                         cursorBrush = SolidColor(Ink),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { rememberQuery(query); nonce++ }),
+                        keyboardActions = KeyboardActions(onSearch = { rememberQuery(field.text); nonce++; submitSeq++ }),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                if (query.isNotEmpty()) {
+                if (field.text.isNotEmpty()) {
                     Box(
-                        modifier = Modifier.size(30.dp).clip(CircleShape).clickable { query = "" },
+                        modifier = Modifier.size(30.dp).clip(CircleShape).clickable { setQuery("") },
                         contentAlignment = Alignment.Center
                     ) { PhoneIcon("close", 14.dp, InkDim) }
                 }
@@ -452,7 +626,7 @@ internal fun SearchScreen(
             Spacer(Modifier.width(9.dp))
             GlassIconButton("refresh", 46.dp, 20.dp, onClick = {
                 if (q.isEmpty()) onToast("请输入关键词")
-                else { rememberQuery(q); nonce++ }
+                else { rememberQuery(q); nonce++; submitSeq++ }
             }, haze = haze)
         }
 
@@ -477,8 +651,8 @@ internal fun SearchScreen(
                 sort = sort,
                 sources = allSources,
                 onClose = { wallOpen = false },
-                onOpenShow = { rememberQuery(query); wallOpen = false; onOpenShow(it) },
-                onReroll = { query = it; rememberQuery(it); wallOpen = false },
+                onOpenShow = { rememberQuery(field.text); wallOpen = false; onOpenShow(it) },
+                onReroll = { setQuery(it); rememberQuery(it); submitSeq++; wallOpen = false },
                 onToast = onToast
             )
         }
@@ -537,39 +711,42 @@ private fun SearchSkeleton(q: String) {
         initialValue = 0.42f, targetValue = 0.95f,
         animationSpec = infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "pulse"
     )
+    /* 呼吸脉冲放到 graphicsLayer 的绘制阶段算：每帧只改图层 alpha（不触发重组/重排），
+   原来每个占位 Box 都读 pulse 状态，620ms 动画期间整棵骨架屏每帧重组一遍 */
+    val pulseLayer = Modifier.graphicsLayer { alpha = 0.42f + 0.53f * pulse }
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
         Column(
-            modifier = Modifier.fillMaxWidth().glass(RoundedCornerShape(32.dp), CardFill, elevation = 10.dp).padding(14.dp)
+            modifier = Modifier.fillMaxWidth().glass(RoundedCornerShape(32.dp), CardFill, elevation = 10.dp).padding(14.dp).then(pulseLayer)
         ) {
             Row {
-                Box(Modifier.width(112.dp).height(168.dp).clip(RoundedCornerShape(20.dp)).background(InkFill).alpha(pulse))
+                Box(Modifier.width(112.dp).height(168.dp).clip(RoundedCornerShape(20.dp)).background(InkFill))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Box(Modifier.width(128.dp).height(24.dp).clip(RoundedCornerShape(12.dp)).background(InkFill).alpha(pulse))
+                    Box(Modifier.width(128.dp).height(24.dp).clip(RoundedCornerShape(12.dp)).background(InkFill))
                     Spacer(Modifier.height(12.dp))
-                    Box(Modifier.fillMaxWidth(0.8f).height(24.dp).clip(RoundedCornerShape(8.dp)).background(InkFill).alpha(pulse))
+                    Box(Modifier.fillMaxWidth(0.8f).height(24.dp).clip(RoundedCornerShape(8.dp)).background(InkFill))
                     Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(InkFill).alpha(pulse))
+                    Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(InkFill))
                     Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth(0.9f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(InkFill).alpha(pulse))
+                    Box(Modifier.fillMaxWidth(0.9f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(InkFill))
                 }
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(InkFill).alpha(pulse))
-                Box(Modifier.size(52.dp).clip(CircleShape).background(InkFill).alpha(pulse))
-                Box(Modifier.size(52.dp).clip(CircleShape).background(InkFill).alpha(pulse))
+                Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(InkFill))
+                Box(Modifier.size(52.dp).clip(CircleShape).background(InkFill))
+                Box(Modifier.size(52.dp).clip(CircleShape).background(InkFill))
             }
         }
         Spacer(Modifier.height(18.dp))
         Text("正在搜索「$q」…", fontSize = 12.5.sp, color = InkFaint, modifier = Modifier.padding(start = 4.dp))
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = pulseLayer) {
             repeat(3) {
                 Column(Modifier.weight(1f)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)).background(InkFill).alpha(pulse))
+                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)).background(InkFill))
                     Spacer(Modifier.height(8.dp))
-                    Box(Modifier.fillMaxWidth(0.7f).height(11.dp).clip(RoundedCornerShape(6.dp)).background(InkFill).alpha(pulse))
+                    Box(Modifier.fillMaxWidth(0.7f).height(11.dp).clip(RoundedCornerShape(6.dp)).background(InkFill))
                 }
             }
         }
@@ -624,10 +801,10 @@ private fun BestMatchCard(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onOpen)
         ) {
             WebPoster(
-                url = s.poster, referer = s.posterRef,
+                url = s.poster, referer = s.posterRef, alts = s.posterAlts,
                 modifier = Modifier.width(112.dp).height(168.dp)
                     .shadow(12.dp, RoundedCornerShape(20.dp), clip = false, ambientColor = Color(0x55181C24), spotColor = Color(0x55181C24)),
-                radius = 20.dp, maxWidth = 360
+                radius = 20.dp, maxWidth = 380
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -647,7 +824,7 @@ private fun BestMatchCard(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    listOf(s.yearText, s.type, s.genre, s.remarks).filter { it.isNotBlank() && it != "—" }.distinct().joinToString(" · "),
+                    listOf(s.yearText, s.type, s.genre, prettyRemark(s.remarks)).filter { it.isNotBlank() && it != "—" }.distinct().joinToString(" · "),
                     fontSize = 11.5.sp, color = InkDim, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp
                 )
                 Spacer(Modifier.height(6.dp))
@@ -718,17 +895,18 @@ private fun SlimPosterCard(s: PhoneHit, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick)) {
         Box {
             WebPoster(
-                url = s.poster, referer = s.posterRef,
+                url = s.poster, referer = s.posterRef, alts = s.posterAlts,
                 modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
-                radius = 16.dp, maxWidth = 420
+                radius = 16.dp, maxWidth = 380
             )
-            if (s.remarks.isNotEmpty() || s.variants.size > 1) {
+            val qual = qualityLabel(s.remarks)
+            if (qual.isNotEmpty() || (s.variants.size > 1 && s.remarks.isEmpty())) {
                 Box(
                     modifier = Modifier.padding(7.dp).height(20.dp)
                         .glass(RoundedCornerShape(10.dp), CardFillStrong, elevation = 3.dp).padding(horizontal = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(s.remarks.ifEmpty { "${s.variants.size} 源" }.take(8), fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
+                    Text(qual.ifEmpty { "${s.variants.size} 源" }, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
                 }
             }
         }
@@ -833,11 +1011,13 @@ private fun SearchWall(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val haze = rememberHazeState()
+    val wallState = remember { LazyGridState() }
     Box(Modifier.fillMaxSize().background(PhoneBg)) {
         // 海报墙从屏幕最顶（状态栏下方）铺起，向上滚动时从悬浮顶栏玻璃下面穿过
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            modifier = Modifier.fillMaxSize().hazeSource(haze),
+            state = wallState,
+            modifier = Modifier.fillMaxSize().glassSource(haze),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop + 62.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -853,16 +1033,16 @@ private fun SearchWall(
                 Column(Modifier.clickable { onOpenShow(s.playItem) }) {
                     Box {
                         WebPoster(
-                            url = s.poster, referer = s.posterRef,
+                            url = s.poster, referer = s.posterRef, alts = s.posterAlts,
                             modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
-                            radius = 16.dp, maxWidth = 420
+                            radius = 16.dp, maxWidth = 380
                         )
-                        if (s.remarks.isNotEmpty()) {
+                        if (qualityLabel(s.remarks).isNotEmpty()) {
                             Box(
                                 modifier = Modifier.align(Alignment.TopStart).padding(7.dp).height(20.dp)
                                     .glass(RoundedCornerShape(10.dp), CardFillStrong, elevation = 2.dp).padding(horizontal = 7.dp),
                                 contentAlignment = Alignment.Center
-                            ) { Text(s.remarks.take(8), fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1) }
+                            ) { Text(qualityLabel(s.remarks), fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1) }
                         }
                         if (s.variants.size > 1) {
                             Box(

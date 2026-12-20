@@ -321,6 +321,45 @@ object NetImages {
         override fun sizeOf(key: String, value: android.graphics.Bitmap): Int = value.byteCount
     }
     private val failed = HashMap<String, Long>()
+    /* 同一 URL 最近解出的那张图（弱引用，不额外占内存）：详情页把已缓存的小海报先当占位，
+       不必等 1080 大图下载解码完才出画面；也方便列表回收后再进入时同步取到图 */
+    private val lastByUrl = java.util.concurrent.ConcurrentHashMap<String, java.lang.ref.WeakReference<android.graphics.Bitmap>>()
+
+    /* 内存命中同步返回（LruCache.get 本身线程安全）：WebPoster 用它做 produceState 初值，
+       避免「先灰一帧、等 IO 线程回来才出图」的闪烁与延迟 */
+    fun peek(url: String, maxWidth: Int): android.graphics.Bitmap? {
+        if (url.isEmpty() || url.startsWith("data:")) return null
+        return cache.get("$url@$maxWidth")
+    }
+
+    private fun normUrlKey(url: String): String {
+        if (!url.contains("doubanio.com")) return url
+        return url.replace(Regex("/(s|q|m|l)_ratio_poster/"), "/x_ratio_poster/")
+    }
+
+    /** 同一 URL 任意档位的已缓存图（详情 hiRes 加载前先用列表里的小图顶着） */
+    fun peekAny(url: String): android.graphics.Bitmap? {
+        if (url.isEmpty() || url.startsWith("data:")) return null
+        val key = normUrlKey(url)
+        val ref = lastByUrl[key] ?: return null
+        val b = ref.get()
+        if (b != null && !b.isRecycled) return b
+        lastByUrl.remove(key, ref)
+        return null
+    }
+
+    private fun remember(url: String, bmp: android.graphics.Bitmap) {
+        if (lastByUrl.size > 256) lastByUrl.clear()
+        lastByUrl[normUrlKey(url)] = java.lang.ref.WeakReference(bmp)
+    }
+
+    /* 解码闸门：一次滚动进来 6~9 张新海报时，网络可以并行，但解码（CPU + 内存分配 + 纹理上传）
+       同时干太多会抢主线程/RenderThread 的时间片，限 4 个并发最稳 */
+    private val decodeGate = java.util.concurrent.Semaphore(4, true)
+    private inline fun <T> decodeLimited(block: () -> T): T {
+        try { decodeGate.acquire() } catch (e: InterruptedException) { return block() }
+        return try { block() } finally { decodeGate.release() }
+    }
 
     /* 失败过的图 4 分钟后允许重试：之前失败一次就永远显示灰绿占位 */
     private fun isFailed(key: String): Boolean = synchronized(failed) {
@@ -383,9 +422,10 @@ object NetImages {
     /* ---- 豆瓣大图：片源站自带海报普遍只有 220~270 宽，详情页铺满全屏会糊。
        按片名问豆瓣 suggest 接口，把结果里的缩略图换成 l_ratio_poster（1080 宽）。 ---- */
     private val doubanLookup = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val doubanInflight = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    private val titleStripRegex = Regex("[\\s·:：\\-—–_!！?？,，.。'\"()（）\\[\\]【】]")
 
-    private fun normalizeTitle(s: String): String =
-        s.lowercase().replace(Regex("[\\s·:：\\-—–_!！?？,，.。'\"()（）\\[\\]【】]"), "")
+    private fun normalizeTitle(s: String): String = s.lowercase().replace(titleStripRegex, "")
 
     private fun fetchText(url: String, referer: String): String? {
         val b = okhttp3.Request.Builder().url(url)
@@ -404,40 +444,114 @@ object NetImages {
         if (q.isEmpty() || q == "未命名") return null
         val key = "$q|${year.trim()}|$level"
         doubanLookup[key]?.let { return it.ifEmpty { null } }
-        val text = try {
-            fetchText(
+        /* 详情页刚进来时「条目标题」与「详情标题」两个 LaunchedEffect 会同时查同一部片：
+           只让第一个发 suggest 请求，第二个等它落地（原来会发两次重复网络请求） */
+        val mine = Any()
+        if (doubanInflight.putIfAbsent(key, mine) != null) {
+            val until = System.currentTimeMillis() + 6000
+            while (System.currentTimeMillis() < until && doubanInflight.containsKey(key)) {
+                try { Thread.sleep(25) } catch (e: InterruptedException) { break }
+            }
+            return doubanLookup[key]?.ifEmpty { null }
+        }
+        try {
+            val text = try {
+                fetchText(
+                    "https://movie.douban.com/j/subject_suggest?q=" + java.net.URLEncoder.encode(q, "UTF-8"),
+                    "https://movie.douban.com/"
+                )
+            } catch (e: Throwable) {
+                null
+            } ?: return null
+            val arr = runCatching { org.json.JSONArray(text) }.getOrNull() ?: return null
+            val nq = normalizeTitle(q)
+            var best = ""
+            var bestScore = 0
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val img = o.optString("img")
+                if (img.isEmpty()) continue
+                val nt = normalizeTitle(o.optString("title"))
+                var score = when {
+                    nt == nq -> 4
+                    nt.startsWith(nq) || nq.startsWith(nt) -> 3
+                    nt.contains(nq) || nq.contains(nt) -> 2
+                    else -> 0
+                }
+                if (score <= 0) continue
+                if (year.isNotBlank() && o.optString("year").trim() == year.trim()) score += 2
+                if (score > bestScore) { bestScore = score; best = img }
+            }
+            if (best.isEmpty()) {
+                doubanLookup[key] = ""
+                return null
+            }
+            val out = doubanUpgrade(best, level)
+            doubanLookup[key] = out
+            return out
+        } finally {
+            doubanInflight.remove(key, mine)
+        }
+    }
+
+    /* ---- 豆瓣评分 + 名单：subject_suggest 找条目 → subject_abstract 拿 rate / directors / actors ----
+       片源站接口不返回评分，详情页用它补上豆瓣评分（失败不缓存，下次再试）。 ---- */
+    private val doubanMetaCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun doubanMeta(title: String, year: String = ""): org.json.JSONObject? {
+        val q = title.trim()
+        if (q.isEmpty() || q == "未命名") return null
+        val y = year.trim()
+        val key = "$q|$y"
+        doubanMetaCache[key]?.let { return if (it.isEmpty()) null else runCatching { org.json.JSONObject(it) }.getOrNull() }
+        return try {
+            val text = fetchText(
                 "https://movie.douban.com/j/subject_suggest?q=" + java.net.URLEncoder.encode(q, "UTF-8"),
                 "https://movie.douban.com/"
-            )
+            ) ?: return null
+            val arr = runCatching { org.json.JSONArray(text) }.getOrNull() ?: return null
+            val nq = normalizeTitle(q)
+            var bestId = ""
+            var bestScore = 0
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id")
+                if (id.isEmpty()) continue
+                val nt = normalizeTitle(o.optString("title"))
+                var score = when {
+                    nt == nq -> 100
+                    nt.startsWith(nq) || nq.startsWith(nt) -> 40
+                    nt.contains(nq) || nq.contains(nt) -> 12
+                    else -> 0
+                }
+                if (score <= 0) continue
+                val cy = o.optString("year").trim()
+                if (y.isNotEmpty() && cy == y) score += 20
+                else if (y.isNotEmpty() && cy.isNotEmpty()) {
+                    val dy = kotlin.math.abs((cy.toIntOrNull() ?: 9999) - (y.toIntOrNull() ?: 0))
+                    if (dy <= 1) score += 8
+                }
+                val tp = o.optString("type")
+                if (tp == "movie" || tp == "tv") score += 3
+                if (score > bestScore) { bestScore = score; bestId = id }
+            }
+            if (bestId.isEmpty()) { doubanMetaCache[key] = ""; return null }
+            val t2 = fetchText(
+                "https://movie.douban.com/j/subject_abstract?subject_id=" + bestId,
+                "https://movie.douban.com/"
+            ) ?: return null
+            val j = runCatching { org.json.JSONObject(t2) }.getOrNull() ?: return null
+            val s = j.optJSONObject("subject") ?: return null
+            val out = org.json.JSONObject()
+            out.put("rate", s.optString("rate"))
+            out.put("directors", s.optJSONArray("directors") ?: org.json.JSONArray())
+            out.put("actors", s.optJSONArray("actors") ?: org.json.JSONArray())
+            out.put("year", s.optString("release_year"))
+            doubanMetaCache[key] = out.toString()
+            out
         } catch (e: Throwable) {
             null
-        } ?: return null
-        val arr = runCatching { org.json.JSONArray(text) }.getOrNull() ?: return null
-        val nq = normalizeTitle(q)
-        var best = ""
-        var bestScore = 0
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            val img = o.optString("img")
-            if (img.isEmpty()) continue
-            val nt = normalizeTitle(o.optString("title"))
-            var score = when {
-                nt == nq -> 4
-                nt.startsWith(nq) || nq.startsWith(nt) -> 3
-                nt.contains(nq) || nq.contains(nt) -> 2
-                else -> 0
-            }
-            if (score <= 0) continue
-            if (year.isNotBlank() && o.optString("year").trim() == year.trim()) score += 2
-            if (score > bestScore) { bestScore = score; best = img }
         }
-        if (best.isEmpty()) {
-            doubanLookup[key] = ""
-            return null
-        }
-        val out = doubanUpgrade(best, level)
-        doubanLookup[key] = out
-        return out
     }
 
     private fun fetchImage(url: String, referer: String): ByteArray? {
@@ -478,9 +592,10 @@ object NetImages {
         }.apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
-    /** 预热：只走 load 的缓存链路，不关心返回值 */
+    /** 预热：只走 load 的缓存链路，不关心返回值；已在内存里的直接跳过 */
     fun prefetch(url: String, referer: String, maxWidth: Int) {
         if (url.isEmpty() || url.startsWith("data:")) return
+        if (peek(url, maxWidth) != null) return
         runCatching { load(url, referer, maxWidth) }
     }
 
@@ -505,9 +620,14 @@ object NetImages {
         return sample
     }
 
+    /* 百度图床对失效/防盗链的转存图（gimg*.baidu.com/gimg/...?src=...）会回 200 + 一张 1x1 的占位 gif，
+       解码出来非空，界面就成了一块灰底（看着像「没封面」却不会去试备选图）。宽高这么小的直接当失败。 */
+    private const val MIN_POSTER_PX = 48
+
     private fun decodeBytes(bytes: ByteArray, maxWidth: Int): android.graphics.Bitmap? {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth < MIN_POSTER_PX || bounds.outHeight < MIN_POSTER_PX) return null
         val opts = android.graphics.BitmapFactory.Options().apply {
             inSampleSize = sampleFor(bounds.outWidth, maxWidth)
             /* maxWidth=0 是详情页全幅大图（不降采样）：用 32 位色，避免 RGB_565 在暗场渐变上出色带 */
@@ -519,6 +639,7 @@ object NetImages {
     private fun decodeDisk(f: java.io.File, maxWidth: Int): android.graphics.Bitmap? {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeFile(f.absolutePath, bounds)
+        if (bounds.outWidth < MIN_POSTER_PX || bounds.outHeight < MIN_POSTER_PX) return null
         val opts = android.graphics.BitmapFactory.Options().apply {
             inSampleSize = sampleFor(bounds.outWidth, maxWidth)
             inPreferredConfig = if (maxWidth == 0) android.graphics.Bitmap.Config.ARGB_8888 else android.graphics.Bitmap.Config.RGB_565
@@ -549,6 +670,28 @@ object NetImages {
         }
     }
 
+    /* 多候选封面竞速用的共享线程池（条目有多个片源封面时同时拉，谁先成功用谁） */
+    private val racePool = java.util.concurrent.Executors.newFixedThreadPool(6) { r ->
+        Thread(r, "poster-race").apply { isDaemon = true }
+    }
+
+    /** 多张候选图竞速：同时拉，谁先成功用谁（主封面失效/占位图时快速兜底，不必逐张等超时）。 */
+    fun loadFirst(candidates: List<Pair<String, String>>, maxWidth: Int): android.graphics.Bitmap? {
+        val list = candidates.filter { it.first.isNotEmpty() && !it.first.startsWith("data:") }
+        if (list.isEmpty()) return null
+        if (list.size == 1) return load(list[0].first, list[0].second, maxWidth)
+        val found = java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap?>(null)
+        val latch = java.util.concurrent.CountDownLatch(1)
+        for (c in list) {
+            racePool.execute {
+                val b = runCatching { load(c.first, c.second, maxWidth) }.getOrNull()
+                if (b != null && found.compareAndSet(null, b)) latch.countDown()
+            }
+        }
+        runCatching { latch.await(15, java.util.concurrent.TimeUnit.SECONDS) }
+        return found.get()
+    }
+
     fun load(url: String, referer: String, maxWidth: Int): android.graphics.Bitmap? {
         if (url.isEmpty() || url.startsWith("data:")) return null
         val key = "$url@$maxWidth"
@@ -558,9 +701,10 @@ object NetImages {
         /* 先看磁盘：上次启动存下来的图直接解码上屏 */
         diskFile(key)?.let { f ->
             if (f.exists() && f.length() > 0) {
-                val b = runCatching { decodeDisk(f, maxWidth) }.getOrNull()
+                val b = runCatching { decodeLimited { decodeDisk(f, maxWidth) } }.getOrNull()
                 if (b != null) {
                     cache.put(key, b)
+                    remember(url, b)
                     f.setLastModified(System.currentTimeMillis())
                     return b
                 }
@@ -589,11 +733,19 @@ object NetImages {
             acquired = true
             /* 排队期间可能已经有人下好了 */
             cache.get(key)?.let { return it }
-            val bytes = fetchImage(url, referer) ?: return null
-            val bmp = decodeBytes(bytes, maxWidth)
+            val bytes = fetchImage(url, referer)
+            if (bytes == null) {
+                synchronized(failed) { failed[key] = System.currentTimeMillis() }
+                return null
+            }
+            val bmp = decodeLimited { decodeBytes(bytes, maxWidth) }
             if (bmp != null) {
                 cache.put(key, bmp)
+                remember(url, bmp)
                 saveDisk(key, bytes)
+            } else {
+                /* 假图（1x1 占位 gif）也按失败记 4 分钟，别每次都重新拉一遍 */
+                synchronized(failed) { failed[key] = System.currentTimeMillis() }
             }
             bmp
         } catch (e: Throwable) {

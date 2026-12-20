@@ -2,11 +2,16 @@ package com.possi.tvbox;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -102,6 +107,64 @@ public final class Danmaku {
             }
         }
         return null;
+    }
+
+
+    /**
+     * 同步拉取（调用方放后台线程）：优先蜘蛛 playerContent 自带的 danmaku 代理地址
+     * （玩偶哥哥等 FongMi 系源会返回 http://127.0.0.1:-1/proxy?do=danmu...，由内置代理转到
+     *  spider 的 ProxyOrigin，能取到源站自己的弹幕），拿不到再回退 B 站正片弹幕 / 用户自定义接口。
+     */
+    public static List<DanmakuView.Item> fetchSmart(String videoUrl, String title,
+                                                   String spiderDanmakuUrl, String apiTemplate) {
+        return fetchSmart(videoUrl, title, spiderDanmakuUrl, apiTemplate, 0);
+    }
+
+    public static List<DanmakuView.Item> fetchSmart(String videoUrl, String title,
+                                                   String spiderDanmakuUrl, String apiTemplate, int episode) {
+        List<DanmakuView.Item> out = new ArrayList<>();
+        String raw = spiderDanmakuUrl == null ? "" : spiderDanmakuUrl.trim();
+        if (!raw.isEmpty()) {
+            try {
+                if (raw.startsWith("/")) raw = "http://127.0.0.1:-1" + raw;
+                String fixed = SpiderHost.fixProxyUrl(raw);
+                String body = get(fixed);
+                List<DanmakuView.Item> one = (body != null && !body.trim().isEmpty()) ? parseAny(body) : null;
+                if (one != null && !one.isEmpty()) out.addAll(one);
+                Log.i("PossiDanmaku", "spider dm bodyLen=" + (body == null ? -1 : body.length())
+                        + " parsed=" + (one == null ? 0 : one.size()));
+                if (body != null && !body.isEmpty()) {
+                    Log.i("PossiDanmaku", "spider dm head=" + body.substring(0, Math.min(240, body.length())).replace('\n', ' '));
+                }
+            } catch (Throwable e) {
+                Log.i("PossiDanmaku", "spider dm failed: " + e);
+            }
+        }
+        if (!out.isEmpty()) return out;
+        /* 兜底 1：B 站正片弹幕（免鉴权，按片名匹配条目后取对应集 XML；请求带游客 buvid Cookie） */
+        try {
+            List<DanmakuView.Item> bili = fetchBili(title, episode);
+            if (bili != null && !bili.isEmpty()) {
+                Log.i("PossiDanmaku", "bili dm ok title=" + title + " ep=" + episode + " count=" + bili.size());
+                out.addAll(bili);
+            } else {
+                Log.i("PossiDanmaku", "bili dm empty title=" + title + " ep=" + episode);
+            }
+        } catch (Throwable e) {
+            Log.i("PossiDanmaku", "bili dm failed: " + e);
+        }
+        if (!out.isEmpty()) return out;
+        /* 兜底 2：用户自定义弹幕接口模板 */
+        String custom = apiTemplate == null ? "" : apiTemplate.trim();
+        if (!custom.isEmpty()) {
+            try {
+                List<DanmakuView.Item> fallback = fetch(videoUrl, title, custom);
+                if (fallback != null && !fallback.isEmpty()) out.addAll(fallback);
+            } catch (Throwable e) {
+                Log.i("PossiDanmaku", "custom dm failed: " + e);
+            }
+        }
+        return out;
     }
 
     /**
@@ -330,6 +393,222 @@ public final class Danmaku {
         it.color = color > 0 ? (int) (0xFF000000L | (color & 0xFFFFFFL)) : 0xFFFFFFFF;
         return it;
     }
+
+    /* ======================= B 站正片弹幕（免鉴权，源站失效时的兜底） ======================= */
+
+    private static volatile String biliCookie = "";
+    private static volatile long biliCookieAt = 0L;
+
+    private static String biliGet(String url, String referer) throws Exception {
+        String ck = biliCookie;
+        if (ck.isEmpty() || System.currentTimeMillis() - biliCookieAt > 3600_000L) {
+            try {
+                String spi = httpGetText("https://api.bilibili.com/x/frontend/finger/spi", "https://www.bilibili.com/", "");
+                JSONObject o = new JSONObject(spi);
+                JSONObject d = o.optJSONObject("data");
+                if (d != null) {
+                    ck = "buvid3=" + d.optString("b_3", "") + "; buvid4=" + d.optString("b_4", "");
+                    biliCookie = ck;
+                    biliCookieAt = System.currentTimeMillis();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return httpGetText(url, referer == null ? "https://www.bilibili.com/" : referer, ck);
+    }
+
+    private static String httpGetText(String url, String referer, String cookie) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(5000);
+        c.setReadTimeout(8000);
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        c.setRequestProperty("Accept", "application/json, text/plain, */*");
+        c.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9");
+        if (referer != null) c.setRequestProperty("Referer", referer);
+        if (cookie != null && !cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
+        c.setRequestProperty("Accept-Encoding", "identity");
+        c.setInstanceFollowRedirects(true);
+        int code = c.getResponseCode();
+        if (code < 200 || code >= 300) {
+            c.disconnect();
+            throw new Exception("HTTP " + code);
+        }
+        InputStream in = c.getInputStream();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        in.close();
+        String enc = c.getContentEncoding();
+        c.disconnect();
+        byte[] raw = bos.toByteArray();
+        /* B 站弹幕 XML 即使请求 identity 也会以 deflate 压缩返回，Android 的 HttpURLConnection 不会自动解 deflate */
+        if (enc != null && enc.toLowerCase().contains("deflate")) {
+            raw = inflate(raw);
+        } else if (enc != null && enc.toLowerCase().contains("gzip")) {
+            try {
+                GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(raw));
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                while ((n = gz.read(buf)) > 0) out.write(buf, 0, n);
+                gz.close();
+                raw = out.toByteArray();
+            } catch (Throwable ignored) {
+            }
+        }
+        return new String(raw, "UTF-8");
+    }
+
+    private static byte[] inflate(byte[] data) {
+        for (int mode = 0; mode < 2; mode++) {
+            try {
+                Inflater inf = new Inflater(mode == 1);
+                InflaterInputStream zis = new InflaterInputStream(new ByteArrayInputStream(data), inf);
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = zis.read(buf)) > 0) out.write(buf, 0, n);
+                zis.close();
+                inf.end();
+                if (out.size() > 0) return out.toByteArray();
+            } catch (Throwable ignored) {
+            }
+        }
+        return data;
+    }
+
+    private static String cleanBiliTitle(String raw) {
+        if (raw == null) return "";
+        return raw.replaceAll("<[^>]+>", "").trim();
+    }
+
+    private static String normTitle(String raw) {
+        if (raw == null) return "";
+        String t = cleanBiliTitle(raw);
+        t = t.replaceAll("[（(【\\[].*?[）)】\\]]", "");
+        t = t.replaceAll("[^0-9A-Za-z\\u4e00-\\u9fff]", "");
+        return t.toLowerCase();
+    }
+
+    private static int lcsLen(String a, String b) {
+        int n = a.length(), m = b.length();
+        if (n == 0 || m == 0) return 0;
+        int[] prev = new int[m + 1];
+        int[] cur = new int[m + 1];
+        for (int i = 1; i <= n; i++) {
+            char ca = a.charAt(i - 1);
+            for (int j = 1; j <= m; j++) {
+                cur[j] = ca == b.charAt(j - 1) ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+            }
+            int[] t = prev; prev = cur; cur = t;
+            java.util.Arrays.fill(cur, 0);
+        }
+        return prev[m];
+    }
+
+    private static double titleScore(String queryNorm, String candNorm) {
+        if (queryNorm.isEmpty() || candNorm.isEmpty()) return 0;
+        if (queryNorm.equals(candNorm)) return 1.0;
+        if (queryNorm.contains(candNorm) || candNorm.contains(queryNorm)) {
+            return 0.86 + 0.1 * Math.min(queryNorm.length(), candNorm.length()) / Math.max(queryNorm.length(), candNorm.length());
+        }
+        int l = lcsLen(queryNorm, candNorm);
+        return (double) l / Math.max(queryNorm.length(), candNorm.length());
+    }
+
+    private static List<DanmakuView.Item> fetchBili(String title, int episode) {
+        String name = cleanBiliTitle(title);
+        if (name.isEmpty()) return null;
+        String qn = normTitle(name);
+        if (qn.isEmpty()) return null;
+        JSONObject best = null;
+        double bestScore = 0;
+        String[] types = {"media_ft", "media_bangumi"};
+        for (String type : types) {
+            try {
+                String url = "https://api.bilibili.com/x/web-interface/search/type?search_type=" + type + "&keyword=" + URLEncoder.encode(name, "UTF-8");
+                String body = biliGet(url, "https://www.bilibili.com/");
+                JSONObject root = new JSONObject(body);
+                if (root.optInt("code", -1) != 0) continue;
+                JSONObject data = root.optJSONObject("data");
+                JSONArray arr = data == null ? null : data.optJSONArray("result");
+                if (arr == null) continue;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject r = arr.optJSONObject(i);
+                    if (r == null) continue;
+                    double sc = titleScore(qn, normTitle(cleanBiliTitle(r.optString("title", ""))));
+                    if (sc > bestScore) { bestScore = sc; best = r; }
+                }
+            } catch (Throwable e) {
+                Log.i("PossiDanmaku", "bili search " + type + " err: " + e);
+            }
+        }
+        if (best == null || bestScore < 0.62) {
+            Log.i("PossiDanmaku", "bili no match score=" + bestScore);
+            return null;
+        }
+        long sid = best.optLong("season_id", 0);
+        if (sid <= 0) sid = best.optLong("pgc_season_id", 0);
+        if (sid <= 0) return null;
+        long epId = 0, cid = 0;
+        try {
+            String sb = biliGet("https://api.bilibili.com/pgc/view/web/season?season_id=" + sid, "https://www.bilibili.com/");
+            JSONObject sr = new JSONObject(sb);
+            JSONObject res = sr.optJSONObject("result");
+            if (res == null) return null;
+            JSONArray eps = res.optJSONArray("episodes");
+            if (eps != null && eps.length() > 0) {
+                int idx = episode <= 1 ? 0 : (episode - 1);
+                if (idx >= eps.length()) {
+                    Log.i("PossiDanmaku", "bili ep out of range ep=" + episode + " total=" + eps.length());
+                    return null;
+                }
+                JSONObject e = eps.optJSONObject(idx);
+                if (e != null) {
+                    epId = e.optLong("id", 0);
+                    cid = e.optLong("cid", 0);
+                }
+            }
+            if (cid <= 0) {
+                JSONArray secs = res.optJSONArray("section");
+                if (secs != null) for (int i = 0; i < secs.length() && cid <= 0; i++) {
+                    JSONObject sec = secs.optJSONObject(i);
+                    JSONArray se = sec == null ? null : sec.optJSONArray("episodes");
+                    if (se == null) continue;
+                    for (int j = 0; j < se.length(); j++) {
+                        JSONObject e = se.optJSONObject(j);
+                        if (e == null) continue;
+                        String et = (e.optString("title", "") + " " + e.optString("long_title", "")).toLowerCase();
+                        if (et.contains("pv") || et.contains("预告") || et.contains("花絮") || et.contains("特辑") || et.contains("幕后")) continue;
+                        epId = e.optLong("id", 0);
+                        cid = e.optLong("cid", 0);
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            Log.i("PossiDanmaku", "bili season err: " + e);
+        }
+        if (cid <= 0) {
+            Log.i("PossiDanmaku", "bili no main episode (only PV / not online) sid=" + sid);
+            return null;
+        }
+        String referer = epId > 0 ? "https://www.bilibili.com/bangumi/play/ep" + epId : "https://www.bilibili.com/";
+        String xml = null;
+        try {
+            xml = biliGet("https://api.bilibili.com/x/v1/dm/list.so?oid=" + cid, referer);
+        } catch (Throwable e) {
+            Log.i("PossiDanmaku", "bili dm api err: " + e);
+        }
+        if (xml == null || xml.indexOf("<d ") < 0) {
+            try {
+                xml = biliGet("https://comment.bilibili.com/" + cid + ".xml", referer);
+            } catch (Throwable e) {
+                Log.i("PossiDanmaku", "bili dm comment err: " + e);
+            }
+        }
+        return parseXml(xml);
+    }
+
 
     private static final Pattern XML_D = Pattern.compile(
             "<d\\s+p=\"([^\"]*)\"[^>]*>([\\s\\S]*?)</d>", Pattern.CASE_INSENSITIVE);

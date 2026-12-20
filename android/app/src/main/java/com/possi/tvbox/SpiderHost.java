@@ -249,12 +249,62 @@ final class SpiderHost {
         if (loader == null) throw new IllegalStateException("spider 未安装");
         if (proxyMethod == null) {
             Object pl = loader.loadClass("com.github.catvod.spider.Init").getMethod("loader").invoke(null);
-            Class<?> c = Class.forName("com.github.catvod.spider.ProxyOrigin", true, (ClassLoader) pl);
+            Class<?> c;
+            try {
+                /* FongMi 的 JarLoader 调的是 com.github.catvod.spider.Proxy.proxy(Map)（含 netdisk / danmu 等 do=xxx）；
+                   它和 Init 一样在 spider.jar 壳里，必须用加载 spider.jar 的 DexClassLoader 找 */
+                c = Class.forName("com.github.catvod.spider.Proxy", true, (ClassLoader) loader);
+            } catch (Throwable e) {
+                try {
+                    c = Class.forName("com.github.catvod.spider.Proxy", true, (ClassLoader) pl);
+                } catch (Throwable e2) {
+                    c = Class.forName("com.github.catvod.spider.ProxyOrigin", true, (ClassLoader) pl);
+                }
+            }
+            cachedProxyClassName = c.getName();
             proxyMethod = c.getDeclaredMethod("proxy", java.util.Map.class);
             proxyMethod.setAccessible(true);
         }
-        return (Object[]) proxyMethod.invoke(null, params);
+        /* 代理线程是自建线程，上下文类加载器默认是宿主；加固壳里的 Proxy 分发可能靠 TCCL 找类 */
+        ClassLoader prevCl = Thread.currentThread().getContextClassLoader();
+        Object[] pr;
+        try {
+            Thread.currentThread().setContextClassLoader((ClassLoader) loader);
+            pr = (Object[]) proxyMethod.invoke(null, params);
+        } finally {
+            Thread.currentThread().setContextClassLoader(prevCl);
+        }
+        if ("danmu".equals(params.get("do"))) {
+            StringBuilder sb = new StringBuilder();
+            if (pr != null) for (Object o : pr) sb.append(o == null ? "null" : (o instanceof byte[] ? ("bytes[" + ((byte[]) o).length + "]") : (o instanceof java.io.InputStream ? streamDiag((java.io.InputStream) o) : String.valueOf(o).substring(0, Math.min(60, String.valueOf(o).length()))))).append(" | ");
+            android.util.Log.i("PossiDanmaku", "proxyHandle class=" + (cachedProxyClassName) + " res=" + sb + " params=" + params.keySet());
+        }
+        return pr;
     }
+    private static String streamDiag(java.io.InputStream in) {
+        StringBuilder d = new StringBuilder("stream:").append(in.getClass().getName());
+        if (in instanceof java.io.ByteArrayInputStream) d.append("[").append(((java.io.ByteArrayInputStream) in).available()).append("]");
+        try {
+            java.lang.reflect.Field f = in.getClass().getDeclaredField("ch");
+            f.setAccessible(true);
+            Object ch = f.get(in);
+            d.append(" ch=").append(ch == null ? "null" : ch.getClass().getName());
+            if (ch instanceof java.nio.channels.SocketChannel) {
+                d.append(" remote=").append(((java.nio.channels.SocketChannel) ch).getRemoteAddress());
+            } else if (ch instanceof java.nio.channels.FileChannel) {
+                d.append(" size=").append(((java.nio.channels.FileChannel) ch).size()).append(" pos=").append(((java.nio.channels.FileChannel) ch).position());
+                try {
+                    java.lang.reflect.Field pf = ch.getClass().getDeclaredField("fd");
+                    pf.setAccessible(true);
+                } catch (Throwable ignored) { }
+            }
+        } catch (Throwable t) {
+            d.append(" chErr=").append(t);
+        }
+        return d.toString();
+    }
+
+    private static String cachedProxyClassName = "";
 
     /** 找出本进程自己监听的代理端口（加固包一般在 6677；万一被占会顺延） */
     static synchronized int ensureProxyPort() {

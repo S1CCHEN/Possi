@@ -349,26 +349,51 @@
 
   /* ---------------- 搜索（流式） ---------------- */
 
+  /* 搜索代号：每次新搜索 / 主动取消都 +1。旧的 callSearch 看到代号变了就停手：
+     队列里还没派发的站点不再请求、不再往原生回包（省流量/资源，旧关键词的结果也不会串到新结果里） */
+  var SEARCH_GEN = 0;
+
   function callSearch(cbId, a) {
     var kw = String(a.kw || '').replace(/^\s+|\s+$/g, '');
     if (!kw) {
       send(cbId, { ok: false, error: '请输入关键词', final: true });
       return;
     }
+    var myGen = ++SEARCH_GEN;
+    function stale() { return myGen !== SEARCH_GEN; }
     var groups = [];
     var finished = false;
 
     function flush(final, extra) {
+      if (stale()) { if (final) finished = true; return; }
       var o = { groups: groups.slice(), final: !!final };
       if (extra) for (var k in extra) o[k] = extra[k];
       send(cbId, o);
       if (final) finished = true;
     }
+    /* 被新搜索取代时，给旧 cbId 回一个 cancelled + final，让原生侧的请求表能清理掉，不再有后续回调 */
+    function closeCancelled() {
+      if (finished) return;
+      finished = true;
+      send(cbId, { ok: true, cancelled: true, groups: [], final: true });
+    }
 
     ensureConfig(false).then(function () {
+      if (stale()) { closeCancelled(); return; }
+      var cur = activeSite();
       var sites = siteList().filter(function (s) { return s && s.api && s.searchable; });
+      /* 搜索顺序：当前站点 → 玩偶哥哥 → CMS 直连 → 其它 spider。
+         玩偶哥哥资源准、起播稳，排前面让它最先回包上屏（原生搜索页也会把它置顶）。 */
+      function sitePrio(s) {
+        if (cur && s.key === cur.key) return 0;
+        var n = String(s.name || '') + ' ' + String(s.key || '');
+        if (n.indexOf('玩偶') >= 0 || /wogg/i.test(n)) return 1;
+        return s.kind === 'cms' ? 2 : 3;
+      }
+      sites = sites.slice().sort(function (a, b) { return sitePrio(a) - sitePrio(b); });
       API.setSearchConfig({ threads: 6, exact: false });
       return API.aggregateSearch(kw, sites, function (g) {
+        if (stale()) return;
         groups.push({
           siteKey: g.key || '',
           siteName: g.name || '',
@@ -377,11 +402,16 @@
         });
         if (!finished) flush(false);
       }, function (prog) {
+        if (stale()) return;
         if (prog && prog.total > 0 && prog.done >= prog.total && !finished) flush(true);
-      });
+      }, stale);
     }).then(function () {
-      if (!finished) flush(true);
+      if (finished) return;
+      if (stale()) closeCancelled(); else flush(true);
     }).catch(function (e) {
+      if (finished) return;
+      if (stale()) { closeCancelled(); return; }
+      finished = true;
       send(cbId, { ok: false, error: msg(e), final: true });
     });
   }
@@ -393,6 +423,21 @@
       send(cbId, { ok: true, titles: titles || [], final: true });
     }).catch(function (e) {
       send(cbId, { ok: false, error: msg(e), titles: [], final: true });
+    });
+  }
+
+  /* ---------------- 搜索预判（豆瓣联想） ---------------- */
+
+  function callSuggest(cbId, a) {
+    var kw = String(a.kw || '').replace(/^\s+|\s+$/g, '');
+    if (!kw || !API.doubanSuggest) {
+      send(cbId, { ok: true, items: [], final: true });
+      return;
+    }
+    API.doubanSuggest(kw).then(function (list) {
+      send(cbId, { ok: true, items: list || [], final: true });
+    }).catch(function () {
+      send(cbId, { ok: true, items: [], final: true });
     });
   }
 
@@ -535,6 +580,21 @@
     return next();
   }
 
+  function danmakuUrlOf(res) {
+    var d = res && res.danmaku;
+    if (!d) return '';
+    if (typeof d === 'string') return d.trim();
+    if (Array.isArray(d)) {
+      for (var i = 0; i < d.length; i++) {
+        var x = d[i];
+        if (x && x.url) return String(x.url).trim();
+        if (typeof x === 'string' && x.trim()) return x.trim();
+      }
+    }
+    if (typeof d === 'object' && d.url) return String(d.url).trim();
+    return '';
+  }
+
   function callPlay(cbId, a) {
     var key = String(a.id || '');
     var it = LAST_DETAIL[key] || RAW[key];
@@ -605,6 +665,7 @@
             name: epName,
             from: c.from || from,
             format: String((res && res.format) || ''),
+            danmaku: danmakuUrlOf(res),
             switched: i > 0,
             final: true
           });
@@ -1093,8 +1154,11 @@
     boot: function (a, cbId) { return callBoot(); },
     home: function (a, cbId) { callHome(cbId); return null; },
     search: function (a, cbId) { callSearch(cbId, a); return null; },
+    /* 输入被清空 / 还在拼音组合时调一下：把正在跑的那轮搜索作废掉（剩余站点不再请求） */
+    cancelSearch: function () { SEARCH_GEN++; return { cancelled: true }; },
     detail: function (a, cbId) { callDetail(cbId, a); return null; },
       hotSearch: function (a, cbId) { callHotSearch(cbId); return null; },
+    suggest: function (a, cbId) { callSuggest(cbId, a); return null; },
     play: function (a, cbId) { callPlay(cbId, a); return null; },
     live: function (a, cbId) { callLive(cbId, a); return null; },
     dav: function (a, cbId) { callDav(cbId, a); return null; },

@@ -34,8 +34,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,8 +99,19 @@ class PhoneActivity : ComponentActivity() {
         ScanUiStyler.setPhoneStyle(true, phoneDark)
         ScanUiStyler.setHost(this)
         SystemToastHook.install(this)
-        // 挂上隐藏 WebView 数据引擎（与 TV 原生版同一套 data.js / api.js）：源仓库 / 云盘 / 更新 都走真实数据
-        PhoneEngine.ensure(this)
+        // 海报内存/磁盘缓存先就绪（只建目录 + 后台清超量，很轻），首帧就能直接命中磁盘缓存出图
+        runCatching { com.possi.tvbox.NetImages.warm(applicationContext) }
+        runCatching { com.possi.tvbox.NetImages.setConcurrency(8) }
+        // 隐藏 WebView 数据引擎（与 TV 原生版同一套 data.js / api.js）挪到首帧画完再挂：
+        // WebView 初始化 + 加载 native-engine.html 要一两百毫秒，放在 onCreate 里会直接拖慢冷启动第一帧
+        val actRef = this
+        android.view.Choreographer.getInstance().postFrameCallback(object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                android.view.Choreographer.getInstance().postFrameCallback {
+                    runCatching { PhoneEngine.ensure(actRef) }
+                }
+            }
+        })
         setContent {
             val dark = phoneDark
             SideEffect {
@@ -146,13 +160,20 @@ internal fun PhoneApp() {
 
     var tab by remember { mutableStateOf("home") }
     var lastMain by remember { mutableStateOf("home") }
-    var scrolled by remember { mutableStateOf(false) }
     var catOpen by remember { mutableStateOf(false) }
-    var searchOpen by remember { mutableStateOf(false) }
-    var searchSeed by remember { mutableStateOf("") }
+    // 调试入口：am start ... --es possi_q "关键词" 直接带着关键词进搜索页
+    val launchQ = remember { ((ctx as? android.app.Activity)?.intent?.getStringExtra("possi_q") ?: "").trim() }
+    var searchOpen by remember { mutableStateOf(launchQ.isNotEmpty()) }
+    var searchSeed by remember { mutableStateOf(launchQ) }
     var searchKey by remember { mutableIntStateOf(0) }
     var detailItem by remember { mutableStateOf<TvItem?>(null) }
     var detailAuto by remember { mutableStateOf(false) }
+    var detailResume by remember { mutableStateOf<HistoryEntry?>(null) }
+    /* 右下角「继续播放」悬浮卡：冷启动读最近一条带断点的历史，8 秒无人点自动收起 */
+    var resumeEntry by remember { mutableStateOf<HistoryEntry?>(null) }
+    var resumeShow by remember { mutableStateOf(false) }
+    var resumeRemain by remember { mutableFloatStateOf(0f) }
+    var resumeSeq by remember { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf("") }
     var mineRefresh by remember { mutableIntStateOf(0) }
     var toastMsg by remember { mutableStateOf<String?>(null) }
@@ -170,11 +191,15 @@ internal fun PhoneApp() {
     var homeSiteName by remember { mutableStateOf("") }
     var homeSiteKey by remember { mutableStateOf("") }
     var homeReload by remember { mutableIntStateOf(0) }
+    var homeLoadedCat by remember { mutableStateOf<String?>(null) }
 
     val gridState = remember { LazyGridState() }
     val liveState = remember { LazyListState() }
     val liveBridge = remember { LivePlatformBridge() }
     val driveState = remember { LazyListState() }
+    val historyState = remember { LazyGridState() }
+    var historyEntries by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+    var historyReload by remember { mutableIntStateOf(0) }
     val mineState = remember { LazyListState() }
 
     fun toast(msg: String) { toastMsg = msg; toastSeq++ }
@@ -186,6 +211,37 @@ internal fun PhoneApp() {
     LaunchedEffect(Unit) {
         val m = PhoneEngine.await("meta")
         if (m != null) homeSiteKey = m.optString("siteKey")
+    }
+    /* 冷启动：最近一条带播放进度的历史 → 弹出右下角继续播放卡（带关键词直达搜索时不打扰） */
+    LaunchedEffect(Unit) {
+        if (launchQ.isEmpty()) {
+            val e = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val first = PhoneHistory.load(ctx).firstOrNull { it.posMs > 0L } ?: return@withContext null
+                // 旧记录封面可能是百度图床坏链：按片名查豆瓣海报并预热进内存，卡片不能空白
+                kotlinx.coroutines.withTimeoutOrNull(3000L) { PhoneHistory.ensurePoster(ctx, first) } ?: first
+            }
+            if (e != null) {
+                resumeEntry = e
+                resumeSeq++
+            }
+        }
+    }
+    /* 8 秒倒计时：按帧驱动环形进度，到 0 自动收起 */
+    LaunchedEffect(resumeSeq) {
+        if (resumeSeq == 0) return@LaunchedEffect
+        resumeShow = true
+        resumeRemain = 1f
+        val t0 = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val f = 1f - ((now - t0) / 1_000_000f) / 8000f
+            if (f <= 0f) {
+                resumeRemain = 0f
+                resumeShow = false
+                break
+            }
+            resumeRemain = f
+        }
     }
     LaunchedEffect(mineRefresh) {
         if (mineRefresh == 0) return@LaunchedEffect
@@ -200,6 +256,7 @@ internal fun PhoneApp() {
         val sk = m?.optString("siteKey") ?: ""
         if (sk != homeSiteKey) {
             homeSiteKey = sk
+            homeLoadedCat = null
             homeCatId = ""
             homeCats = listOf(HomeCat("", "全部"))
             homeReload++
@@ -208,21 +265,41 @@ internal fun PhoneApp() {
 
     // 首页数据：选了分类 / 手动重试 / 换了站点 → 重新拉第一页
     LaunchedEffect(homeCatId, homeReload) {
-        homeLoading = true
-        homeError = ""
-        homeItems = emptyList()
-        homePage = 1
-        homePageCount = 1
-        val r = PhoneEngine.await("category", JSONObject().put("id", homeCatId).put("page", 1).put("siteOnly", true))
+        /* 冷启动秒出：先把上次的首页海报墙（配合海报磁盘缓存）直接铺上，不等 WebView 引擎和源站接口。
+           引擎结果回来后在下面无感替换；切分类 / 换站点时仍然清空重拉。 */
+        if (homeCatId.isEmpty() && homeItems.isEmpty() && homeLoadedCat == null) {
+            val cached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { PhoneHomeCache.load(ctx) }.getOrNull()
+            }
+            if (cached != null && homeCatId.isEmpty() && homeItems.isEmpty()) {
+                homeItems = dedupeHome(cached.items)
+                if (cached.cats.isNotEmpty()) homeCats = cached.cats
+                if (cached.siteName.isNotEmpty()) homeSiteName = cached.siteName
+                homeLoading = false
+                homeLoadedCat = ""   // 视为「全部」分类已经有内容，不要被下面 catChanged 当切分类清掉
+            }
+        }
+        val catChanged = homeLoadedCat != homeCatId
+        if (catChanged) {
+            homeLoading = homeItems.isEmpty()
+            homeError = ""
+            homeItems = emptyList()
+            homePage = 1
+            homePageCount = 1
+        } else {
+            homeError = ""
+            if (homeItems.isEmpty()) homeLoading = true
+        }
+        val reqCat = homeCatId
+        val r = PhoneEngine.await("category", JSONObject().put("id", reqCat).put("page", 1).put("siteOnly", true))
+        if (reqCat != homeCatId) return@LaunchedEffect
         homeLoading = false
         if (r == null) {
-            homeError = "加载超时，请点重新加载"
-            homeItems = emptyList()
+            if (homeItems.isEmpty()) homeError = "加载超时，请点重新加载"
             return@LaunchedEffect
         }
         if (!r.optBoolean("ok", true) && r.optJSONArray("items") == null) {
-            homeError = r.optString("error", "分类加载失败")
-            homeItems = emptyList()
+            if (homeItems.isEmpty()) homeError = r.optString("error", "分类加载失败")
             return@LaunchedEffect
         }
         val ca = r.optJSONArray("cats")
@@ -234,11 +311,21 @@ internal fun PhoneApp() {
             }
             if (list.isNotEmpty()) homeCats = list
         }
-        homeItems = dedupeHome(parseItems(r.optJSONArray("items")))
+        val fresh = dedupeHome(parseItems(r.optJSONArray("items")))
+        if (fresh.isNotEmpty() || homeItems.isEmpty()) homeItems = fresh
+        homeLoadedCat = reqCat
         homePage = r.optInt("page", 1)
         homePageCount = r.optInt("pageCount", 1).coerceAtLeast(1)
         homeSiteName = r.optString("siteName", homeSiteName)
         if (r.optString("error").isNotEmpty() && homeItems.isEmpty()) homeError = r.optString("error")
+        if (reqCat.isEmpty() && homeItems.isNotEmpty()) {
+            val snapItems = homeItems
+            val snapCats = homeCats
+            val snapSite = homeSiteName
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { PhoneHomeCache.save(ctx, snapSite, snapCats, snapItems) }
+            }
+        }
     }
 
     fun loadMoreHome() {
@@ -262,24 +349,32 @@ internal fun PhoneApp() {
         }
     }
 
+    LaunchedEffect(tab, historyReload, detailItem) {
+        if (tab == "history" && detailItem == null) {
+            historyEntries = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PhoneHistory.load(ctx) }
+        }
+    }
+
     val catLabel = homeCats.firstOrNull { it.id == homeCatId }?.name ?: "全部"
     val pillText = when (tab) {
         "home" -> if (homeCatId.isEmpty()) "Possi" else "$catLabel · ${homeItems.size} 部"
         "live" -> "直播"
+        "history" -> "历史播放"
         "drive" -> "云盘"
         else -> "Possi"
     }
 
-    // 上滑检测：> 26px 时左上滑入玻璃胶囊
-    LaunchedEffect(tab) {
-        snapshotFlow {
+    // 上滑检测：> 26px 时左上滑入玻璃胶囊（derivedStateOf 只在跨过阈值时失效重组，不再每帧跑 snapshotFlow 协程）
+    val scrolled by remember(gridState, liveState, driveState, historyState) {
+        androidx.compose.runtime.derivedStateOf {
             when (tab) {
                 "home" -> gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 26
                 "live" -> liveState.firstVisibleItemIndex > 0 || liveState.firstVisibleItemScrollOffset > 26
+                "history" -> historyState.firstVisibleItemIndex > 0 || historyState.firstVisibleItemScrollOffset > 26
                 "drive" -> driveState.firstVisibleItemIndex > 0 || driveState.firstVisibleItemScrollOffset > 26
                 else -> false
             }
-        }.distinctUntilChanged().collect { scrolled = it }
+        }
     }
 
     fun switchTab(t: String) {
@@ -287,7 +382,6 @@ internal fun PhoneApp() {
         if (t == "mine" && tab != "mine") lastMain = tab
         catOpen = false
         tab = t
-        scrolled = false
     }
 
     Box(Modifier.fillMaxSize().background(PhoneBg)) {
@@ -296,7 +390,12 @@ internal fun PhoneApp() {
 
         // ---------------- 主内容区：内容一直滚到屏幕最顶（含状态栏下方），也一直铺到屏幕最底、
         // 从悬浮底栏玻璃下面穿过（不做底部留白，不加底部遮罩） ----------------
-        Box(Modifier.fillMaxSize().hazeSource(homeHaze)) {
+        // 全屏覆盖层（搜索 / 详情 / 设置子页）打开时，底下的首页整棵树不再参与组合与绘制：
+        // 否则首页海报墙 + Haze 离屏层会一直垫在覆盖层下面白耗 GPU/内存（返回时靠 remember 的状态与
+        // NetImages 内存缓存瞬间还原，海报同步命中内存、不闪白）
+        val hasOverlay = searchOpen || detailItem != null || sheet.isNotEmpty()
+        if (!hasOverlay) {
+        Box(Modifier.fillMaxSize().glassSource(homeHaze)) {
             AmbientBackdrop()
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -310,13 +409,24 @@ internal fun PhoneApp() {
                             siteName = homeSiteName,
                             gridState = gridState,
                             topInset = statusTop,
+                            catName = catLabel,
                             onReload = { homeReload++ },
                             onLoadMore = ::loadMoreHome
                         ) { item ->
                             detailAuto = false
+                            detailResume = null
                             detailItem = item
                         }
                         "live" -> LiveScreen(liveState, topInset = statusTop, {}, ::toast, bridge = liveBridge)
+                        "history" -> HistoryScreen(
+                            entries = historyEntries, gridState = historyState, topInset = statusTop,
+                            onOpen = { item -> detailAuto = false; detailResume = null; detailItem = item },
+                            onClear = {
+                                PhoneHistory.clear(ctx)
+                                historyEntries = emptyList()
+                                toast("已清空历史播放")
+                            }
+                        )
                         "drive" -> DriveScreen(driveState, topInset = statusTop, ::toast, onOpenSheet = { catOpen = false; sheet = it })
                         else -> MineScreen(mineState, topInset = statusTop, refreshKey = mineRefresh, onOpenSheet = { catOpen = false; sheet = it }, onToast = ::toast)
                     }
@@ -347,17 +457,38 @@ internal fun PhoneApp() {
             )
         }
 
-        // ---------------- 底部悬浮导航（离手势条 10dp，比原来更贴底） ----------------
+        // ---------------- 底部悬浮导航（贴着手势条上方 4dp，比原来再下移 12dp） ----------------
         // 不加整片底部磨砂遮罩：列表视口在底栏上方收口（见上方 Column 的 bottom padding），内容永远不会被底栏盖住。
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .padding(bottom = 4.dp)
         ) {
             HomeDock(tab = tab, haze = homeHaze, onTab = { switchTab(it) }, onSearch = {
                 searchSeed = ""; searchKey++; searchOpen = true; catOpen = false
             })
+        }
+
+        // ---------------- 右下角「继续播放」悬浮卡（C 款：海报卡 + 卡内底部玻璃条 + 右上角 8 秒环形倒计时） ----------------
+        // 只在竖屏首页、没有打开任何覆盖层时出现；冷启动弹出一次，8 秒无人点自动收起
+        val cfg = LocalConfiguration.current
+        val portrait = cfg.screenHeightDp >= cfg.screenWidthDp
+        val resumeNow = resumeEntry
+        if (resumeShow && resumeNow != null && tab == "home" && !hasOverlay && !catOpen && portrait) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 14.dp, bottom = 90.dp)
+            ) {
+                ResumeCard(entry = resumeNow, remain = resumeRemain) {
+                    resumeShow = false
+                    detailAuto = false
+                    detailResume = resumeNow
+                    detailItem = resumeNow.item
+                }
+            }
         }
 
         // ---------------- 分类弹层 ----------------
@@ -393,6 +524,7 @@ internal fun PhoneApp() {
                 )
             }
         }
+        }
 
         // ---------------- 搜索页（全屏覆盖） ----------------
         if (searchOpen) {
@@ -400,8 +532,8 @@ internal fun PhoneApp() {
                 SearchScreen(
                     initialQuery = searchSeed,
                     onClose = { searchOpen = false },
-                    onOpenShow = { item -> detailAuto = false; detailItem = item },
-                    onPlay = { item -> detailAuto = true; detailItem = item },
+                    onOpenShow = { item -> detailAuto = false; detailResume = null; detailItem = item },
+                    onPlay = { item -> detailAuto = true; detailResume = null; detailItem = item },
                     onToast = ::toast
                 )
             }
@@ -414,10 +546,11 @@ internal fun PhoneApp() {
                 RealDetailScreen(
                     item = dItem,
                     autoPlay = detailAuto,
-                    onBack = { detailItem = null; detailAuto = false },
+                    resume = detailResume,
+                    onBack = { detailItem = null; detailAuto = false; detailResume = null },
                     onToast = ::toast,
                     onSearchFallback = { kw ->
-                        detailItem = null; detailAuto = false
+                        detailItem = null; detailAuto = false; detailResume = null
                         searchSeed = kw; searchKey++; searchOpen = true
                     }
                 )

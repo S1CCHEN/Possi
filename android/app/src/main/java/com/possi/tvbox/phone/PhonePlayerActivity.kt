@@ -67,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,7 +95,10 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylist
@@ -106,6 +110,8 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.ParsingLoadable
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.possi.tvbox.Danmaku
+import com.possi.tvbox.DanmakuView
 import com.possi.tvbox.IjkPlayerCore
 import com.possi.tvbox.PlayUrls
 import com.possi.tvbox.PossiPlayer
@@ -113,12 +119,16 @@ import com.possi.tvbox.PossiToast
 import com.possi.tvbox.ScanUiStyler
 import java.io.ByteArrayInputStream
 import com.possi.tvbox.ui.TvDetail
+import com.possi.tvbox.ui.TvItem
 import com.possi.tvbox.ui.TvLine
 import com.possi.tvbox.ui.parseDetail
+import com.possi.tvbox.ui.parseItems
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.math.abs
@@ -134,6 +144,10 @@ import kotlin.math.abs
 
 private const val DEMO_STREAM = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
 private val SPEEDS = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+private val DM_SIZE_OPTS = listOf(12f, 14f, 17f, 20f, 24f, 28f)
+private val DM_ALPHA_OPTS = listOf(30, 50, 70, 85, 100)
+private val DM_AREA_OPTS = listOf(30, 50, 75, 100)
+private val DM_SPEED_OPTS = listOf(8f, 10f, 12f, 15f, 18f)
 
 internal data class RealPlaySpec(
     val title: String,
@@ -146,7 +160,10 @@ internal data class RealPlaySpec(
     val initialUrl: String,
     val initialHeader: String,
     val initialFormat: String = "",
-    val vertical: Boolean = false
+    val danmaku: String = "",
+    val vertical: Boolean = false,
+    /** 断点续播：起播后跳到这个位置（毫秒），0 = 从头播 */
+    val startPosMs: Long = 0L
 )
 
 /** 请求头：必须带默认 UA（ExoPlayer 自带的 ExoPlayerLib UA 在不少点播 CDN 上会 403，TV 端一直是同一套默认 UA） */
@@ -167,6 +184,22 @@ private fun parseHeaderMap(text: String): Map<String, String> {
         }
     }
     return out
+}
+
+/* 403/404 时的 UA 兜底顺序（社区「伪装成华为播放器」的实质就是让 CDN 的 UA 白名单放行）：
+   桌面 Chrome → 华为平板/TV 播放器 UA。只在带 HTTP 状态码的失败时各试一次 */
+private val UA_FALLBACKS = listOf(
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Linux; Android 12; HUAWEI SCMR-W09) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36"
+)
+
+/** 把 header 文本里的 User-Agent 换成指定 UA（原文本没有 UA 就补上），其余头原样保留 */
+private fun headerWithUa(text: String, ua: String): String {
+    val kept = text.split('\n', '\r').map { it.trim() }.filter { line ->
+        line.isNotEmpty() && !(line.contains(':') &&
+            line.substringBefore(':').trim().equals("user-agent", ignoreCase = true))
+    }
+    return (listOf("User-Agent: $ua") + kept).joinToString("\r\n")
 }
 
 /** 从地址 / 服务端给的 format 猜媒体类型；null = 不强制，交给 ExoPlayer 按扩展名和内容嗅探 */
@@ -261,17 +294,24 @@ internal fun mediaSourceFor(
     val http = DefaultHttpDataSource.Factory()
         .setDefaultRequestProperties(parseHeaderMap(header))
         .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(20_000)
-        .setReadTimeoutMs(25_000)
+        /* 8~10 秒快速失败：坏线路 / 死 CDN 不再白等 20 秒才交给换线 */
+        .setConnectTimeoutMs(10_000)
+        .setReadTimeoutMs(12_000)
     val upstream: androidx.media3.datasource.DataSource.Factory = PlayUrls.wrapCache(ctx, http)
     val mime = mimeOverride ?: guessMime(url, format)
     val item = MediaItem.Builder().setUri(url).apply { if (mime != null) setMimeType(mime) }.build()
+    /* 不少采集站的 TS 分片没有 AUD / 没有 IDR 关键帧，Exo 默认解析器会一直卡在缓冲；
+       打开这两个标志（media3 1.11 在 DefaultTsPayloadReaderFactory 上）能明显减少「有地址但不出画面」 */
+    val tsFlags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+        DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
     if (forceVodHls && mime == MimeTypes.APPLICATION_M3U8) {
         return HlsMediaSource.Factory(upstream)
+            .setExtractorFactory(DefaultHlsExtractorFactory(tsFlags, true))
             .setPlaylistParserFactory(VodHlsParserFactory())
             .createMediaSource(item)
     }
-    return DefaultMediaSourceFactory(upstream).createMediaSource(item)
+    return DefaultMediaSourceFactory(upstream, DefaultExtractorsFactory().setTsExtractorFlags(tsFlags))
+        .createMediaSource(item)
 }
 
 /*
@@ -314,7 +354,8 @@ private fun fmtTime(ms: Long): String {
 
 private fun buildSpecFromIntent(
     playUrl: String, playHeader: String, playTitle: String, poster: String, posterRef: String,
-    lineIdx: Int, epIdx: Int, detailJson: String, format: String = ""
+    lineIdx: Int, epIdx: Int, detailJson: String, format: String = "", danmaku: String = "",
+    startPosMs: Long = 0L
 ): RealPlaySpec {
     var parsed: TvDetail? = null
     try { if (detailJson.isNotEmpty()) parsed = parseDetail(JSONObject(detailJson)) } catch (_: Throwable) { }
@@ -329,7 +370,9 @@ private fun buildSpecFromIntent(
         initialUrl = playUrl,
         initialHeader = playHeader,
         initialFormat = format,
-        vertical = isShortDramaSpec(playTitle.ifEmpty { parsed?.item?.title.orEmpty() }, parsed)
+        danmaku = danmaku,
+        vertical = isShortDramaSpec(playTitle.ifEmpty { parsed?.item?.title.orEmpty() }, parsed),
+        startPosMs = startPosMs.coerceAtLeast(0L)
     )
 }
 
@@ -439,11 +482,12 @@ class PhonePlayerActivity : ComponentActivity() {
 
         fun startReal(
             ctx: Context, detailJson: String, title: String, poster: String, posterRef: String,
-            lineIdx: Int, epIdx: Int, url: String, header: String, format: String = ""
+            lineIdx: Int, epIdx: Int, url: String, header: String, format: String = "", danmaku: String = "",
+            startPosMs: Long = 0L
         ) {
             PhoneEngine.ensure(ctx)
             PossiToast.setPhoneStyle(true, true)
-            val spec = buildSpecFromIntent(url, header, title, poster, posterRef, lineIdx, epIdx, detailJson, format)
+            val spec = buildSpecFromIntent(url, header, title, poster, posterRef, lineIdx, epIdx, detailJson, format, danmaku, startPosMs)
             lastReal = spec
             pendingReal = spec
             val i = Intent(ctx, PhonePlayerActivity::class.java)
@@ -471,27 +515,38 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
     val scope = rememberCoroutineScope()
     val isPortrait = LocalConfiguration.current.screenWidthDp < LocalConfiguration.current.screenHeightDp
 
-    fun lineAt(idx: Int): TvLine? = real?.lines?.getOrNull(idx)
+    /* 当前片源（可被「自动换源」替换成同片的另一个站点）：线路 / 条目 id / 标题都走这里 */
+    var linesNow by remember(real) { mutableStateOf(real?.lines ?: emptyList()) }
+    var itemIdNow by remember(real) { mutableStateOf(real?.itemId.orEmpty()) }
+    var titleNow by remember(real) { mutableStateOf(real?.title ?: show?.title ?: "") }
+    fun lineAt(idx: Int): TvLine? = linesNow.getOrNull(idx)
     var lineIdx by remember(real) { mutableIntStateOf(real?.startLine ?: 0) }
     val curLine = lineAt(lineIdx)
     val totalEps = if (real != null) (curLine?.eps?.size?.coerceAtLeast(1) ?: 1) else (show?.eps ?: 0)
     val isSeries = totalEps > 1
+    /* 真实剧集（文件名带集号）：选集面板 / 顶部标题 / HUD 都显示真实集号（第 219 集），不再用 01/02 序号 */
+    val curAnalysis = remember(curLine) { curLine?.let { PhoneEpisodes.analyze(it) } }
+    val numbered = isSeries && curAnalysis?.isSeries == true
     var ep by remember(real) {
         mutableIntStateOf(
             if (real != null) (real.startEp + 1).coerceIn(1, totalEps)
             else if ((show?.eps ?: 0) > 0) startEp.coerceIn(1, show!!.eps).let { if (it == 0) 1 else it } else 0
         )
     }
-    val titleText = real?.title ?: show?.title ?: ""
-    val itemId = real?.itemId.orEmpty()
+    fun epNoAt(idx: Int): Int = (if (numbered) curAnalysis?.numAt(idx) else null) ?: (idx + 1)
+    val curEpNo = epNoAt((ep - 1).coerceAtLeast(0))
+    val titleText = titleNow
+    val itemId = itemIdNow
 
     // ---------- ExoPlayer（读取设置里的缓冲预载 / 默认倍速 / 自动下一集） ----------
     val initSpeed = remember { PhonePrefs.defaultSpeed(ctx).let { s -> if (SPEEDS.contains(s)) s else 1.0f } }
     val autoNextPref = remember { PhonePrefs.autoNext(ctx) }
     /* 当前媒体描述（失败重试 / 换 MIME / 软解重建 / 切 IJK 都靠这组状态） */
     var curUrl by remember(real) { mutableStateOf(real?.initialUrl?.ifEmpty { null } ?: DEMO_STREAM) }
+    var baseHeader by remember(real) { mutableStateOf(real?.initialHeader.orEmpty()) }
     var curHeader by remember(real) { mutableStateOf(real?.initialHeader.orEmpty()) }
     var curFormat by remember(real) { mutableStateOf(real?.initialFormat.orEmpty()) }
+    var curDanmaku by remember(real) { mutableStateOf(real?.danmaku.orEmpty()) }
     var mimeOverride by remember(real) { mutableStateOf<String?>(null) }
     var softwareMode by remember(real) { mutableStateOf(false) }
     var playerReload by remember(real) { mutableIntStateOf(0) }
@@ -500,6 +555,11 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
     var triedSoftware by remember(real) { mutableStateOf(false) }
     var triedVod by remember(real) { mutableStateOf(false) }
     var retriedSame by remember(real) { mutableStateOf(false) }
+    /* 403/404 换 UA 的档位（0 = 原始 UA）；换过 UA 后记录在 curHeader */
+    var uaAttempt by remember(real) { mutableIntStateOf(0) }
+    /* 自动换源：当前片源所有线路都失败后，按片名去聚合搜索换另一个站点再试 */
+    var triedSource by remember(real) { mutableStateOf(false) }
+    var altSearching by remember(real) { mutableStateOf(false) }
     /* 已经试过的线路下标：失败时把其余线路逐条试完，不再只换一条就放弃 */
     val triedLines = remember(real) { mutableSetOf(real?.startLine ?: 0) }
     var autoSwitched by remember(real) { mutableStateOf(false) }
@@ -520,7 +580,9 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
     val player = remember(real, playerReload) {
         val bufMax = PhonePrefs.bufferSec(ctx).coerceIn(8, 40) * 1000
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(bufMax, bufMax * 2, 1200, 2500)
+            /* 起播缓冲门槛 1200→400ms、卡顿重缓 2500→1200ms：网络正常时少等 0.8 秒才出第一帧；
+               总缓冲 bufMin/bufMax 仍由设置里的「缓冲预载」控制，长视频播放稳定性不变 */
+            .setBufferDurationsMs(bufMax, bufMax * 2, 400, 1200)
             .setTargetBufferBytes(48 * 1024 * 1024)
             .setBackBuffer(0, false)
             .setPrioritizeTimeOverSizeThresholds(false)
@@ -557,7 +619,8 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                     ex.setPlaybackSpeed(initSpeed)
                     ex.setMediaSource(mediaSourceFor(ctx, curUrl, curHeader, mimeOverride, curFormat, true))
                     ex.prepare()
-                    if (resumeSeek > 0) ex.seekTo(resumeSeek)
+                    val seekAt = if (resumeSeek > 0L) resumeSeek else (real?.startPosMs ?: 0L)
+                    if (seekAt > 0L) ex.seekTo(seekAt)
                     ex.playWhenReady = true
                 }
         } catch (t: Throwable) {
@@ -603,13 +666,34 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
         ijkRequest++
     }
 
-    /* 当前线路彻底不行了：换下一条没试过的线路；全试完才报错 */
+    /* 自动换源实现（定义在 applyPlayUrl 之后，走这个引用回填，避免局部函数前向引用） */
+    var tryOtherSourceFn: (suspend (String) -> Boolean)? = null
+
+    /* 当前线路彻底不行了：换下一条没试过的线路 → 全试完先自动换源 → 还不行才报错 */
     fun escalateLine(reason: String) {
         val rp = real
-        if (rp != null && rp.lines.size > 1 && rp.lines.indices.any { it !in triedLines }) {
+        if (rp != null && linesNow.size > 1 && linesNow.indices.any { it !in triedLines }) {
             autoSwitched = true
             autoSwitchReq++
             return
+        }
+        if (rp != null && !triedSource && !altSearching) {
+            val fn = tryOtherSourceFn
+            if (fn != null) {
+                triedSource = true
+                altSearching = true
+                mediaError = false
+                errText = ""
+                scope.launch {
+                    val ok = runCatching { fn(reason) }.getOrDefault(false)
+                    altSearching = false
+                    if (!ok) {
+                        errText = "所有线路与片源都无法播放（$reason）"
+                        mediaError = true
+                    }
+                }
+                return
+            }
         }
         errText = reason
         mediaError = true
@@ -676,8 +760,17 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                     reloadExo(keep, useMime = next)
                     return
                 }
-                // 4) 网络类瞬时错误（非 HTTP 4xx/5xx）：同一条地址先等半秒重试一次，再谈换线
+                // 4) CDN 防盗链 / UA 白名单（403/404）：依次换 UA 重试，Referer 等其余头保持原样
                 val isHttpStatus = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+                if (isHttpStatus && uaAttempt < UA_FALLBACKS.size) {
+                    val keep = player.currentPosition.coerceAtLeast(0L)
+                    curHeader = headerWithUa(baseHeader, UA_FALLBACKS[uaAttempt])
+                    uaAttempt++
+                    retriedSame = false
+                    reloadExo(keep)
+                    return
+                }
+                // 5) 网络类瞬时错误（非 HTTP 4xx/5xx）：同一条地址先等半秒重试一次，再谈换线
                 if (!retriedSame && !isHttpStatus) {
                     retriedSame = true
                     val keep = player.currentPosition.coerceAtLeast(0L)
@@ -696,6 +789,14 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
         }
         player.addListener(listener)
         onDispose {
+            /* 离开播放页：最后补报一次断点 */
+            runCatching {
+                if (real != null) {
+                    val hp = player.currentPosition
+                    val hd = player.duration
+                    if (hp > 1000L) PhoneHistory.updateProgress(ctx, real.itemId, real.title, hp, hd)
+                }
+            }
             if (activity?.activePlayer === player) activity?.activePlayer = null
             player.removeListener(listener)
             player.release()
@@ -750,15 +851,6 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
             escalateLine("IJK 启动失败：${t.message ?: t.javaClass.simpleName}")
         }
     }
-    LaunchedEffect(real) {
-        while (true) {
-            position = ctl.currentPosition.coerceAtLeast(0L)
-            val d = ctl.duration
-            if (d > 0) duration = d
-            playing = ctl.isPlaying
-            delay(250)
-        }
-    }
     val totalMs = if (duration > 0) duration else fallbackDuration
 
     // ---------- UI 状态 ----------
@@ -772,11 +864,35 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
     val prefSubSize = remember { PhonePrefs.subSize(ctx) }
     var subtitleOn by remember { mutableStateOf(false) }
     var danmakuOn by remember { mutableStateOf(true) }
+    var dmView by remember { mutableStateOf<DanmakuView?>(null) }
+    var dmCount by remember { mutableIntStateOf(0) }
+    var dmLoading by remember { mutableStateOf(false) }
+    var dmReload by remember { mutableIntStateOf(0) }
+    var dmSetOpen by remember { mutableStateOf(false) }
+    val dmSp = remember { ctx.getSharedPreferences("possi_phone", 0) }
+    val dmSizeInit = remember {
+        val saved = dmSp.getFloat("dm_size", -1f)
+        if (saved > 0f) saved else (runCatching {
+            com.possi.tvbox.DataEngine.prefsSnapshot?.optDouble("danmakuSize", 17.0) ?: 17.0
+        }.getOrNull() ?: 17.0).toFloat()
+    }
+    var dmSizeIdx by remember { mutableIntStateOf(DM_SIZE_OPTS.indices.minByOrNull { kotlin.math.abs(DM_SIZE_OPTS[it] - dmSizeInit) } ?: 2) }
+    var dmAlphaIdx by remember { mutableIntStateOf(DM_ALPHA_OPTS.indexOf(dmSp.getInt("dm_alpha", 100)).let { if (it < 0) 4 else it }) }
+    var dmAreaIdx by remember { mutableIntStateOf(DM_AREA_OPTS.indexOf(dmSp.getInt("dm_area", 50)).let { if (it < 0) 1 else it }) }
+    var dmSpeedIdx by remember { mutableIntStateOf(DM_SPEED_OPTS.indexOf(dmSp.getFloat("dm_speed", 12f)).let { if (it < 0) 2 else it }) }
+    fun persistDm() {
+        dmSp.edit()
+            .putFloat("dm_size", DM_SIZE_OPTS[dmSizeIdx])
+            .putInt("dm_alpha", DM_ALPHA_OPTS[dmAlphaIdx])
+            .putInt("dm_area", DM_AREA_OPTS[dmAreaIdx])
+            .putFloat("dm_speed", DM_SPEED_OPTS[dmSpeedIdx])
+            .apply()
+    }
     var sourceIdx by remember { mutableIntStateOf(if (real != null) real.startLine else 1) }
     var hud by remember { mutableStateOf<String?>(null) }
     var seekPreview by remember { mutableStateOf<Long?>(null) }
-    val sources: List<LineChip> = remember(real, show?.id) {
-        if (real != null) real.lines.mapIndexed { i, l ->
+    val sources: List<LineChip> = remember(linesNow, show?.id) {
+        if (real != null) linesNow.mapIndexed { i, l ->
             val nm = PhoneLines.displayName(l.from, i)
             LineChip(nm, nm)
         }
@@ -803,9 +919,50 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
         w.attributes = lp
     }
     fun showHud(text: String) { hud = text; interaction++ }
+    fun toggleDanmaku() {
+        danmakuOn = !danmakuOn
+        dmView?.setDanmakuEnabled(danmakuOn)
+        if (danmakuOn && dmCount == 0 && !dmLoading) dmReload++
+        showHud(when {
+            !danmakuOn -> "弹幕：关"
+            dmCount > 0 -> "弹幕：开 · $dmCount 条"
+            dmLoading -> "弹幕：开 · 加载中"
+            else -> "弹幕：开 · 暂无弹幕"
+        })
+    }
 
-    fun applyPlayUrl(url: String, header: String, format: String = "", keepPos: Long = 0L) {
+    /* 播放进度轮询：只在控制层 / 选集 / 更多面板 / 拖拽进度条可见时更新 position。
+       以前每 250ms 写一次 position，整个播放页（含所有按钮/胶囊）每秒被重组 4 次，
+       就算控制层隐藏了也照跑；现在纯播放态 0 重组，UI 可见时 5Hz 也只刷新进度条 */
+    val needPos by rememberUpdatedState(controls || epsOpen || moreOpen || seekPreview != null || dragMode != 0)
+    LaunchedEffect(real) {
+        var histTick = 0
+        while (true) {
+            if (needPos) position = ctl.currentPosition.coerceAtLeast(0L)
+            val d = ctl.duration
+            if (d > 0 && d != duration) duration = d
+            val p = ctl.isPlaying
+            if (p != playing) playing = p
+            val dv = dmView
+            if (dv != null) {
+                dv.setPosition(ctl.currentPosition.coerceAtLeast(0L))
+                dv.setPlaying(ctl.isPlaying)
+            }
+            /* 播放历史断点：每 3 秒上报一次当前进度（200ms × 15），历史页卡片底部显示 已看 / 总时长 */
+            histTick++
+            if (real != null && histTick % 15 == 0) {
+                val hp = runCatching { ctl.currentPosition }.getOrDefault(0L)
+                val hd = runCatching { ctl.duration }.getOrDefault(0L)
+                if (hp > 1000L) PhoneHistory.updateProgress(ctx, real.itemId, real.title, hp, hd)
+            }
+            delay(200)
+        }
+    }
+
+    fun applyPlayUrl(url: String, header: String, format: String = "", keepPos: Long = 0L, danmaku: String = "") {
         curUrl = url
+        curDanmaku = danmaku
+        baseHeader = header
         curHeader = header
         curFormat = format
         mimeOverride = null
@@ -817,6 +974,9 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
         triedIjkSoft = false
         softwareMode = false
         autoSwitched = false
+        uaAttempt = 0
+        triedSource = false
+        altSearching = false
         errText = ""
         mediaError = false
         position = keepPos
@@ -847,6 +1007,68 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
         }
     }
 
+    /* 自动换源（最后一级兜底）：当前片源所有线路都失败后，按片名走聚合搜索，
+       挑同名正片（玩偶/CMS 优先）拉详情 → 找对应集 → 解析真实地址并整片切过去 */
+    tryOtherSourceFn = fallback@{ reason: String ->
+        val q = titleNow.trim()
+        if (q.isEmpty() || q == "未命名") return@fallback false
+        val res = PhoneEngine.await("search", JSONObject().put("kw", q), 18_000L) ?: return@fallback false
+        val groups = res.optJSONArray("groups") ?: return@fallback false
+        val raw = mutableListOf<TvItem>()
+        for (i in 0 until groups.length()) {
+            val g = groups.optJSONObject(i) ?: continue
+            raw.addAll(parseItems(g.optJSONArray("items")))
+        }
+        fun normT(s: String) = s.trim().lowercase().replace(Regex("[\\s·:：\\-—《》]+"), "")
+        val want = normT(q)
+        val cands = raw.asSequence()
+            .filter { it.id.isNotEmpty() && it.id != itemIdNow }
+            .filter {
+                val t = normT(it.title)
+                t.isNotEmpty() && (t == want || t.contains(want) || want.contains(t))
+            }
+            .distinctBy { it.id }
+            .sortedWith(compareBy({ if (isWoggSite(it)) 0 else 1 }, { if (it.siteKind == "cms") 0 else 1 }))
+            .take(4).toList()
+        val keepEpName = linesNow.getOrNull(lineIdx)?.eps?.getOrNull((ep - 1).coerceAtLeast(0))?.name.orEmpty()
+        for (cand in cands) {
+            val dRes = PhoneEngine.await("detail", JSONObject().put("id", cand.id), 12_000L) ?: continue
+            val o = dRes.optJSONObject("item") ?: continue
+            val d = parseDetail(o)
+            val lines = PhoneLines.filterLines(d.lines).filter { it.eps.isNotEmpty() }
+            if (lines.isEmpty()) continue
+            var wantLine = 0
+            var wantEp = (ep - 1).coerceAtLeast(0)
+            if (keepEpName.isNotEmpty()) {
+                outer@ for (li in lines.indices) {
+                    val hit = lines[li].eps.indexOfFirst { it.name.trim() == keepEpName.trim() }
+                    if (hit >= 0) { wantLine = li; wantEp = hit; break@outer }
+                }
+            }
+            wantEp = wantEp.coerceIn(0, lines[wantLine].eps.size - 1)
+            val epObj = lines[wantLine].eps[wantEp]
+            val pRes = PhoneEngine.await("play", JSONObject()
+                .put("id", cand.id)
+                .put("from", epObj.from)
+                .put("playId", epObj.url)
+                .put("name", epObj.name)
+                .put("header", epObj.header), 15_000L)
+            if (pRes == null || !pRes.optBoolean("ok") || pRes.optString("url").isEmpty()) continue
+            linesNow = lines
+            itemIdNow = cand.id
+            if (cand.title.isNotBlank()) titleNow = cand.title
+            triedLines.clear()
+            triedLines.add(wantLine)
+            lineIdx = wantLine
+            ep = wantEp + 1
+            sourceIdx = wantLine
+            applyPlayUrl(pRes.optString("url"), pRes.optString("header"), pRes.optString("format"), danmaku = pRes.optString("danmaku"))
+            showHud("已自动换源：${cand.siteName.ifEmpty { cand.siteKey }}")
+            return@fallback true
+        }
+        false
+    }
+
     fun retryPlay() {
         val keep = position.coerceAtLeast(0L)
         errText = ""
@@ -855,6 +1077,10 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
         triedVod = false
         retriedSame = false
         autoSwitched = false
+        triedSource = false
+        altSearching = false
+        uaAttempt = 0
+        curHeader = baseHeader
         contentHasBars = false
         extraZoom = 1f
         probeGen++
@@ -889,13 +1115,16 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
             showHud("已切换至第 ${wantEp + 1} 集")
             return
         }
-        val ln = rp.lines.getOrNull(wantLine) ?: return
+        val ln = linesNow.getOrNull(wantLine) ?: return
         val e = ln.eps.getOrNull(wantEp) ?: return
         if (switching) return
         switching = true
+        /* HUD 里的集号：能解析出真实集号就用真实集号（第 219 集），否则退回序号 */
+        val targetAnalysis = PhoneEpisodes.analyze(ln)
+        val targetLabel = if (targetAnalysis.isSeries) targetAnalysis.numAt(wantEp)?.let { "第 $it 集" } ?: "第 ${wantEp + 1} 集" else "第 ${wantEp + 1} 集"
         scope.launch {
             val args = JSONObject()
-                .put("id", rp.itemId)
+                .put("id", itemIdNow)
                 .put("from", e.from)
                 .put("playId", e.url)
                 .put("name", e.name)
@@ -909,13 +1138,14 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                 sourceIdx = wantLine
                 epsOpen = false
                 if (!auto) {
-                    // 用户手动换线路 / 换集：重新开始一轮「逐条线路」兜底
+                    // 用户手动换线路 / 换集：重新开始一轮「逐条线路 + 换源」兜底
                     triedLines.clear()
                     triedLines.add(wantLine)
+                    triedSource = false
                 }
-                applyPlayUrl(res.optString("url"), res.optString("header"), res.optString("format"))
+                applyPlayUrl(res.optString("url"), res.optString("header"), res.optString("format"), danmaku = res.optString("danmaku"))
                 if (!auto) autoSwitched = false
-                showHud(if (auto) "已切换线路：${PhoneLines.displayName(ln.from, wantLine)}" else "已切换至第 ${wantEp + 1} 集")
+                showHud(if (auto) "已切换线路：${PhoneLines.displayName(ln.from, wantLine)}" else "已切换至$targetLabel")
             } else {
                 val msg = res?.optString("error")?.ifEmpty { null } ?: if (res == null) "解析超时，请更换线路" else "切换失败，请更换线路"
                 showHud(msg)
@@ -928,34 +1158,41 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
     }
 
     LaunchedEffect(autoSwitchReq) {
-        if (autoSwitchReq > 0 && real != null && real.lines.size > 1) {
-            val next = real.lines.indices.firstOrNull { it !in triedLines }
+        if (autoSwitchReq > 0 && real != null && linesNow.isNotEmpty()) {
+            val next = linesNow.indices.firstOrNull { it !in triedLines }
             if (next == null) {
-                errText = "所有线路都无法播放，请换一部试试"
-                mediaError = true
+                escalateLine("所有线路都无法播放")
                 return@LaunchedEffect
             }
             triedLines.add(next)
             showHud("当前线路不可用，自动切换线路…")
             while (switching) delay(200)
-            switchEpisode(next, ep - 1, true)
+            /* 换到另一条线路时按真实集号对齐（不同网盘线路集号范围/缺集不一样） */
+            val na = linesNow.getOrNull(next)?.let { PhoneEpisodes.analyze(it) }
+            val wantIdx = if (na != null && na.isSeries) PhoneEpisodes.bestIndexForNum(na, if (numbered) curEpNo else null) else ep - 1
+            switchEpisode(next, wantIdx, true)
         }
     }
 
-    // 自动下一集：剧集播放结束且设置开启时自动切下一集
-    LaunchedEffect(real, ep, lineIdx, totalEps) {
+    // 自动下一集：剧集播放结束且设置开启时自动切下一集（剧集按真实集号顺序走，跳过 PV/总集篇这类特别篇）
+    LaunchedEffect(real, ep, lineIdx, totalEps, numbered, curAnalysis) {
         while (true) {
             delay(400)
-            if (real != null && ep < totalEps && ctl.playbackState == Player.STATE_ENDED && PhonePrefs.autoNext(ctx)) {
-                switchEpisode(lineIdx, ep)
-                delay(1200)
+            if (real != null && ctl.playbackState == Player.STATE_ENDED && PhonePrefs.autoNext(ctx)) {
+                val nextIdx: Int? = if (numbered && curAnalysis != null) {
+                    curAnalysis.slots.map { it.epsIdx }.firstOrNull { it > ep - 1 }
+                } else if (ep < totalEps) ep else null
+                if (nextIdx != null) {
+                    switchEpisode(lineIdx, nextIdx)
+                    delay(1200)
+                }
             }
         }
     }
 
     // 自动隐藏控制层（以最近一次交互 / HUD 为准重新计时）
-    LaunchedEffect(controls, playing, locked, epsOpen, moreOpen, hud, interaction) {
-        if (controls && playing && !locked && !epsOpen && !moreOpen && hud == null) {
+    LaunchedEffect(controls, playing, locked, epsOpen, moreOpen, dmSetOpen, hud, interaction) {
+        if (controls && playing && !locked && !epsOpen && !moreOpen && !dmSetOpen && hud == null) {
             delay(4200)
             controls = false
         }
@@ -968,11 +1205,39 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
     // 返回键：先关面板 / 解锁 / 退出
     BackHandler {
         when {
+            dmSetOpen -> dmSetOpen = false
             moreOpen -> moreOpen = false
             epsOpen -> epsOpen = false
             locked -> locked = false
             controls -> controls = false
             else -> onBack()
+        }
+    }
+
+    // ---------- 弹幕：优先源站自带（玩偶哥哥 4K弹幕 的 danmaku 代理），拿不到再回退公共接口 ----------
+    LaunchedEffect(dmView, curUrl, curDanmaku, dmReload, real, curEpNo) {
+        val dv = dmView ?: return@LaunchedEffect
+        dv.clear()
+        dmCount = 0
+        if (real == null) return@LaunchedEffect
+        dmLoading = true
+        val videoUrl = runCatching { PlayUrls.fix(ctx, curUrl) }.getOrDefault(curUrl)
+        val wantTitle = titleNow
+        val dmRaw = curDanmaku
+        val apiTpl = runCatching { com.possi.tvbox.DataEngine.prefsSnapshot?.optString("danmakuApi").orEmpty() }.getOrDefault("")
+        val items = withContext(Dispatchers.IO) {
+            runCatching { Danmaku.fetchSmart(videoUrl, wantTitle, dmRaw, apiTpl, curEpNo) }.getOrDefault(emptyList())
+        }
+        if (dmView !== dv) return@LaunchedEffect
+        dmLoading = false
+        dmCount = items.size
+        if (items.isNotEmpty()) {
+            dv.setItems(items)
+            dv.setDanmakuEnabled(danmakuOn)
+            dv.setPosition(ctl.currentPosition.coerceAtLeast(0L))
+            Log.i("PossiDanmaku", "loaded ${items.size} for $wantTitle (spiderUrl=${dmRaw.isNotEmpty()})")
+        } else {
+            Log.i("PossiDanmaku", "no danmaku for $wantTitle (spiderUrl=${dmRaw.isNotEmpty()})")
         }
     }
 
@@ -999,8 +1264,12 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
             if (isPortrait || (scaleMode != "默认" && scaleMode != "16:9")) return@LaunchedEffect
             val va = videoAspect ?: return@LaunchedEffect
             var streak = 0
+            var clear = 0
             var barFrac = 0f
-            repeat(34) {
+            /* 最多探测 14 次（约 7 秒）；而且一旦连续几帧画面正常、上下都没黑边就直接收手——
+               原来无论有没有黑边都探测满 34 次（15 秒），期间每 450ms 做一次 PixelCopy 显存回读，
+               起播头十几秒会周期性抢 GPU 造成微卡顿 */
+            repeat(14) {
                 if (ctl.playbackState == Player.STATE_READY && ctl.isPlaying) {
                     val sv = findPlayerSurface(playerViewRef[0])
                     if (sv != null && sv.width > 0 && sv.height > 0) {
@@ -1021,11 +1290,14 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                                 }
                             } else {
                                 streak = 0
+                                // 画面中央有内容、上下条带都没到黑边阈值：连续 4 帧一致就判「无黑边」提前退出
+                                if (pr.centerLuma > 26f && pr.topFrac <= 0.03f && pr.bottomFrac <= 0.03f) clear++ else clear = 0
+                                if (clear >= 4) return@LaunchedEffect
                             }
                         }
                     }
                 }
-                delay(450)
+                delay(500)
             }
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1065,6 +1337,27 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                     modifier = Modifier.fillMaxSize()
                 )
             }
+            // 弹幕层：视频之上、手势/控制层之下
+            AndroidView(
+                factory = { c ->
+                    DanmakuView(c).also { v ->
+                        v.setTextSizeSp(DM_SIZE_OPTS[dmSizeIdx])
+                        v.setAlphaPct(DM_ALPHA_OPTS[dmAlphaIdx])
+                        v.setAreaPct(DM_AREA_OPTS[dmAreaIdx])
+                        v.setSpeedSec(DM_SPEED_OPTS[dmSpeedIdx])
+                        v.setDanmakuEnabled(danmakuOn)
+                        dmView = v
+                    }
+                },
+                update = { v ->
+                    if (v.isDanmakuEnabled != danmakuOn) v.setDanmakuEnabled(danmakuOn)
+                },
+                onRelease = { v ->
+                    if (dmView === v) dmView = null
+                    runCatching { v.release() }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
         }
         // ---------- 手势层 ----------
         Box(
@@ -1077,10 +1370,10 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         onDoubleTap = { off ->
                             if (off.x < size.width * 0.34f) {
                                 // 左右双击：快退 10s
-                                val target = (position - 10_000L).coerceIn(0L, totalMs)
+                                val target = (ctl.currentPosition.coerceAtLeast(0L) - 10_000L).coerceIn(0L, totalMs)
                                 ctl.seekTo(target); position = target; showHud("快退 10s")
                             } else if (off.x > size.width * 0.66f) {
-                                val target = (position + 10_000L).coerceIn(0L, totalMs)
+                                val target = (ctl.currentPosition.coerceAtLeast(0L) + 10_000L).coerceIn(0L, totalMs)
                                 ctl.seekTo(target); position = target; showHud("快进 10s")
                             } else {
                                 if (ctl.isPlaying) ctl.pause() else ctl.play()
@@ -1112,7 +1405,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         onDragStart = { off ->
                             dragMode = 0; dragX = 0f; dragY = 0f
                             dragStartX = off.x
-                            dragStartPos = position
+                            dragStartPos = ctl.currentPosition.coerceAtLeast(0L)
                             dragStartVol = volume
                             dragStartBright = if (brightness < 0f) 0.5f else brightness
                         },
@@ -1181,7 +1474,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            if (isSeries) "$titleText · 第 ${if (ep < 10) "0$ep" else "$ep"} 集 / $totalEps" else "$titleText · 正片",
+                            if (isSeries) (if (numbered) "$titleText · 第 $curEpNo 集" else "$titleText · 第 ${if (ep < 10) "0$ep" else "$ep"} 集 / $totalEps") else "$titleText · 正片",
                             fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1208,14 +1501,23 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = fadeIn(), exit = fadeOut()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .glass(RoundedCornerShape(28.dp), DarkGlassTint2, elevation = 22.dp, border = DarkGlassBorder)
-                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 12.dp)
-            ) {
+            // 去掉外层大胶囊托盘：进度条与各按钮直接悬浮在画面上，底部只垫一层极淡的黑色渐变保证白字可读
+            Box(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(
+                            0.00f to Color.Transparent,
+                            0.45f to Color(0x59000000),
+                            1.00f to Color(0xB3000000)
+                        )
+                    )
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                ) {
                 // 进度行：当前时间 — 细进度线 — 总时长
                 val shownPos = seekPreview ?: position
                 val frac = (shownPos.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
@@ -1225,7 +1527,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         modifier = Modifier.weight(1f).padding(horizontal = 12.dp).height(22.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x33FFFFFF))) {
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x52FFFFFF))) {
                             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color.White))
                         }
                         Box(
@@ -1251,7 +1553,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                             if (isSeries) { epsOpen = true; moreOpen = false } else showHud("单集影片，无可选集数")
                         }
                         DarkCircleButton("rew10", 46.dp, 22.dp) {
-                            val target = (position - 10_000L).coerceIn(0L, totalMs)
+                            val target = (ctl.currentPosition.coerceAtLeast(0L) - 10_000L).coerceIn(0L, totalMs)
                             ctl.seekTo(target); position = target; showHud("快退 10s")
                         }
                         Box(
@@ -1262,7 +1564,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                             contentAlignment = Alignment.Center
                         ) { PhoneIcon(if (playing) "pause" else "play", 25.dp, Color(0xFF0C0D10)) }
                         DarkCircleButton("fwd10", 46.dp, 22.dp) {
-                            val target = (position + 10_000L).coerceIn(0L, totalMs)
+                            val target = (ctl.currentPosition.coerceAtLeast(0L) + 10_000L).coerceIn(0L, totalMs)
                             ctl.seekTo(target); position = target; showHud("快进 10s")
                         }
                         Box(
@@ -1318,7 +1620,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         horizontalArrangement = Arrangement.Center
                     ) {
                         DarkCircleButton("rew10", 44.dp, 21.dp) {
-                            val target = (position - 10_000L).coerceIn(0L, totalMs)
+                            val target = (ctl.currentPosition.coerceAtLeast(0L) - 10_000L).coerceIn(0L, totalMs)
                             ctl.seekTo(target); position = target; showHud("快退 10s")
                         }
                         Spacer(Modifier.width(16.dp))
@@ -1331,7 +1633,7 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         ) { PhoneIcon(if (playing) "pause" else "play", 23.dp, Color(0xFF0C0D10)) }
                         Spacer(Modifier.width(16.dp))
                         DarkCircleButton("fwd10", 44.dp, 21.dp) {
-                            val target = (position + 10_000L).coerceIn(0L, totalMs)
+                            val target = (ctl.currentPosition.coerceAtLeast(0L) + 10_000L).coerceIn(0L, totalMs)
                             ctl.seekTo(target); position = target; showHud("快进 10s")
                         }
                     }
@@ -1351,12 +1653,13 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         val dmBg = if (danmakuOn) Color.White else DarkGlassTint
                         Box(
                             modifier = Modifier.size(40.dp).glass(CircleShape, dmBg, elevation = 6.dp, border = DarkGlassBorder)
-                                .clickable { danmakuOn = !danmakuOn; showHud(if (danmakuOn) "弹幕：开" else "弹幕：关") },
+                                .clickable { toggleDanmaku() },
                             contentAlignment = Alignment.Center
                         ) { PhoneIcon("danmaku", 18.dp, if (danmakuOn) Color(0xFF0C0D10) else Color.White) }
                     }
                 }
                 }
+            }
             }
         }
 
@@ -1407,7 +1710,8 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         Text("选集", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "共 $totalEps 集 · 当前第 ${if (ep < 10) "0$ep" else "$ep"} 集",
+                            if (numbered && curAnalysis != null) "共 ${curAnalysis.numberedCount} 集 · 当前第 $curEpNo 集"
+                            else "共 $totalEps 集 · 当前第 ${if (ep < 10) "0$ep" else "$ep"} 集",
                             fontSize = 12.sp, color = Color(0x99FFFFFF), modifier = Modifier.weight(1f), maxLines = 1
                         )
                         // 线路切换
@@ -1420,7 +1724,10 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                                         .background(if (on) Color.White else Color(0x24FFFFFF))
                                         .clickable {
                                             if (real != null) {
-                                                val keepEp = (ep - 1).coerceIn(0, (totalEps - 1).coerceAtLeast(0))
+                                                val keepEp = if (numbered) {
+                                                    val target = linesNow.getOrNull(i) ?: linesNow[lineIdx]
+                                                    PhoneEpisodes.bestIndexForNum(PhoneEpisodes.analyze(target), curEpNo)
+                                                } else (ep - 1).coerceIn(0, (totalEps - 1).coerceAtLeast(0))
                                                 if (i != lineIdx) switchEpisode(i, keepEp)
                                                 else showHud("当前线路：${s.name}")
                                             } else {
@@ -1442,6 +1749,9 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         }
                     }
                     Spacer(Modifier.height(12.dp))
+                    val panelNums: List<Int> =
+                        if (numbered && curAnalysis != null) (curAnalysis.minNum..curAnalysis.maxNum).toList()
+                        else (1..totalEps).toList()
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(if (isPortrait) 5 else 10),
                         modifier = Modifier.fillMaxWidth().height(if (isPortrait) 292.dp else 168.dp),
@@ -1449,18 +1759,26 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        gridItems((1..totalEps).toList(), key = { it }) { n ->
-                            val cur = n == ep
+                        gridItems(panelNums, key = { it }) { n ->
+                            val slot = if (numbered) curAnalysis?.slotOfNum(n) else null
+                            val present = if (numbered) slot != null else true
+                            val cur = if (numbered) slot != null && slot.epsIdx == ep - 1 else n == ep
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(40.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (cur) Color.White else Color(0x1FFFFFFF))
-                                    .border(1.dp, if (cur) Color.Transparent else Color(0x26FFFFFF), RoundedCornerShape(12.dp))
+                                    .background(if (cur) Color.White else if (present) Color(0x1FFFFFFF) else Color.Transparent)
+                                    .border(1.dp, if (cur) Color.Transparent else if (present) Color(0x26FFFFFF) else Color(0x1AFFFFFF), RoundedCornerShape(12.dp))
                                     .clickable {
                                         if (real != null) {
-                                            if (n != ep) switchEpisode(lineIdx, n - 1) else epsOpen = false
+                                            if (numbered && slot == null) {
+                                                showHud("第 $n 集在当前线路缺失")
+                                            } else if (!cur) {
+                                                switchEpisode(lineIdx, if (numbered) slot!!.epsIdx else n - 1)
+                                            } else {
+                                                epsOpen = false
+                                            }
                                         } else {
                                             ep = n
                                             epsOpen = false
@@ -1470,9 +1788,9 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "$n", fontSize = 13.5.sp,
+                                    if (present) "$n" else "缺", fontSize = 13.5.sp,
                                     fontWeight = if (cur) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (cur) Color(0xFF0C0D10) else Color(0xD9FFFFFF)
+                                    color = if (cur) Color(0xFF0C0D10) else if (present) Color(0xD9FFFFFF) else Color(0x59FFFFFF)
                                 )
                             }
                         }
@@ -1498,13 +1816,15 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                         "screen" to "画面比例：$scaleMode",
                         "subtitle" to (if (subtitleOn) "字幕：开" else "字幕：关"),
                         "danmaku" to (if (danmakuOn) "弹幕：开" else "弹幕：关"),
+                        "dmset" to "弹幕设置：字号 · 透明度 · 区域",
                         "speed" to "倍速：${SPEEDS[speedIdx]}x",
-                        "info" to "片源：${real.title}"
+                        "info" to "片源：$titleNow"
                     ) else listOf(
                         "sliders" to "清晰度 · 自动（4K）",
                         "screen" to "画面比例：$scaleMode",
                         "subtitle" to "字幕设置",
                         "danmaku" to "弹幕设置",
+                        "dmset" to "弹幕设置：字号 · 透明度 · 区域",
                         "speed" to "倍速：${SPEEDS[speedIdx]}x",
                         "info" to "片源信息"
                     )
@@ -1521,7 +1841,8 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                                             showHud("画面比例：$next")
                                         }
                                         ic == "subtitle" -> { subtitleOn = !subtitleOn; showHud(if (subtitleOn) "字幕：开" else "字幕：关") }
-                                        ic == "danmaku" -> { danmakuOn = !danmakuOn; showHud(if (danmakuOn) "弹幕：开" else "弹幕：关") }
+                                        ic == "danmaku" -> toggleDanmaku()
+                                        ic == "dmset" -> { dmSetOpen = true; interaction++ }
                                         ic == "speed" -> {
                                             speedIdx = (speedIdx + 1) % SPEEDS.size
                                             ctl.setPlaybackSpeed(SPEEDS[speedIdx])
@@ -1541,6 +1862,66 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
             }
         }
 
+        // ---------- 弹幕设置面板：字号 / 透明度 / 显示区域 / 速度，即时生效并保存 ----------
+        if (dmSetOpen) {
+            Box(
+                Modifier.fillMaxSize().background(Color(0x73000000)).clickable { dmSetOpen = false },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.width(336.dp)
+                        .glass(RoundedCornerShape(26.dp), DarkGlassTint2, elevation = 24.dp, border = DarkGlassBorder)
+                        .clickable { }
+                        .padding(horizontal = 18.dp, vertical = 15.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("弹幕设置", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Spacer(Modifier.weight(1f))
+                        Text("即时生效 · 自动保存", fontSize = 10.sp, color = Color(0x80FFFFFF))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    DmStepperRow("字体大小", "${DM_SIZE_OPTS[dmSizeIdx].toInt()} sp",
+                        onMinus = {
+                            val i = (dmSizeIdx - 1).coerceAtLeast(0)
+                            dmSizeIdx = i; dmView?.setTextSizeSp(DM_SIZE_OPTS[i]); persistDm()
+                        },
+                        onPlus = {
+                            val i = (dmSizeIdx + 1).coerceAtMost(DM_SIZE_OPTS.lastIndex)
+                            dmSizeIdx = i; dmView?.setTextSizeSp(DM_SIZE_OPTS[i]); persistDm()
+                        })
+                    DmStepperRow("透明度", "${DM_ALPHA_OPTS[dmAlphaIdx]}%",
+                        onMinus = {
+                            val i = (dmAlphaIdx - 1).coerceAtLeast(0)
+                            dmAlphaIdx = i; dmView?.setAlphaPct(DM_ALPHA_OPTS[i]); persistDm()
+                        },
+                        onPlus = {
+                            val i = (dmAlphaIdx + 1).coerceAtMost(DM_ALPHA_OPTS.lastIndex)
+                            dmAlphaIdx = i; dmView?.setAlphaPct(DM_ALPHA_OPTS[i]); persistDm()
+                        })
+                    DmStepperRow("显示区域", "屏幕上方 ${DM_AREA_OPTS[dmAreaIdx]}%",
+                        onMinus = {
+                            val i = (dmAreaIdx - 1).coerceAtLeast(0)
+                            dmAreaIdx = i; dmView?.setAreaPct(DM_AREA_OPTS[i]); persistDm()
+                        },
+                        onPlus = {
+                            val i = (dmAreaIdx + 1).coerceAtMost(DM_AREA_OPTS.lastIndex)
+                            dmAreaIdx = i; dmView?.setAreaPct(DM_AREA_OPTS[i]); persistDm()
+                        })
+                    DmStepperRow("滚动速度", "${DM_SPEED_OPTS[dmSpeedIdx].toInt()} 秒 / 屏",
+                        onMinus = {
+                            val i = (dmSpeedIdx - 1).coerceAtLeast(0)
+                            dmSpeedIdx = i; dmView?.setSpeedSec(DM_SPEED_OPTS[i]); persistDm()
+                        },
+                        onPlus = {
+                            val i = (dmSpeedIdx + 1).coerceAtMost(DM_SPEED_OPTS.lastIndex)
+                            dmSpeedIdx = i; dmView?.setSpeedSec(DM_SPEED_OPTS[i]); persistDm()
+                        })
+                    Spacer(Modifier.height(4.dp))
+                    Text("透明度越低越不挡画面；显示区域越大轨道越多", fontSize = 10.sp, color = Color(0x73FFFFFF))
+                }
+            }
+        }
+
         // ---------- 切换线路/集数时解析地址 ----------
         if (switching) {
             Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
@@ -1551,8 +1932,15 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
             }
         }
 
-        // ---------- 缓冲提示 ----------
-        if (!switching && hud == null && playing && ctl.playbackState == Player.STATE_BUFFERING && !mediaError) {
+        // ---------- 缓冲 / 自动换源提示 ----------
+        if (altSearching) {
+            Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
+                Row(
+                    modifier = Modifier.height(44.dp).glass(RoundedCornerShape(22.dp), DarkGlassTint2, elevation = 14.dp, border = DarkGlassBorder).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) { Text("当前片源不可用，正在自动换源…", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+            }
+        } else if (!switching && hud == null && playing && ctl.playbackState == Player.STATE_BUFFERING && !mediaError) {
             Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
                 Text("缓冲中…", fontSize = 13.sp, color = Color(0xB3FFFFFF))
             }
@@ -1589,10 +1977,15 @@ private fun PlayerStage(show: Show?, startEp: Int, real: RealPlaySpec?, onBack: 
                                 .clickable { retryPlay() }.padding(horizontal = 20.dp),
                             contentAlignment = Alignment.Center
                         ) { Text("重试", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White) }
-                        if (real != null && real.lines.size > 1) {
+                        if (real != null && linesNow.size > 1) {
                             Box(
                                 modifier = Modifier.height(40.dp).glass(RoundedCornerShape(20.dp), Color(0xE6FFFFFF), elevation = 8.dp)
-                                    .clickable { switchEpisode((lineIdx + 1) % real.lines.size, (ep - 1).coerceAtLeast(0)) }.padding(horizontal = 20.dp),
+                                    .clickable {
+                                        val nxt = (lineIdx + 1) % linesNow.size
+                                        val na = linesNow.getOrNull(nxt)?.let { PhoneEpisodes.analyze(it) }
+                                        val wantIdx = if (na != null && na.isSeries) PhoneEpisodes.bestIndexForNum(na, if (numbered) curEpNo else null) else (ep - 1).coerceAtLeast(0)
+                                        switchEpisode(nxt, wantIdx)
+                                    }.padding(horizontal = 20.dp),
                                 contentAlignment = Alignment.Center
                             ) { Text("换线路", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0C0D10)) }
                         }
@@ -1718,4 +2111,21 @@ private fun DarkCircleButton(icon: String, size: androidx.compose.ui.unit.Dp, ic
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { PhoneIcon(icon, iconSize, Color.White, stroke = 1.9f) }
+}
+
+
+@Composable
+private fun DmStepperRow(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = Color(0xE6FFFFFF))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0x26FFFFFF)).clickable { onMinus() }, contentAlignment = Alignment.Center) {
+                Text("−", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+            Text(value, Modifier.width(92.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+            Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0x26FFFFFF)).clickable { onPlus() }, contentAlignment = Alignment.Center) {
+                Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        }
+    }
 }

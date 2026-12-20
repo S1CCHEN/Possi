@@ -36,8 +36,17 @@ import org.json.JSONObject;
  */
 public final class ProxyServer {
 
-    /** 6677 被加固包的网盘代理占着，从这里往后挑一个空闲端口 */
-    private static final int[] PORTS = {6678, 6679, 6680, 6681, 6682, 6683};
+    /** 优先用 9978~9999：部分 spider（玩偶哥哥等）的 ProxyOrigin.getUrl() 会扫这段端口找宿主服务，
+        找到后才肯给出可用的 danmaku / 网盘代理地址；找不到就塞 127.0.0.1:-1（弹幕返回空）。
+        6677 被加固包自己的网盘代理占着，6678 起是兜底端口。 */
+    private static final int[] PORTS = buildPorts();
+
+    private static int[] buildPorts() {
+        int[] a = new int[22 + 6];
+        for (int i = 0; i < 22; i++) a[i] = 9978 + i;
+        for (int i = 0; i < 6; i++) a[22 + i] = 6678 + i;
+        return a;
+    }
 
     private static ServerSocket server;
     private static volatile boolean running;
@@ -148,6 +157,18 @@ public final class ProxyServer {
             handleRelay(s, target, headers);
             return;
         }
+        String pathOnly = target.contains("?") ? target.substring(0, target.indexOf('?')) : target;
+        /* 与 FongMi 本地服务同款探测接口：spider 的 ProxyOrigin 靠它确认宿主端口 */
+        if ("/device".equals(pathOnly)) {
+            String js = "{\"ip\":\"http://127.0.0.1:" + port + "\",\"port\":" + port + ",\"name\":\"Possi\",\"type\":1}";
+            reply(s.getOutputStream(), 200, "application/json; charset=utf-8", js.getBytes("UTF-8"), true);
+            return;
+        }
+        if ("/".equals(pathOnly)) {
+            reply(s.getOutputStream(), 200, "text/plain; charset=utf-8", "Possi proxy".getBytes("UTF-8"), true);
+            return;
+        }
+        if (!pathOnly.startsWith("/proxy")) SpiderHost.note("proxy probe: " + requestLine);
         handleSpiderProxy(s, method, target, headers);
     }
 
@@ -360,7 +381,15 @@ public final class ProxyServer {
                 sb.append(wrapSegment(tr, baseUrl, headersParam));
             }
         }
-        return sb.toString();
+        String out = sb.toString();
+        /* 点播 m3u8 缺 #EXT-X-ENDLIST 时 FFmpeg/IJK 也会把它当直播流反复刷新；
+           和 Exo 的 VodHlsParserFactory 一样补一行，让 IJK 兜底路径也按 VOD 收尾 */
+        if (!out.contains("#EXT-X-STREAM-INF") && out.contains("#EXTINF")
+                && !out.contains("#EXT-X-ENDLIST")) {
+            if (!out.endsWith("\n")) out += "\n";
+            out += "#EXT-X-ENDLIST\n";
+        }
+        return out;
     }
 
     private static String rewriteUriAttrs(String line, String baseUrl, String headersParam) {
@@ -427,6 +456,10 @@ public final class ProxyServer {
         }
         if (range != null && !range.isEmpty() && !params.containsKey("range")) {
             params.put("range", range);
+        }
+        /* 与 FongMi 的 Server/Proxy 一致：把请求头也并进参数（部分 spider 的 do=danmu/网盘代理会读） */
+        if (headers != null) for (Map.Entry<String, String> he : headers.entrySet()) {
+            if (he.getKey() != null && he.getValue() != null) params.putIfAbsent(he.getKey().toLowerCase(), he.getValue());
         }
         Object[] res;
         try {

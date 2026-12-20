@@ -80,6 +80,10 @@ object PhoneEngine {
     /** 挂上引擎（幂等）。传入 Activity context 时会往 decorView 塞一个 1x1 隐藏 WebView。 */
     fun ensure(ctx: Context): DataEngine? {
         val app = ctx.applicationContext
+        /* 代理服务要在任何 spider 调用之前就起来（和 TV 端 MainActivity 一致）：
+           玩偶哥哥等 spider 的 ProxyOrigin.getUrl() 会扫 9978~9999 找宿主服务，找不到就把
+           弹幕 / 网盘代理地址写成 127.0.0.1:-1，后续再怎么补端口也拿不到数据。 */
+        runCatching { com.possi.tvbox.ProxyServer.start() }
         DataEngineHolder.context = app
         /* 手机一屏十几张海报：图片并发从 TV 的 4 提到 8（配合 OkHttp 连接池），首页出图明显快 */
         runCatching { com.possi.tvbox.NetImages.setConcurrency(8) }
@@ -102,6 +106,12 @@ object PhoneEngine {
     }
 
     suspend fun await(name: String, args: JSONObject = JSONObject(), timeoutMs: Long = 30_000L): JSONObject? {
+        /* 引擎 WebView 是首帧画完才挂的（不占启动关键路径）：这里等它就绪，最多 3 秒 */
+        var waited = 0L
+        while (inst == null && waited < 3000L) {
+            kotlinx.coroutines.delay(25)
+            waited += 25
+        }
         val e = inst ?: return null
         /* 必须带超时：引擎那边若回调没回来（源码站超时 / 蜘蛛抛错），不带超时的 await 会永远挂住，
            界面就卡在骨架屏或「正在获取播放地址…」，点多少次都没反应。超时返 null 让上层显示重试。 */

@@ -55,6 +55,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -93,33 +95,64 @@ internal fun dedupeHome(items: List<TvItem>): List<TvItem> {
     return out
 }
 
-/** 首页暖灰底纹：4 个低饱和光斑 + 轻微暗角（静态绘制，省电） */
+/**
+ * 首页暖灰底纹：4 个低饱和光斑（静态底图）。
+ * 以前用 drawBehind 每帧实时画 4 个全屏径向渐变圆——120Hz 下每秒要做上亿次渐变像素求值，
+ * 是 RenderThread/GPU 的固定开销。改成按屏宽 1/4 分辨率预渲染成一张小位图，每帧只有 1 个纹理四边形，
+ * 观感完全一致（径向渐变放大 4 倍看不出差别），GPU 填充成本基本归零。
+ */
+private fun buildAmbientBitmap(ctx: android.content.Context, wDp: Int, hDp: Int): android.graphics.Bitmap? {
+    return runCatching {
+        val density = ctx.resources.displayMetrics.density
+        val w = (wDp * density / 4f).toInt().coerceAtLeast(1)
+        val h = (hDp * density / 4f).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(PhoneBg.toArgb())
+        val fw = w.toFloat()
+        val fh = h.toFloat()
+        fun blob(cx: Float, cy: Float, r: Float, color: Color) {
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.shader = android.graphics.RadialGradient(
+                cx, cy, r,
+                intArrayOf(color.toArgb(), Color.Transparent.toArgb()),
+                floatArrayOf(0f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            c.drawCircle(cx, cy, r, p)
+        }
+        blob(fw * 0.10f, fh * 0.06f, fw * 0.95f, Color(0x88CFCFD6))
+        blob(fw * 0.95f, fh * 0.12f, fw * 0.82f, Color(0x80C4C4CC))
+        blob(fw * 0.92f, fh * 0.86f, fw * 0.9f, Color(0x80D2D2D8))
+        blob(fw * 0.05f, fh * 0.95f, fw * 0.85f, Color(0x80C9C9D0))
+        bmp
+    }.getOrNull()
+}
+
 @Composable
 internal fun AmbientBackdrop(modifier: Modifier = Modifier) {
-    // 兼容模式 / 深色主题：不画 4 个大型径向光斑，减少 GPU 填充；深色直接纯底
+    // 兼容模式 / 深色主题：不画光斑，减少 GPU 填充；深色直接纯底
     if (phoneCompatMode || phoneDark) {
         Box(modifier.fillMaxSize().background(PhoneBg))
         return
     }
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(PhoneBg)
-            .drawBehind {
-                val w = size.width
-                val h = size.height
-                fun blob(cx: Float, cy: Float, r: Float, c: Color) {
-                    drawCircle(
-                        brush = Brush.radialGradient(listOf(c, Color.Transparent), center = Offset(cx, cy), radius = r),
-                        radius = r, center = Offset(cx, cy)
-                    )
-                }
-                blob(w * 0.10f, h * 0.06f, w * 0.95f, Color(0x88CFCFD6))
-                blob(w * 0.95f, h * 0.12f, w * 0.82f, Color(0x80C4C4CC))
-                blob(w * 0.92f, h * 0.86f, w * 0.9f, Color(0x80D2D2D8))
-                blob(w * 0.05f, h * 0.95f, w * 0.85f, Color(0x80C9C9D0))
-            }
-    )
+    val ctx = LocalContext.current
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val wDp = cfg.screenWidthDp
+    val hDp = cfg.screenHeightDp
+    val bmp = remember(wDp, hDp) {
+        buildAmbientBitmap(ctx, wDp, hDp)?.asImageBitmap()
+    }
+    Box(modifier.fillMaxSize().background(PhoneBg)) {
+        if (bmp != null) {
+            androidx.compose.foundation.Image(
+                bitmap = bmp,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
 }
 
 @Composable
@@ -156,7 +189,7 @@ internal fun PossiTopBar(
             }
         } else {
             Text(
-                "Possi",
+                if (tab == "history") "历史播放" else "Possi",
                 color = Ink,
                 fontSize = 31.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -198,32 +231,36 @@ internal fun PossiTopBar(
     }
 }
 
-/** 底部悬浮导航：首页圆钮 60 ｜ 直播·云盘 托盘 204×60 ｜ 搜索圆钮 60 */
+/** 底部悬浮导航：历史播放圆钮 60 ｜ 主页·直播 托盘（自适应宽度，默认 192×60）｜ 搜索圆钮 60
+ *  与顶栏 PossiTopBar 同一套边距（左右各 16dp）：任意系统「显示大小」/ 字体缩放下，左右两枚圆钮始终贴住屏幕两侧 16dp 边距，不会被挤窄 */
 @Composable
 internal fun HomeDock(tab: String, haze: dev.chrisbanes.haze.HazeState? = null, onTab: (String) -> Unit, onSearch: () -> Unit) {
     Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        val homeOn = tab == "home"
+        val historyOn = tab == "history"
+        /* 左下圆钮：历史播放 */
         Box(
             modifier = Modifier
                 .size(60.dp)
-                .glass(CircleShape, if (homeOn) CardFillStrong else CardFill, haze = haze)
-                .clickable { onTab("home") },
+                .glass(CircleShape, CardFill, haze = haze)
+                .clickable { onTab("history") },
             contentAlignment = Alignment.Center
-        ) { PhoneIcon("home", 26.dp, if (homeOn) Ink else InkDim) }
+        ) { PhoneIcon("history", 26.dp, if (historyOn) Ink else InkDim) }
 
+        /* 中间长胶囊：左 主页 · 右 直播（weight 吃掉两侧圆钮之外的剩余宽度，默认屏宽下仍是 192dp） */
         Row(
             modifier = Modifier
-                .width(192.dp)
+                .weight(1f)
                 .height(60.dp)
                 .glass(RoundedCornerShape(30.dp), CardFill, haze = haze)
                 .padding(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            DockSeg("home", "主页", tab == "home", Modifier.weight(1f)) { onTab("home") }
             DockSeg("live", "直播", tab == "live", Modifier.weight(1f)) { onTab("live") }
-            DockSeg("cloud", "云盘", tab == "drive", Modifier.weight(1f)) { onTab("drive") }
         }
 
         Box(
@@ -260,10 +297,19 @@ private fun DockSeg(icon: String, label: String, active: Boolean, modifier: Modi
 
 /* ---------------- 首页海报墙（真实源仓库数据：与 TV 放映厅同一个 category 接口） ---------------- */
 
+private val RatingRegex = Regex("([0-9]+(?:\\.[0-9]+)?)")
+
 internal fun parseRating(r: String): Float {
-    val m = Regex("([0-9]+(?:\\.[0-9]+)?)").find(r) ?: return 0f
+    if (r.isEmpty()) return 0f
+    val m = RatingRegex.find(r) ?: return 0f
     return m.groupValues[1].toFloatOrNull() ?: 0f
 }
+
+/* 首页预取：单线程串行 + 代数号。快速滑动时旧批次立刻退出，不会堆一堆协程同时抢网络/解码 */
+private val homePrefetchScope = kotlinx.coroutines.CoroutineScope(
+    kotlinx.coroutines.SupervisorJob() + Dispatchers.IO.limitedParallelism(1)
+)
+private val homePrefetchGen = java.util.concurrent.atomic.AtomicInteger(0)
 
 /** 海报墙加载失败 / 空态：提示 + 重试 */
 @Composable
@@ -327,6 +373,7 @@ internal fun HomeWall(
     siteName: String,
     gridState: LazyGridState,
     topInset: Dp = 0.dp,
+    catName: String = "",
     onReload: () -> Unit,
     onLoadMore: () -> Unit,
     onOpen: (TvItem) -> Unit
@@ -347,6 +394,7 @@ internal fun HomeWall(
         }
     }
     val canMore = page < pageCount
+    // 滚动期暂停真毛玻璃（Haze 离屏层每帧 2.5ms 是 120Hz 掉帧的主因），停手 220ms 自动恢复
     // 滚到离底部还剩 6 条时自动翻下一页（和 TV 放映厅的分页是同一个接口）
     LaunchedEffect(gridState, items.size, canMore) {
         if (!canMore) return@LaunchedEffect
@@ -355,7 +403,7 @@ internal fun HomeWall(
             last >= items.size - 6
         }.distinctUntilChanged().collect { if (it) onLoadMore() }
     }
-    // 海报预热：当前屏下方紧接着的 6 张（两行）提前丢给图片队列下载，
+    // 海报预热：当前屏下方紧接着的 9 张（三行）提前丢给图片队列下载，
     // 手指滑下去时图已经解码好落内存/磁盘，不再出现一片灰占位等图转圈
     LaunchedEffect(gridState, items) {
         if (items.isEmpty()) return@LaunchedEffect
@@ -363,12 +411,15 @@ internal fun HomeWall(
             gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
         }.distinctUntilChanged().collect { last ->
             val from = (last + 1).coerceAtLeast(0)
-            val to = (last + 6).coerceAtMost(items.size - 1)
+            val to = (last + 9).coerceAtMost(items.size - 1)
             if (to >= from) {
-                val batch = items.subList(from, to + 1)
-                launch(Dispatchers.IO) {
-                    for (it in batch) {
-                        runCatching { NetImages.prefetch(it.pic, it.picRef, 380) }
+                val gen = homePrefetchGen.incrementAndGet()
+                val width = if (phonePerfFast) 300 else 380
+                homePrefetchScope.launch {
+                    for (i in from..to) {
+                        if (gen != homePrefetchGen.get()) break
+                        val it = items.getOrNull(i) ?: continue
+                        runCatching { NetImages.prefetch(it.pic, it.picRef, width) }
                     }
                 }
             }
@@ -384,7 +435,7 @@ internal fun HomeWall(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         gridItemsIndexed(items, key = { i, s -> "${s.id}#$i" }) { _, s ->
-            WallPosterCard(s, onClick = { onOpen(s) })
+            WallPosterCard(s, catName = catName, onClick = { onOpen(s) })
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
@@ -397,12 +448,14 @@ internal fun HomeWall(
 }
 
 @Composable
-internal fun WallPosterCard(s: TvItem, onClick: () -> Unit) {
+internal fun WallPosterCard(s: TvItem, catName: String = "", onClick: () -> Unit) {
     val rating = remember(s.id, s.rating) { parseRating(s.rating) }
-    val tag = s.remarks.trim()
-    val hot = rating >= 9.0f || tag.contains("热")
-    val typeLabel = s.type.trim().ifEmpty { s.genre.split("/").firstOrNull()?.trim() ?: "" }
-    val yearLabel = s.year.trim()
+    val rawTag = s.remarks.trim()
+    // 方案 C：封面只写纯清晰度（4K / 1080P / 720P），没写就不显示角标；
+    // 灰字 = 分类 · 第 N 集 / 共 N 集，不再显示年份
+    val qual = remember(rawTag) { qualityLabel(rawTag) }
+    val cat = remember(s.id, s.type, s.title, rawTag, catName) { categoryLabel(s, catName) }
+    val ep = remember(rawTag) { episodeLabel(rawTag) }
     // 注意：圆角裁切只作用在海报图上（Poster 自带）——整个卡片 Column 不能再 clip(RoundedCornerShape)，
     // 否则下面标题与「电影 · 2025」年份行会跟着被圆角削掉左右下角，字体显示不全。
     Column(
@@ -425,23 +478,19 @@ internal fun WallPosterCard(s: TvItem, onClick: () -> Unit) {
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0x29000000))
             )
-            if (tag.isNotEmpty()) {
+            if (qual.isNotEmpty()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(8.dp)
                         .height(21.dp)
-                        .glass(
-                            RoundedCornerShape(11.dp),
-                            if (hot) Accent else CardFillStrong,
-                            elevation = 4.dp
-                        )
+                        .glass(RoundedCornerShape(11.dp), CardFillStrong, elevation = 4.dp)
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        tag, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold,
-                        color = if (hot) OnAccent else Ink, maxLines = 1, letterSpacing = 0.3.sp
+                        qual, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold,
+                        color = Ink, maxLines = 1, letterSpacing = 0.3.sp
                     )
                 }
             }
@@ -470,18 +519,16 @@ internal fun WallPosterCard(s: TvItem, onClick: () -> Unit) {
             maxLines = 1, overflow = TextOverflow.Ellipsis, letterSpacing = 0.1.sp,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
-        if (typeLabel.isNotEmpty() || yearLabel.isNotEmpty()) {
+        if (cat.isNotEmpty() || ep.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (typeLabel.isNotEmpty()) {
-                    Text(typeLabel, fontSize = 10.5.sp, color = InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                }
-                if (typeLabel.isNotEmpty() && yearLabel.isNotEmpty()) MetaSep()
-                if (yearLabel.isNotEmpty()) {
-                    Text(yearLabel, fontSize = 10.5.sp, color = InkFaint, maxLines = 1)
+                Text(cat, fontSize = 10.5.sp, color = InkFaint, maxLines = 1)
+                if (cat.isNotEmpty() && ep.isNotEmpty()) MetaSep()
+                if (ep.isNotEmpty()) {
+                    Text(ep, fontSize = 10.5.sp, color = InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
             }
         }

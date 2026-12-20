@@ -218,6 +218,8 @@ public class PlayerActivity extends Activity {
     private LinearLayout infoBlock;
     private TextView infoLabel;
     private TextView titleView;
+    private TextView infoMeta;
+    private TextView infoHint;
     private TextView descView;
 
     /* 底栏 */
@@ -228,6 +230,7 @@ public class PlayerActivity extends Activity {
     private TextView barTitle;     // 影片名（进度条上方，左对齐）
     private TextView barMeta;      // 来源站 · 集数，右对齐
     private LinearLayout seekRow;
+    private LinearLayout timeRow;
     private TextView timeNow;
     private TextView timeTotal;
     private SeekLine progress;
@@ -732,7 +735,11 @@ public class PlayerActivity extends Activity {
         extSubNames.clear();
         applyExtra(intent.getStringExtra(EXTRA_EXTRA));
         if (titleView != null) titleView.setText(mediaTitle);
-        if (descView != null) descView.setText(mediaDesc.isEmpty() ? "暂无剧情简介" : mediaDesc);
+        if (descView != null) {
+            String d = mediaDesc == null ? "" : mediaDesc.trim();
+            descView.setText(d);
+            descView.setVisibility(d.isEmpty() ? View.GONE : View.VISIBLE);
+        }
         refreshEpisodeLabel();
         if (errorCard != null) errorCard.setVisibility(View.GONE);
         if (player != null) {
@@ -997,7 +1004,11 @@ public class PlayerActivity extends Activity {
            实际距屏幕底边只有约 54px，过扫描刚好把按钮行底部切掉一条。
            抬到 46dp（240dpi 下 69px）+ barPanel 6dp = 78px（约 7.2%），
            留出安全区后按钮整颗都在画面内。 */
-        barLayer.setPadding(dp(48), 0, dp(48), dp(52));
+        /* 旧版 .player-bar：左右 6vw、底 8vh。1080p 上 6vw≈115px、8vh≈86px，
+           避开了电视过扫描；原先写死 48/52dp 在宽屏上左右偏窄、底部偏低 */
+        int padH = (int) (getResources().getDisplayMetrics().widthPixels * 0.06f);
+        int padB = (int) (getResources().getDisplayMetrics().heightPixels * 0.08f);
+        barLayer.setPadding(padH, 0, padH, padB);
         barLayer.setClipChildren(false);
         barLayer.setClipToPadding(false);
         root.addView(barLayer, new FrameLayout.LayoutParams(
@@ -1169,19 +1180,49 @@ public class PlayerActivity extends Activity {
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setAlpha(0f);
-        topBar.setPadding(dp(48), dp(30), dp(48), 0);
+        topBar.setPadding(dp(38), dp(28), dp(38), 0);
 
-        /* 左上角不放「返回」了：遥控器本来就有返回键，屏上再写一遍是冗余，
-           顶栏只留右侧一行画质 / 解码状态。 */
+        /* 左上「返回」胶囊：旧版 .player-top .player-back 的 3.3rem 高 / 1.1rem 字 /
+           白 14% 底 + 白 16% 描边。遥控器返回键照旧可用，这里只是给屏幕一个落点 */
+        TextView back = new TextView(this);
+        back.setText("‹ 返回");
+        back.setTextColor(0xEBFFFFFF);
+        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        back.getPaint().setFakeBoldText(true);
+        back.setLetterSpacing(0.04f);
+        back.setGravity(Gravity.CENTER);
+        back.setSingleLine(true);
+        back.setPadding(dp(19), 0, dp(19), 0);
+        back.setBackground(cardBg(0x24FFFFFF, 21, 1, 0x29FFFFFF));
+        back.setClickable(true);
+        back.setFocusable(false);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finish();
+            }
+        });
+        LinearLayout.LayoutParams lpBack = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(42));
+        topBar.addView(back, lpBack);
+
+        View gap = new View(this);
+        topBar.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        /* 右上状态胶囊：和返回键同一套皮，内容仍是画质 / 解码 / 弹幕状态。
+           旧版这个位置是一颗「杜比音效」静态胶囊，形制对齐、信息保真 */
         topMeta = new TextView(this);
         topMeta.setText("");
-        topMeta.setTextColor(0x7AFFFFFF);
-        topMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        topMeta.setTextColor(0xEBFFFFFF);
+        topMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         topMeta.setLetterSpacing(0.05f);
         topMeta.setSingleLine(true);
-        topMeta.setGravity(Gravity.RIGHT);
-        topBar.addView(topMeta, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        topMeta.setGravity(Gravity.CENTER);
+        topMeta.setPadding(dp(19), 0, dp(19), 0);
+        topMeta.setBackground(cardBg(0x24FFFFFF, 21, 1, 0x29FFFFFF));
+        LinearLayout.LayoutParams lpMeta = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(42));
+        topBar.addView(topMeta, lpMeta);
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1219,47 +1260,64 @@ public class PlayerActivity extends Activity {
         infoBlock.setOrientation(LinearLayout.VERTICAL);
         infoBlock.setAlpha(0f);
         infoBlock.setVisibility(View.GONE);
-        /* 左边跟底栏面板里的文字对齐（面板内边距 24dp）：
-           不然简介块的左边缘比片名多出 24dp，看着像是忘了缩进 */
-        /* 左边距 18dp：简介文字的左缘和底栏按钮文字列（选集/时间码）对齐 ——
-           面板内文字列在 barPanel 内边距 + 12dp 处，简介块少缩 6dp 补差 */
-        infoBlock.setPadding(dp(18), 0, dp(24), dp(20));
+        infoBlock.setPadding(0, 0, dp(24), dp(18));
 
         infoLabel = new TextView(this);
         infoLabel.setTextColor(0x8CFFFFFF);
         infoLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         infoLabel.setLetterSpacing(0.1f);
-        infoBlock.addView(infoLabel);
 
-        /* 标题不再重复一遍：底栏第一行刚写过片名，这里再来一个大标题
-           就是同一句话说两次。简介块只负责「文字内容」，标题归底栏。 */
+        /* 旧版 .player-info h2：3.2rem / 800 / 行高 1.12，贴左下角 */
         titleView = new TextView(this);
         titleView.setText(mediaTitle);
         titleView.setTextColor(0xFFFFFFFF);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 41);
         titleView.getPaint().setFakeBoldText(true);
         titleView.setMaxLines(2);
-        titleView.setVisibility(View.GONE);
+        titleView.setLineSpacing(dp(3), 1f);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        infoBlock.addView(titleView);
+
+        /* 旧版 .player-info .pi-meta：1.05rem / 白 62% */
+        infoMeta = new TextView(this);
+        infoMeta.setTextColor(0x9EFFFFFF);
+        infoMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.4f);
+        infoMeta.setLetterSpacing(0.03f);
+        infoMeta.setMaxLines(1);
+        infoMeta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams lpMeta = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpMeta.topMargin = dp(8);
+        infoBlock.addView(infoMeta, lpMeta);
+
+        /* 旧版 .player-info .pi-hint：0.95rem / 白 38% */
+        infoHint = new TextView(this);
+        infoHint.setText("Media3 直连片源 · 支持 HLS / 4K 硬解 · 左右键快进");
+        infoHint.setTextColor(0x61FFFFFF);
+        infoHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
+        infoHint.setMaxLines(1);
+        LinearLayout.LayoutParams lpHint = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpHint.topMargin = dp(6);
+        infoBlock.addView(infoHint, lpHint);
 
         descView = new TextView(this);
-        descView.setTextColor(0xB3FFFFFF);
-        descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        descView.setMaxLines(3);
-        descView.setLineSpacing(dp(5), 1f);
+        descView.setTextColor(0xA8FFFFFF);
+        descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.8f);
+        descView.setMaxLines(2);
+        descView.setLineSpacing(dp(4), 1f);
         descView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams lpDesc = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpDesc.topMargin = dp(9);
-        /* 右侧留白 200dp：暂停时中央还有一颗「继续播放」三角，
-           简介行宽太大顶到屏幕中线，字会从三角底下穿过去 */
-        lpDesc.rightMargin = dp(200);
+        lpDesc.topMargin = dp(10);
         infoBlock.addView(descView, lpDesc);
 
+        int infoW = (int) (getResources().getDisplayMetrics().widthPixels * 0.52f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                dp(620), ViewGroup.LayoutParams.WRAP_CONTENT);
+                infoW, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.LEFT;
         /* 贴着底栏：简介卡和底栏一起往下坐，别悬在半空 */
-        lp.bottomMargin = dp(8);
+        lp.bottomMargin = dp(20);
         barLayer.addView(infoBlock, lp);
     }
 
@@ -1405,48 +1463,53 @@ public class PlayerActivity extends Activity {
         lpBarMeta.leftMargin = dp(16);
         metaRow.addView(barMeta, lpBarMeta);
 
-        barPanel.addView(metaRow, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        /* 旧版底栏没有「片名 / 来源」这一行：标题在左下角 .player-info 里。
+           metaRow 仍然建好（refreshBarInfo 会往里写），只是不再挂到面板上，
+           同一句话只出现一次。 */
 
         /* ── 第二行：时间 · 进度线 · 总时长 ─────────────────────────── */
         seekRow = new LinearLayout(this);
         seekRow.setOrientation(LinearLayout.HORIZONTAL);
         seekRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        timeNow = new TextView(this);
-        timeNow.setText("00:00");
-        timeNow.setTextColor(0xFFFFFFFF);
-        timeNow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-        timeNow.getPaint().setFakeBoldText(true);
-        timeNow.setMinWidth(dp(48));
-        /* 左缘推进 12dp：和按钮文字（选集）落在同一列 —— 之前 00:10 比选集
-           凸出 12dp，简介又比时间缩进 18dp，三行三个起点，扫读时视线打架 */
-        LinearLayout.LayoutParams lpTimeNow = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpTimeNow.leftMargin = dp(15);
-        seekRow.addView(timeNow, lpTimeNow);
-
         progress = new SeekLine(this);
-        LinearLayout.LayoutParams lpSeek = new LinearLayout.LayoutParams(0, dp(24), 1f);
-        lpSeek.leftMargin = dp(12);
-        lpSeek.rightMargin = dp(12);
-        seekRow.addView(progress, lpSeek);
-
-        timeTotal = new TextView(this);
-        timeTotal.setText("00:00");
-        timeTotal.setTextColor(0x70FFFFFF);
-        timeTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-        timeTotal.setMinWidth(dp(48));
-        timeTotal.setGravity(Gravity.RIGHT);
-        seekRow.addView(timeTotal);
+        seekRow.addView(progress, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
 
         LinearLayout.LayoutParams lpSeekRow = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpSeekRow.topMargin = dp(14);
-        /* 不再额外收边：进度线左右顶到 barPanel 的 16dp 内边距，越长越好拉 */
+        lpSeekRow.topMargin = dp(2);
         barPanel.addView(seekRow, lpSeekRow);
 
         /* ── 第三行：按钮（整体居中，播放键正好落在屏幕中线上） ───────── */
+        timeRow = new LinearLayout(this);
+        timeRow.setOrientation(LinearLayout.HORIZONTAL);
+        timeRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        timeNow = new TextView(this);
+        timeNow.setText("00:00");
+        timeNow.setTextColor(0x94FFFFFF);
+        timeNow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.8f);
+        timeNow.setMinWidth(dp(52));
+        timeRow.addView(timeNow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        View timeGap = new View(this);
+        timeRow.addView(timeGap, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        timeTotal = new TextView(this);
+        timeTotal.setText("00:00");
+        timeTotal.setTextColor(0x94FFFFFF);
+        timeTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.8f);
+        timeTotal.setMinWidth(dp(52));
+        timeTotal.setGravity(Gravity.RIGHT);
+        timeRow.addView(timeTotal);
+
+        LinearLayout.LayoutParams lpTimeRow = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpTimeRow.topMargin = dp(4);
+        barPanel.addView(timeRow, lpTimeRow);
+
         ctrlRow = new LinearLayout(this);
         ctrlRow.setOrientation(LinearLayout.HORIZONTAL);
         ctrlRow.setGravity(Gravity.CENTER);
@@ -1454,7 +1517,7 @@ public class PlayerActivity extends Activity {
         ctrlRow.setClipToPadding(false);
         LinearLayout.LayoutParams lpCtrl = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpCtrl.topMargin = dp(14);
+        lpCtrl.topMargin = dp(18);
         barPanel.addView(ctrlRow, lpCtrl);
 
         buildControls();
@@ -1468,43 +1531,27 @@ public class PlayerActivity extends Activity {
         ctrlViews.clear();
         ctrlIds.clear();
 
-        /* 左中右三组铺满整行：左组贴左、±10s 居中、右组贴右。
-           之前三组挤在中间成一簇，屏幕两侧空出两大块黑的，
-           组间还塞了两条分隔线，看着又散又空。
-           铺开后间隔就是结构本身，分隔线也不需要了。 */
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.HORIZONTAL);
-        left.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        left.setClipChildren(false);      // 按钮聚焦放大的直接父层，必须不裁
-        left.setClipToPadding(false);
-        ctrlRow.addView(left, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        LinearLayout mid = new LinearLayout(this);
-        mid.setOrientation(LinearLayout.HORIZONTAL);
-        mid.setGravity(Gravity.CENTER_VERTICAL);
-        mid.setClipChildren(false);
-        mid.setClipToPadding(false);
-        ctrlRow.addView(mid, new LinearLayout.LayoutParams(
+        /* 旧版 .player-controls：居中一颗玻璃胶囊，里面 [播放主键] + 文字键，
+           间距 1.5rem。不再左右分组铺满 —— 铺满时按钮散到屏幕两端，
+           和「一台电视播放器」的观感不搭。 */
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setClipChildren(false);
+        pill.setClipToPadding(false);
+        pill.setPadding(dp(7), dp(6), dp(7), dp(6));
+        pill.setBackground(cardBg(0x8C141416, 28, 1, 0x14FFFFFF));
+        ctrlRow.addView(pill, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        mid.setVisibility(View.GONE);   /* ±10s 按钮已删，占位保留维持三段布局 */
 
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.HORIZONTAL);
-        right.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        right.setClipChildren(false);
-        right.setClipToPadding(false);
-        ctrlRow.addView(right, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        addCtrl(left, C_EPISODE, "选集");
-        addCtrl(left, C_NEXT, "下一集");
-        addCtrl(left, C_SPEED, "1x");
-
-        addCtrl(right, C_KERNEL, "内核 " + V_KERNEL[kernelIdx]);
-        addCtrl(right, C_SUB, "字幕");
-        addCtrl(right, C_DANMAKU, "弹幕");
-        addCtrl(right, C_MORE, "更多");
+        addCtrl(pill, C_PLAY, "");
+        addCtrl(pill, C_SUB, "字幕");
+        addCtrl(pill, C_EPISODE, "选集");
+        addCtrl(pill, C_NEXT, "下一集");
+        addCtrl(pill, C_SPEED, "1x");
+        addCtrl(pill, C_DANMAKU, "弹幕");
+        addCtrl(pill, C_KERNEL, "内核 " + V_KERNEL[kernelIdx]);
+        addCtrl(pill, C_MORE, "更多");
 
         if (liveMode) {
             ctrlRow.setVisibility(View.GONE);
@@ -1529,15 +1576,14 @@ public class PlayerActivity extends Activity {
         } else {
             TextView t = new TextView(this);
             t.setText(text);
-            t.setTextColor(0xE6FFFFFF);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+            t.setTextColor(0xD1FFFFFF);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.8f);
             t.setSingleLine(true);
             t.setGravity(Gravity.CENTER);
-            t.setLetterSpacing(0.03f);
-            t.setPadding(dp(12), dp(8), dp(12), dp(8));
-            /* 保证胶囊高度至少 38dp：聚焦圆角 18dp 永远不会超过半边高，
-               避免圆角半径大于 height/2 时上下被削成平边（看着像被裁切） */
-            t.setMinHeight(dp(38));
+            t.setLetterSpacing(0.04f);
+            /* 旧版 .pl-text：3.2rem 高、左右 1.3rem、1rem 字 */
+            t.setPadding(dp(17), 0, dp(17), 0);
+            t.setMinHeight(dp(41));
             v = t;
         }
         v.setClickable(true);
@@ -1553,16 +1599,16 @@ public class PlayerActivity extends Activity {
         });
         /* 注意：PlayGlyph 是裸 View，WRAP_CONTENT 会让它在 AT_MOST 下吃满整行
            （View 的默认 onMeasure 就是这么干的），底栏会被撑到屏幕顶上。
-           所以播放键必须给死尺寸。 */
+           所以播放键必须给死尺寸（旧版主键 4rem = 51dp）。 */
         LinearLayout.LayoutParams lp;
         if (v instanceof PlayGlyph) {
-            lp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            lp = new LinearLayout.LayoutParams(dp(51), dp(51));
         } else {
             lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(41));
         }
-        lp.leftMargin = dp(3);
-        lp.rightMargin = dp(3);
+        lp.leftMargin = dp(9);
+        lp.rightMargin = dp(9);
         parent.addView(v, lp);
         ctrlViews.add(v);
         ctrlIds.add(id);
@@ -1585,17 +1631,13 @@ public class PlayerActivity extends Activity {
                 /* 与 syncGlyph 同一套规则：片尾（STATE_ENDED）显示三角（重播语义），
                    两处字形永远一个长相，不会出现「底部三角、中央暂停条」的错位 */
                 g.setPlaying(player != null && (player.isPlaying() || atEnd(player)));
-                /* 焦点态是一颗白色圆：字形必须翻成深色，不然白压白等于消失 */
-                g.setInk(focused ? 0xFF0B0B0F : 0xFFFFFFFF);
+                /* 焦点态是一颗白色圆：字形必须翻成深色，不然白压白等于消失。
+                   旧版主键常态就是白圆，所以这里圆底常驻，只在聚焦时放大 */
+                g.setInk(0xFF0B0B0F);
                 g.setShadowOn(false);
-                /* 常态就是一枚白三角（跟文字按钮的「无底色」一个意思），
-                   聚焦才长成白色圆盘 —— 白盘对白三角，一眼就能看出焦点在哪。
-                   半径必须是 46dp 的一半（23dp）：之前误用 30dp，圆角大于半边，
-                   四角圆弧在上下边中间相交，圆盘上下各削出一段平边（看着像被裁切）。
-                   GradientDrawable 不会自动把半径钳到半边，必须自己算准 */
-                v.setBackground(focused ? cardBg(0xFFFFFFFF, 23) : null);
-                v.setScaleX(focused ? 1.06f : 1f);
-                v.setScaleY(focused ? 1.06f : 1f);
+                v.setBackground(cardBg(0xFFFFFFFF, 26));
+                v.setScaleX(focused ? 1.08f : 1f);
+                v.setScaleY(focused ? 1.08f : 1f);
                 continue;
             }
             TextView t = (TextView) v;
@@ -1648,6 +1690,20 @@ public class PlayerActivity extends Activity {
             String want = sb.toString();
             if (!want.contentEquals(barMeta.getText().toString())) barMeta.setText(want);
         }
+        /* 信息块的「来源 · 第 N 集」跟着换集同步；标题行已从底栏挪到这里 */
+        if (infoMeta != null) {
+            StringBuilder m = new StringBuilder();
+            if (!siteName.isEmpty()) m.append(siteName);
+            if (!epNames.isEmpty()) {
+                if (m.length() > 0) m.append(" · ");
+                m.append("第 ").append(epIndex >= 0 ? epIndex + 1 : 1)
+                        .append(" 集 / 共 ").append(epNames.size()).append(" 集");
+            }
+            if (m.length() == 0) m.append("直连片源");
+            if (!m.toString().contentEquals(infoMeta.getText().toString())) {
+                infoMeta.setText(m.toString());
+            }
+        }
     }
 
     private String epLabel() {
@@ -1679,10 +1735,12 @@ public class PlayerActivity extends Activity {
         animate(topScrim, true);
         animate(bottomBar, true);
         animate(topBar, true);
-        /* 简介不跟着浮层一起弹出来：一唤出控件就压半屏文字，那不叫播放器。
-           现在只在暂停时自动出现（togglePlay），恢复播放就收起。 */
-        if (showInfo && panel != P_NONE) showInfoBlock(true);
+        /* 旧版浮层是「左下角信息块 + 底部控制条」常驻组合：唤出控件就把标题 /
+           参数 / 提示一起亮出来，一唤出控件不再是光秃秃一条进度线。
+           打开二级面板时让位给面板内容，避免两块文字叠在一起。 */
+        if (panel == P_NONE) showInfoBlock(true);
         paintControls();
+        syncGlyph();
         applySubtitleInset();
         scheduleHide();
     }
@@ -1701,6 +1759,7 @@ public class PlayerActivity extends Activity {
         animate(topBar, false);
         showInfoBlock(false);
         paintControls();
+        syncGlyph();
         applySubtitleInset();
         handler.removeCallbacks(hideOverlay);
     }
@@ -1712,7 +1771,30 @@ public class PlayerActivity extends Activity {
             if (infoLabel != null) {
                 infoLabel.setText(siteName.isEmpty() ? "简介" : "简介 · " + siteName);
             }
-            if (descView != null) descView.setText(mediaDesc.isEmpty() ? "暂无剧情简介" : mediaDesc);
+            if (titleView != null) {
+                String want = mediaTitle.isEmpty() ? "正在播放" : mediaTitle;
+                if (!want.contentEquals(titleView.getText().toString())) titleView.setText(want);
+            }
+            if (infoMeta != null) {
+                StringBuilder m = new StringBuilder();
+                if (!siteName.isEmpty()) m.append(siteName);
+                if (!epNames.isEmpty()) {
+                    if (m.length() > 0) m.append(" · ");
+                    m.append("第 ").append(epIndex >= 0 ? epIndex + 1 : 1)
+                            .append(" 集 / 共 ").append(epNames.size()).append(" 集");
+                }
+                if (m.length() == 0) m.append("直连片源");
+                if (!m.toString().contentEquals(infoMeta.getText().toString())) {
+                    infoMeta.setText(m.toString());
+                }
+            }
+            if (descView != null) {
+                String d = mediaDesc == null ? "" : mediaDesc.trim();
+                /* 旧版信息块只有 标题 / 参数 / 提示 三行；没有简介时不留一行
+                   「暂无剧情简介」凑数 */
+                descView.setText(d);
+                descView.setVisibility(d.isEmpty() ? View.GONE : View.VISIBLE);
+            }
             infoBlock.setVisibility(View.VISIBLE);
             /* 卡片是插在控制条上面的，出现时整条会往上顶一格。
                给卡片加一点点上滑位移，这个位移才像是「长出来的」而不是「跳了一下」 */
@@ -1984,6 +2066,7 @@ public class PlayerActivity extends Activity {
             mFrostFrame = null;
         }
         if (errorCard != null) errorCard.setTranslationX(0);
+        if (overlayVisible && panel == P_NONE) showInfoBlock(true);
         paintControls();
         scheduleHide();
     }
@@ -3472,7 +3555,9 @@ public class PlayerActivity extends Activity {
         int state = player.state();
         boolean ready = state == PossiPlayer.S_READY || state == PossiPlayer.S_ENDED;
         boolean playing = player.isPlaying();
-        boolean show = ready && !playing
+        /* 浮层里的白色主键已经承担播放/暂停语义；旧版播放器中央没有第二颗图标，
+           浮层弹出时把中央字形收掉，避免「一个暂停态两处按钮」 */
+        boolean show = ready && !playing && !overlayVisible
                 && (errorCard == null || errorCard.getVisibility() != View.VISIBLE);
         /* 停在片尾（STATE_ENDED，或暂停在 位置==时长）时 isPlaying 是 false，
            照画就是两根暂停条；但此刻按 OK 是「重播」，显示三角才对语义 */
@@ -3500,12 +3585,14 @@ public class PlayerActivity extends Activity {
             /* 整行一起收：只把三个子控件 GONE 掉，行高虽然归零，
                上面那 14dp 间距还在，底栏会多出一条没来由的空隙 */
             if (seekRow != null) seekRow.setVisibility(View.GONE);
+            if (timeRow != null) timeRow.setVisibility(View.GONE);
         } else {
             progress.setLive(false);
             progress.setVisibility(View.VISIBLE);
             timeNow.setVisibility(View.VISIBLE);
             timeTotal.setVisibility(View.VISIBLE);
             if (seekRow != null) seekRow.setVisibility(View.VISIBLE);
+            if (timeRow != null) timeRow.setVisibility(View.VISIBLE);
             /* 先喂缓冲再喂已播：SeekLine 内部会把缓冲比例夹到不小于已播 */
             progress.setBuffered(dur > 0 ? (float) player.bufferedPosition() / (float) dur : 0f);
             progress.setRatio(dur > 0 ? (float) pos / (float) dur : 0f);

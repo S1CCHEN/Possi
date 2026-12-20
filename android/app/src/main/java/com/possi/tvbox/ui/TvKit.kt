@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -259,6 +260,12 @@ fun TopBar(
             verticalAlignment = Alignment.Top
         ) {
             // 左：源仓库状态
+            /* 左右各占一半、各自贴边：中间导航因此不受两侧宽度差影响，
+               永远落在屏幕正中（旧版实测 .capsule 中点 = 舞台中点） */
+            Box(
+                Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
             var srcFocus by remember { mutableStateOf(false) }
             HudPill(
             rem,
@@ -289,49 +296,62 @@ fun TopBar(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            }
         }
 
-        Spacer(Modifier.weight(1f))
-
-        /* 中：胶囊导航 + 搜索
+        /* 中：导航胶囊本体独占居中，搜索圆贴在胶囊右侧、不参与居中
            ------------------------------------------------------------------
-           旧版是 .capsule-wrap：整条相对舞台居中、再右偏 7.9rem；
-           容器 2.6rem 高（padding .2rem）、导航项 2.2rem、搜索圆 2.6rem、间隙 .7rem */
-        Row(
-            Modifier.offset(x = rem.r(7.9f)),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(rem.r(0.7f))
-        ) {
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(Tok.hudGlass)
-                    .border(1.dp, Tok.hudLine, RoundedCornerShape(percent = 50))
-                    .padding(rem.r(0.2f)),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(rem.r(0.25f))
-            ) {
-                navs.forEach { n ->
-                    NavPill(rem, n, current == n.key) { onNav(n.key) }
+           旧版是 .capsule-wrap：.capsule 相对舞台正中，搜索圆挂在它右边。
+           用一个自定义 Layout：胶囊先按「总宽 - 胶囊」折半放，保证胶囊中心 = 组中心；
+           搜索圆再接在胶囊右缘 + .7rem。父 Row 把这一组居中，于是导航正中、搜索贴右。 */
+        var searchFocus by remember { mutableStateOf(false) }
+        Layout(
+            modifier = Modifier.height(rem.r(2.6f)),
+            content = {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(Tok.hudGlass)
+                        .border(1.dp, Tok.hudLine, RoundedCornerShape(percent = 50))
+                        .padding(rem.r(0.2f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(rem.r(0.25f))
+                ) {
+                    navs.forEach { n ->
+                        NavPill(rem, n, current == n.key) { onNav(n.key) }
+                    }
+                }
+
+                Box(
+                    Modifier
+                        .size(rem.r(2.6f))
+                        .clip(CircleShape)
+                        .background(if (searchFocus) Tok.invertBg else Tok.hudGlass)
+                        .border(1.dp, if (searchFocus) Color.Transparent else Tok.hudLine, CircleShape)
+                        .tvFocus(onClick = onSearch) { searchFocus = it },
+                    contentAlignment = Alignment.Center
+                ) {
+                    SearchGlyph(rem, if (searchFocus) Tok.invertInk else Tok.ink)
                 }
             }
-
-            var searchFocus by remember { mutableStateOf(false) }
-            Box(
-                Modifier
-                    .size(rem.r(2.6f))
-                    .clip(CircleShape)
-                    .background(if (searchFocus) Tok.invertBg else Tok.hudGlass)
-                    .border(1.dp, if (searchFocus) Color.Transparent else Tok.hudLine, CircleShape)
-                    .tvFocus(onClick = onSearch) { searchFocus = it },
-                contentAlignment = Alignment.Center
-            ) {
-                SearchGlyph(rem, if (searchFocus) Tok.invertInk else Tok.ink)
+        ) { measurables, constraints ->
+            val nav = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val search = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val gap = rem.r(0.7f).roundToPx()
+            val total = nav.width + gap + search.width
+            val h = maxOf(nav.height, search.height)
+            layout(total, h) {
+                /* 胶囊居中：左右给搜索圆留出的空间对称，胶囊中心正好落在组中点 */
+                val navX = (total - nav.width) / 2
+                nav.placeRelative(navX, (h - nav.height) / 2)
+                search.placeRelative(navX + nav.width + gap, (h - search.height) / 2)
             }
         }
 
-        Spacer(Modifier.weight(1f))
-
+        Box(
+            Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd
+        ) {
         // 右：时间 + 头像（整颗胶囊是一个焦点）
         /* 旧版 #stage .topbar .topbar-right .hud-pill：
            高 2.6rem、padding 0 .3rem 0 .92rem、gap .56rem；
@@ -359,6 +379,7 @@ fun TopBar(
                 )
                 Avatar(rem)
             }
+        }
         }
         }
     }

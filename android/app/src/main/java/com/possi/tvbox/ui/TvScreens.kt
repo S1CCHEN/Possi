@@ -54,12 +54,18 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -200,6 +206,7 @@ fun HomePosterCard(
     nameSize: Float = 1.05f,
     lineSize: Float = 0.78f,
     metaTop: Float = 0.3f,
+    onFocus: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -229,7 +236,11 @@ fun HomePosterCard(
             .joinToString(" · ")
     }
 
-    Column(modifier) {
+    /* 焦点挂在整张卡（海报 + 片名 + 年份）上，不挂海报本身：
+       挂海报时 bringIntoView 只把海报滚进来，卡下面的序号/片名会被切在屏幕外 */
+    Column(
+        modifier.tvFocus(onClick = onClick) { focused = it; onFocus?.invoke(it) }
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -241,7 +252,6 @@ fun HomePosterCard(
                     transformOrigin = TransformOrigin(0.5f, 1f)
                 }
                 .clip(shape)
-                .tvFocus(onClick = onClick) { focused = it }
         ) {
             Box(Modifier.fillMaxSize().background(fallback))
             if (art != null) {
@@ -302,13 +312,15 @@ fun HomePosterCard(
                 }
             }
             /* 序号：右边缘贴在卡片左边外侧 .58rem，落在轨道的左侧槽位里
-               （网页版是 position:absolute; right: calc(100% + .58rem); bottom: -.26rem） */
+               （网页版是 position:absolute; right: calc(100% + .58rem); bottom: -.26rem）。
+               -.26rem 在网页端是补偿字体下沿空隙；Compose 的 Text 行盒下沿空隙更大，
+               按像素实测再抬 .4rem，数字墨迹底边才和副标题底边平齐 */
             if (showIndex) {
                 Text(
                     (index + 1).toString(),
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .offset(x = rem.r(-3.78f), y = rem.r(0.26f))
+                        .offset(x = rem.r(-3.78f), y = -rem.r(0.4f))
                         .width(rem.r(3.2f)),
                     color = Color(0x8CFFFFFF),
                     fontSize = rem.sp(2.85f),
@@ -513,6 +525,7 @@ private fun readResumeRows(ctx: android.content.Context): List<ResumeRow> = runC
 fun SearchScreen(
     rem: Rem,
     engine: DataEngine,
+    library: Library,
     initialKw: String = "",
     onBack: () -> Unit,
     onPick: (TvItem) -> Unit
@@ -529,6 +542,9 @@ fun SearchScreen(
     var progress by remember { mutableStateOf(0 to 0) }
     var error by remember { mutableStateOf("") }
     var activeSource by remember { mutableStateOf("全部") }
+    /* 结果墙当前聚焦格：左右只在本行走，走在首/尾列就停住，
+       避免 Compose 把焦点甩到右上角的搜索框/键盘上 */
+    var resultIdx by remember { mutableIntStateOf(0) }
     var history by remember { mutableStateOf(readSearchHist(ctx)) }
     var hotTitles by remember { mutableStateOf<List<String>>(emptyList()) }
     var hotLoading by remember { mutableStateOf(true) }
@@ -601,19 +617,51 @@ fun SearchScreen(
         }
     }
 
-    val shownItems = remember(groups, activeSource) {
+    val liveItems = remember(groups, activeSource) {
         if (activeSource == "全部") groups.flatMap { it.items }
         else groups.firstOrNull { it.siteName == activeSource }?.items ?: emptyList()
     }
+    /* 结果墙只往尾部追加：二十多个源是流式回一批画一批的，
+       如果每次都按 groups 重排，用户正按左右键时整面墙会往前/往上顶，看起来就是画面抖。
+       这里保持已上屏的顺序不动，新条目接在后面（换关键词 / 换源时才重置）。 */
+    var shownItems by remember(submitted, activeSource) { mutableStateOf<List<TvItem>>(emptyList()) }
+    LaunchedEffect(liveItems) {
+        if (liveItems.isEmpty()) return@LaunchedEffect
+        if (shownItems.isEmpty()) {
+            shownItems = liveItems
+            return@LaunchedEffect
+        }
+        val seen = shownItems.mapTo(HashSet()) { it.id + "|" + it.title }
+        val add = liveItems.filter { (it.id + "|" + it.title) !in seen }
+        if (add.isNotEmpty()) shownItems = shownItems + add
+    }
 
-    /* 焦点：键盘开着落在 Q 键（旧版 focus.js 的第一落点），结果出来落在第一张卡 */
-    LaunchedEffect(keyboard, submitted, searching) {
-        if (searching) return@LaunchedEffect
-        kotlinx.coroutines.delay(180)
-        runCatching {
-            if (keyboard) kbdFocus.requestFocus()
-            else if (shownItems.isNotEmpty()) resultFocus.requestFocus()
-            else barFocus.requestFocus()
+    /* 焦点：键盘开着落在 Q 键（旧版 focus.js 的第一落点），结果一上屏就落在第一张卡。
+       注意不能等 searching=false —— 二十多个源聚合要十几秒，旧版是「有结果就先给焦点」；
+       也不能每次流式多回一批就抢一次焦点，所以每轮只自动聚焦一次 */
+    var autoFocused by remember(keyboard, submitted) { mutableStateOf(false) }
+    LaunchedEffect(keyboard, submitted, shownItems.size) {
+        if (autoFocused) return@LaunchedEffect
+        if (keyboard) {
+            repeat(20) {
+                kotlinx.coroutines.delay(60)
+                if (runCatching { kbdFocus.requestFocus() }.isSuccess) {
+                    autoFocused = true
+                    return@LaunchedEffect
+                }
+            }
+            return@LaunchedEffect
+        }
+        if (shownItems.isNotEmpty()) {
+            repeat(20) {
+                kotlinx.coroutines.delay(60)
+                if (runCatching { resultFocus.requestFocus() }.isSuccess) {
+                    autoFocused = true
+                    return@LaunchedEffect
+                }
+            }
+        } else if (!searching) {
+            if (runCatching { barFocus.requestFocus() }.isSuccess) autoFocused = true
         }
     }
 
@@ -636,9 +684,46 @@ fun SearchScreen(
         if (!keyboard && submitted.isNotEmpty()) keyboard = true else onBack()
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF0D0D10))) {
+    Box(Modifier.fillMaxSize()) {
+        /* 旧版搜索是压在首页上的浮层：底下一层虚化剧照 + 40% 黑幕，
+           上面才是 93vw × 90vh 的圆角面板（实测 1190×648 @1280） */
+        val wallArt = rememberHeroWall(library)
+        if (wallArt != null) {
+            Image(
+                wallArt,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = 0.42f
+                        scaleX = 1.12f
+                        scaleY = 1.12f
+                    },
+                contentScale = ContentScale.Crop
+            )
+        }
+        Box(Modifier.fillMaxSize().background(Color(0x66040406)))
+
+        /* 点过「搜索」之后是整屏结果（.search-sheet.is-full：100vw×100vh、无圆角、
+           #0d0d10 不透明底）；只有还在输入/键盘态才是 93vw×90vh 的浮层 */
+        val full = !keyboard && submitted.isNotEmpty()
         Column(
-            Modifier.fillMaxSize()
+            Modifier
+                .then(
+                    if (full) {
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF0D0D10))
+                    } else {
+                        Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth(0.93f)
+                            .fillMaxHeight(0.90f)
+                            .clip(RoundedCornerShape(rem.r(1.8f)))
+                            .background(Color(0xF5151517))
+                            .border(1.dp, Color(0x17FFFFFF), RoundedCornerShape(rem.r(1.8f)))
+                    }
+                )
                 /* 旧版 .search-sheet：padding 1.4rem 2.1rem、gap（条与条之间）≈1.5rem */
                 .padding(horizontal = rem.r(2.1f), vertical = rem.r(1.4f))
         ) {
@@ -650,7 +735,11 @@ fun SearchScreen(
                     .height(rem.r(4f))
                     .clip(RoundedCornerShape(rem.r(1.15f)))
                     .background(Color(0x17FFFFFF))
-                    .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(rem.r(1.15f)))
+                    .border(
+                        1.dp,
+                        if (barFocused) Color(0x59FFFFFF) else Color(0x1AFFFFFF),
+                        RoundedCornerShape(rem.r(1.15f))
+                    )
                     .focusRequester(barFocus)
                     .tvFocus(onClick = {
                         act?.let {
@@ -664,7 +753,7 @@ fun SearchScreen(
             ) {
                 SearchGlyph(rem.r(1.4f), Color(0x85FFFFFF), rem)
                 Text(
-                    if (input.isEmpty()) "搜索片名、演员、导演" else input,
+                    if (input.isEmpty()) "片名 / 歌名，支持拼音全拼或首字母…" else input,
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = rem.r(1f)),
@@ -675,31 +764,23 @@ fun SearchScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (barFocused) {
+                /* 旧版清空钮一直在（空输入时只是没意义），不随输入显隐 */
+                var clearFocus by remember { mutableStateOf(false) }
+                Box(
+                    Modifier
+                        .padding(start = rem.r(0.8f))
+                        .size(rem.r(2.5f))
+                        .clip(CircleShape)
+                        .background(if (clearFocus) Color.White else Color(0xFF101013))
+                        .tvFocus(onClick = { input = "" }) { clearFocus = it },
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        "确认键打开系统输入法",
-                        color = Color(0x66FFFFFF),
-                        fontSize = rem.sp(0.82f)
+                        "×",
+                        color = if (clearFocus) Tok.invertInk else Color.White,
+                        fontSize = rem.sp(1.05f),
+                        fontWeight = FontWeight.Bold
                     )
-                }
-                if (input.isNotEmpty()) {
-                    var clearFocus by remember { mutableStateOf(false) }
-                    Box(
-                        Modifier
-                            .padding(start = rem.r(0.8f))
-                            .size(rem.r(2.5f))
-                            .clip(CircleShape)
-                            .background(if (clearFocus) Color.White else Color(0xFF101013))
-                            .tvFocus(onClick = { input = "" }) { clearFocus = it },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "×",
-                            color = if (clearFocus) Tok.invertInk else Color.White,
-                            fontSize = rem.sp(1.05f),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                 }
             }
             /* 旧版搜索框下面固定留着一条 2.6rem 的候选条（空态也占位），
@@ -785,10 +866,24 @@ fun SearchScreen(
                         else -> {
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(if (keyboard) 3 else 5),
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .onKeyEvent { e ->
+                                        if (!keyboard && e.type == KeyEventType.KeyDown) {
+                                            val col = resultIdx % 5
+                                            if ((e.key == Key.DirectionRight && col == 4) ||
+                                                (e.key == Key.DirectionLeft && col == 0)
+                                            ) return@onKeyEvent true
+                                        }
+                                        false
+                                    },
+                                /* 旧版全屏结果：padding .85rem 4rem 1rem、gap 2.8rem 2.8rem；
+                                   键盘态 .45rem .3rem .6rem、gap 1.2rem 1.1rem */
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    start = rem.r(0.2f), end = rem.r(0.2f),
-                                    top = rem.r(0.35f), bottom = rem.r(0.5f)
+                                    start = rem.r(if (keyboard) 0.3f else 4f),
+                                    end = rem.r(if (keyboard) 0.3f else 4f),
+                                    top = rem.r(if (keyboard) 0.45f else 0.85f),
+                                    bottom = rem.r(if (keyboard) 0.6f else 1f)
                                 ),
                                 horizontalArrangement = Arrangement.spacedBy(
                                     if (keyboard) rem.r(1.1f) else rem.r(2.8f)
@@ -803,7 +898,8 @@ fun SearchScreen(
                                         rem, it,
                                         Modifier.then(
                                             if (i == 0) Modifier.focusRequester(resultFocus) else Modifier
-                                        )
+                                        ),
+                                        onFocus = { on -> if (on) resultIdx = i }
                                     ) { onPick(it) }
                                 }
                             }
@@ -1166,6 +1262,7 @@ private fun SearchResultCard(
     rem: Rem,
     item: TvItem,
     modifier: Modifier,
+    onFocus: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit
 ) {
     var focus by remember { mutableStateOf(false) }
@@ -1190,7 +1287,7 @@ private fun SearchResultCard(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(rem.r(0.8f)))
             .background(Color(0xFF0D0D11))
-            .tvFocus(onClick = onClick) { focus = it }
+            .tvFocus(onClick = onClick) { focus = it; onFocus?.invoke(it) }
     ) {
         Box(
             Modifier
@@ -1263,9 +1360,9 @@ private fun SearchKeyboard(
             .border(1.dp, Color(0x17FFFFFF), RoundedCornerShape(rem.r(1.2f)))
             .padding(horizontal = rem.r(1.25f), vertical = rem.r(1.15f))
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("软键盘", color = Color(0x70FFFFFF), fontSize = rem.sp(0.92f))
-            Spacer(Modifier.width(rem.r(0.7f)))
+            Spacer(Modifier.weight(1f))
             Text(
                 "方向键移动 · 确认键输入",
                 color = Color(0x70FFFFFF),
@@ -1329,8 +1426,8 @@ private fun RowScope.SearchKey(
             .clip(RoundedCornerShape(rem.r(0.8f)))
             .background(
                 when {
+                    accent -> Color(0xFFF5F5F7)
                     focus -> Color.White
-                    accent -> Color(0x29FFFFFF)
                     else -> Color(0x16FFFFFF)
                 }
             )
@@ -1340,7 +1437,7 @@ private fun RowScope.SearchKey(
     ) {
         Text(
             label,
-            color = if (focus) Color(0xFF101013) else Color(0xE6FFFFFF),
+            color = if (accent || focus) Color(0xFF101013) else Color(0xE6FFFFFF),
             fontSize = rem.sp(0.95f),
             fontWeight = FontWeight.Medium,
             maxLines = 1
@@ -2172,28 +2269,70 @@ fun LiveScreen(rem: Rem, engine: DataEngine) {
 
 /* ---------------- 云盘（WebDAV） ---------------- */
 
-data class DavEntry(val name: String, val url: String, val path: String, val isDir: Boolean, val ext: String)
+data class DavEntry(
+    val name: String,
+    val url: String,
+    val path: String,
+    val isDir: Boolean,
+    val ext: String,
+    val size: Long
+)
 
+private fun fmtSize(n: Long): String = when {
+    n >= 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", n / 1073741824.0)
+    n >= 1L shl 20 -> String.format(java.util.Locale.US, "%.1f MB", n / 1048576.0)
+    n >= 1L shl 10 -> String.format(java.util.Locale.US, "%.0f KB", n / 1024.0)
+    n > 0 -> "$n B"
+    else -> ""
+}
+
+/** 首页首张剧照的低清位图：云盘页磨砂墙、搜索浮层背后的虚化底都用它 */
 @Composable
-fun DriveScreen(rem: Rem, engine: DataEngine) {
+private fun rememberHeroWall(library: Library): androidx.compose.ui.graphics.ImageBitmap? {
     val ctx = LocalContext.current
+    val wall = library.heroSlides.firstOrNull()?.backdrop ?: ""
+    return remember(wall) {
+        if (wall.isEmpty()) null else runCatching {
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+            ctx.assets.open("web/" + wall.removePrefix("/")).use {
+                android.graphics.BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap()
+            }
+        }.getOrNull()
+    }
+}
+
+/** 云盘页：旧版是「磨砂底 + 云盘标题 + WebDAV 连接卡 + 面包屑列表」（screens.css .dav-*） */
+@Composable
+fun DriveScreen(rem: Rem, engine: DataEngine, library: Library) {
+    val ctx = LocalContext.current
+    val act = ctx as? Activity
     var path by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf<List<DavEntry>>(emptyList()) }
     var auth by remember { mutableStateOf("") }
+    var base by remember { mutableStateOf("") }
+    var davUrl by remember { mutableStateOf("") }
+    var davUser by remember { mutableStateOf("") }
+    var davPass by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     val firstFocus = remember { FocusRequester() }
     val actionFocus = remember { FocusRequester() }
+    val upFocus = remember { FocusRequester() }
     var tick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(entries, loading, error) {
-        if (!loading) {
-            kotlinx.coroutines.delay(180)
-            runCatching {
-                if (entries.isNotEmpty()) firstFocus.requestFocus()
-                else actionFocus.requestFocus()
-            }
-        }
+    val ready = davUrl.startsWith("http://", true) || davUrl.startsWith("https://", true)
+    val playable = setOf("mp4", "mkv", "avi", "mov", "flv", "ts", "m3u8", "webm", "m4v")
+
+    /* 设置里的 WebDAV 三项：卡片上要显示，按钮也直接改这份 */
+    fun syncPrefs(p: JSONObject?) {
+        if (p == null) return
+        davUrl = p.optString("davUrl", davUrl)
+        davUser = p.optString("davUser", davUser)
+        davPass = p.optString("davPass", davPass)
+    }
+
+    LaunchedEffect(Unit) {
+        engine.request("prefs") { obj -> syncPrefs(obj.optJSONObject("prefs")) }
     }
 
     LaunchedEffect(path, tick) {
@@ -2206,23 +2345,39 @@ fun DriveScreen(rem: Rem, engine: DataEngine) {
                 return@request
             }
             auth = obj.optString("auth")
+            base = obj.optString("base")
             val arr = obj.optJSONArray("entries")
             val list = mutableListOf<DavEntry>()
             if (arr != null) {
                 for (i in 0 until arr.length()) {
                     val e = arr.optJSONObject(i) ?: continue
+                    val isDir = e.optBoolean("isDir")
+                    val ext = e.optString("ext")
+                    /* 旧版只列文件夹 + 可播放的视频，其它文件不占行 */
+                    if (!isDir && !playable.contains(ext.lowercase())) continue
                     list.add(
                         DavEntry(
                             name = e.optString("name"),
                             url = e.optString("url"),
                             path = e.optString("path"),
-                            isDir = e.optBoolean("isDir"),
-                            ext = e.optString("ext")
+                            isDir = isDir,
+                            ext = ext,
+                            size = e.optLong("size")
                         )
                     )
                 }
             }
             entries = list
+        }
+    }
+
+    LaunchedEffect(entries, loading, error, ready) {
+        if (!loading && ready) {
+            kotlinx.coroutines.delay(200)
+            runCatching {
+                if (entries.isNotEmpty() && error.isEmpty()) firstFocus.requestFocus()
+                else actionFocus.requestFocus()
+            }
         }
     }
 
@@ -2235,78 +2390,454 @@ fun DriveScreen(rem: Rem, engine: DataEngine) {
         ctx.startActivity(i)
     }
 
-    val playable = setOf("mp4", "mkv", "avi", "mov", "flv", "ts", "m3u8", "webm", "m4v")
-
-    Box(Modifier.fillMaxSize()) {
-        when {
-            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                LoadingBox(rem, "正在读取云盘…")
-            }
-            error.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error, color = Tok.t3, fontSize = rem.sp(1.2f))
-                    Spacer(Modifier.height(rem.r(0.5f)))
-                    Text(
-                        "到 设置 → 直播与云盘 填写 WebDAV 地址、账号、密码",
-                        color = Tok.t4,
-                        fontSize = rem.sp(0.9f)
-                    )
-                    Spacer(Modifier.height(rem.r(1.6f)))
-                    ActionPill(rem, "重试", Modifier.focusRequester(actionFocus)) { tick++ }
-                }
-            }
-            entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("这个文件夹是空的", color = Tok.t3, fontSize = rem.sp(1.2f))
-                    Spacer(Modifier.height(rem.r(1.6f)))
-                    ActionPill(rem, "重试", Modifier.focusRequester(actionFocus)) { tick++ }
-                }
-            }
-            else -> LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                modifier = Modifier.fillMaxSize().padding(start = rem.r(3f), end = rem.r(3f), top = rem.r(8.6f)),
-                horizontalArrangement = Arrangement.spacedBy(rem.r(1.2f)),
-                verticalArrangement = Arrangement.spacedBy(rem.r(1.2f))
-            ) {
-                items(entries.size) { i ->
-                    val e = entries[i]
-                    var focus by remember(i, path) { mutableStateOf(false) }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(rem.r(4.6f))
-                            .clip(RoundedCornerShape(rem.r(0.7f)))
-                            .background(if (focus) Tok.invertBg else Tok.hudGlass)
-                            .border(
-                                1.dp,
-                                if (focus) Color.Transparent else Tok.hudLine,
-                                RoundedCornerShape(rem.r(0.7f))
-                            )
-                            .then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier)
-                            .tvFocus(onClick = {
-                                if (e.isDir) path = e.path
-                                else if (playable.contains(e.ext.lowercase())) play(e.url, e.name)
-                            }) { focus = it }
-                            .padding(horizontal = rem.r(1.2f)),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Column {
-                            Text(
-                                e.name,
-                                color = if (focus) Tok.invertInk else Tok.ink,
-                                fontSize = rem.sp(1.0f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                if (e.isDir) "文件夹" else e.ext.uppercase(),
-                                color = if (focus) Color(0x99000000) else Tok.t4,
-                                fontSize = rem.sp(0.76f)
-                            )
-                        }
+    fun editPref(key: String, title: String, hint: String, value: String, mask: Boolean = false) {
+        act?.let {
+            NativeInput.show(it, title, hint, value, "") { text ->
+                if (text != null) {
+                    engine.request(
+                        "savePrefs",
+                        JSONObject().put("patch", JSONObject().put(key, text))
+                    ) { obj ->
+                        syncPrefs(obj.optJSONObject("prefs"))
+                        if (key == "davUrl") path = ""
+                        tick++
                     }
                 }
             }
         }
     }
+
+    @Composable
+    fun chip(label: String, primary: Boolean, requester: FocusRequester? = null, onClick: () -> Unit) {
+        var focus by remember { mutableStateOf(false) }
+        Box(
+            Modifier
+                .height(rem.r(2.7f))
+                .clip(RoundedCornerShape(percent = 50))
+                .background(
+                    when {
+                        primary || focus -> Color.White
+                        else -> Color(0x17FFFFFF)
+                    }
+                )
+                .border(
+                    1.dp,
+                    if (primary || focus) Color.Transparent else Color(0x2EFFFFFF),
+                    RoundedCornerShape(percent = 50)
+                )
+                .then(if (requester != null) Modifier.focusRequester(requester) else Modifier)
+                .tvFocus(onClick = onClick) { focus = it }
+                .padding(horizontal = rem.r(1.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                label,
+                color = if (primary || focus) Tok.invertInk else Color(0xC2FFFFFF),
+                fontSize = rem.sp(0.88f),
+                fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1
+            )
+        }
+    }
+
+    /* 底色：旧版 #screen-drive::before 的四层径向光晕 + 158° 深色渐变；
+       最底下垫一张首页轮播剧照的低清缩图（旧版 drive-wall 就是这张图，
+       缩图拉满全屏自带「磨砂」效果，不依赖 GPU 模糊） */
+    Box(Modifier.fillMaxSize()) {
+        val wallArt = rememberHeroWall(library)
+        if (wallArt != null) {
+            Image(
+                wallArt,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = 0.55f
+                        scaleX = 1.12f
+                        scaleY = 1.12f
+                    },
+                contentScale = ContentScale.Crop
+            )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xD907080C), Color(0xA6080A10),
+                        Color(0xCC0A0C12), Color(0xEB07080C)
+                    )
+                )
+            )
+            drawRect(
+                Brush.linearGradient(
+                    colors = listOf(Color(0x660A0C12), Color(0x0010141C), Color(0x9907080C)),
+                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                    end = androidx.compose.ui.geometry.Offset(size.width, size.height)
+                )
+            )
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color(0x4D6084FF), Color(0x006084FF)),
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.10f, 0f),
+                    radius = size.width * 0.62f
+                )
+            )
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color(0x1FA8F73C), Color(0x00A8F73C)),
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.94f, size.height * 0.04f),
+                    radius = size.width * 0.46f
+                )
+            )
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color(0x2EFF6CA6), Color(0x00FF6CA6)),
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.76f, size.height),
+                    radius = size.width * 0.58f
+                )
+            )
+        }
+
+        Column(
+            Modifier.fillMaxSize()
+                /* .drive：padding 10.5rem var(--safe-x) 6vh */
+                .padding(start = rem.r(3f), end = rem.r(3f), top = rem.r(10.5f))
+        ) {
+            Text(
+                "云盘",
+                color = Tok.ink,
+                fontSize = rem.sp(3.1f),
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.04.em
+            )
+            Text(
+                "WebDAV · 飞牛 NAS 私人片库，原码率直连硬解",
+                modifier = Modifier.padding(top = rem.r(0.6f)),
+                color = Color(0x85FFFFFF),
+                fontSize = rem.sp(1.12f)
+            )
+
+            /* ── 连接卡（.dav-card：1.8rem 圆角、1.8/2rem 内距、厚玻璃） ── */
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = rem.r(2.4f))
+                    .clip(RoundedCornerShape(rem.r(1.8f)))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0x24FFFFFF), Color(0x0FFFFFFF))
+                        )
+                    )
+                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(rem.r(1.8f)))
+                    .padding(horizontal = rem.r(2f), vertical = rem.r(1.8f))
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(rem.r(3.8f))
+                            .clip(RoundedCornerShape(rem.r(1.15f)))
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(0x52A8F73C), Color(0x1AA8F73C), Color(0x0DFFFFFF)),
+                                    center = androidx.compose.ui.geometry.Offset(rem.r(0.84f).value, 0f),
+                                    radius = rem.r(4.56f).value
+                                )
+                            )
+                            .border(1.dp, Color(0x47A8F73C), RoundedCornerShape(rem.r(1.15f))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (ready) CloudGlyph(rem.r(1.6f), Color(0xFFC9FF7D))
+                        else KeyGlyph(rem.r(1.6f), Color(0xFFC9FF7D))
+                    }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .padding(start = rem.r(1.3f), end = rem.r(1.2f))
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "WebDAV",
+                                color = Color(0xEBFFFFFF),
+                                fontSize = rem.sp(1.42f),
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.01.em
+                            )
+                            if (ready) {
+                                Box(
+                                    Modifier
+                                        .padding(start = rem.r(0.75f))
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(Color(0x1FA8F73C))
+                                        .border(1.dp, Color(0x47A8F73C), RoundedCornerShape(percent = 50))
+                                        .padding(horizontal = rem.r(0.62f), vertical = rem.r(0.2f))
+                                ) {
+                                    Text(
+                                        "飞牛 NAS",
+                                        color = Color(0xFFC9FF7D),
+                                        fontSize = rem.sp(0.74f),
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.08.em
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            Modifier
+                                .padding(top = rem.r(0.55f))
+                                .clip(RoundedCornerShape(rem.r(0.55f)))
+                                .background(Color(0x38000000))
+                                .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(rem.r(0.55f)))
+                                .padding(horizontal = rem.r(0.75f), vertical = rem.r(0.3f))
+                        ) {
+                            Text(
+                                (if (ready) davUrl else "尚未配置 WebDAV 地址").ifEmpty { "尚未配置 WebDAV 地址" },
+                                color = Color(0x80FFFFFF),
+                                fontSize = rem.sp(0.9f),
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(rem.r(0.7f)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        chip("地址", false) { editPref("davUrl", "WebDAV 地址", "http://192.168.1.10:5005/", davUrl) }
+                        chip("账号", false) { editPref("davUser", "WebDAV 账号", "留空表示匿名", davUser) }
+                        chip("密码", false) { editPref("davPass", "WebDAV 密码", "只保存在本机", davPass) }
+                        chip(if (ready) "连接 / 刷新" else "连接", true, actionFocus) { tick++ }
+                    }
+                }
+                Text(
+                    if (ready) "支持 MP4 / MKV / TS / HLS 直连播放，账号密码只保存在本机"
+                    else "填入地址后可浏览 NAS 目录，片源交给 Media3 硬解播放",
+                    modifier = Modifier.padding(top = rem.r(1f)),
+                    color = Color(0x80FFFFFF),
+                    fontSize = rem.sp(0.88f),
+                    lineHeight = rem.sp(1.4f)
+                )
+            }
+
+            /* ── 目录面板（.dav-browser）：外层玻璃 + 面包屑 + 行式列表 ── */
+            if (ready) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(top = rem.r(1.6f), bottom = rem.r(1.4f))
+                        .clip(RoundedCornerShape(rem.r(1.8f)))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0x21FFFFFF), Color(0x0DFFFFFF))
+                            )
+                        )
+                        .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(rem.r(1.8f)))
+                ) {
+                    /* 面包屑：上一级 chip · 路径 · 项数 */
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0x0DFFFFFF), Color(0x00FFFFFF))
+                                )
+                            )
+                            .padding(horizontal = rem.r(1.25f), vertical = rem.r(1f)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        chip("上一级", false, upFocus) {
+                            if (path.isNotEmpty()) path = path.substringBeforeLast('/', "")
+                        }
+                        Text(
+                            "/" + path,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = rem.r(1.2f)),
+                            color = Color(0xC2FFFFFF),
+                            fontSize = rem.sp(0.94f),
+                            letterSpacing = 0.02.em,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(Color(0x17FFFFFF))
+                                .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(percent = 50))
+                                .padding(horizontal = rem.r(0.62f), vertical = rem.r(0.22f))
+                        ) {
+                            Text(
+                                "${entries.size} 项",
+                                color = Color(0x80FFFFFF),
+                                fontSize = rem.sp(0.8f)
+                            )
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
+                    when {
+                        loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            LoadingBox(rem, "正在读取 WebDAV 目录…")
+                        }
+                        error.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                error,
+                                modifier = Modifier.padding(horizontal = rem.r(2f)),
+                                color = Color(0xFFFF9A8A),
+                                fontSize = rem.sp(1f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CloudGlyph(rem.r(2.6f), Color(0x66FFFFFF))
+                                Spacer(Modifier.height(rem.r(0.9f)))
+                                Text(
+                                    "空文件夹 · 可返回上一级",
+                                    color = Color(0x66FFFFFF),
+                                    fontSize = rem.sp(1.05f)
+                                )
+                            }
+                        }
+                        else -> LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(rem.r(0.55f)),
+                            verticalArrangement = Arrangement.spacedBy(rem.r(0.3f))
+                        ) {
+                            items(entries.size) { i ->
+                                val e = entries[i]
+                                var focus by remember(path, i) { mutableStateOf(false) }
+                                val scale by animateFloatAsState(
+                                    targetValue = if (focus) 1.006f else 1f,
+                                    animationSpec = tween(150),
+                                    label = "davRow"
+                                )
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                                        .clip(RoundedCornerShape(rem.r(1.05f)))
+                                        .background(if (focus) Color.White else Color(0x0DFFFFFF))
+                                        .border(
+                                            1.dp,
+                                            if (focus) Color.Transparent else Color(0x1AFFFFFF),
+                                            RoundedCornerShape(rem.r(1.05f))
+                                        )
+                                        .then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                                        .tvFocus(onClick = {
+                                            if (e.isDir) path = e.path else play(e.url, e.name)
+                                        }) { focus = it }
+                                        .padding(horizontal = rem.r(1f), vertical = rem.r(0.8f)),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(rem.r(2.7f))
+                                            .clip(RoundedCornerShape(rem.r(0.8f)))
+                                            .background(if (focus) Color(0x12000000) else Color(0x1FFFFFFF))
+                                            .border(
+                                                1.dp,
+                                                if (focus) Color(0x0F000000) else Color(0x1AFFFFFF),
+                                                RoundedCornerShape(rem.r(0.8f))
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        val ink = if (focus) Color(0xB30D0D0F) else Color(0xC2FFFFFF)
+                                        if (e.isDir) CloudGlyph(rem.r(1.18f), ink)
+                                        else PlayGlyph(rem.r(1.05f), ink)
+                                    }
+                                    Column(
+                                        Modifier
+                                            .weight(1f)
+                                            .padding(start = rem.r(1.05f), end = rem.r(1.05f))
+                                    ) {
+                                        Text(
+                                            e.name,
+                                            color = if (focus) Tok.invertInk else Color(0xEBFFFFFF),
+                                            fontSize = rem.sp(1.04f),
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            if (e.isDir) "文件夹"
+                                            else listOf(fmtSize(e.size), e.ext.uppercase())
+                                                .filter { it.isNotEmpty() }.joinToString(" · "),
+                                            modifier = Modifier.padding(top = rem.r(0.2f)),
+                                            color = if (focus) Color(0x8C0D0D0F) else Color(0x80FFFFFF),
+                                            fontSize = rem.sp(0.84f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        if (e.isDir) "›" else "▶",
+                                        modifier = Modifier.width(rem.r(1.05f)),
+                                        color = if (focus) Color(0x8C0D0D0F) else Color(0x57FFFFFF),
+                                        fontSize = rem.sp(if (e.isDir) 1.2f else 0.8f),
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text(
+                "ⓘ 地址示例：http://192.168.1.10:5005/（飞牛 NAS 默认 WebDAV 端口 5005）；建议使用局域网 HTTP 或带有效证书的 HTTPS。",
+                modifier = Modifier.padding(top = rem.r(1.4f), bottom = rem.r(1.2f)),
+                color = Color(0x80FFFFFF),
+                fontSize = rem.sp(0.88f),
+                lineHeight = rem.sp(1.4f)
+            )
+        }
+    }
 }
+
+/** 云朵图标（连接卡左上） */
+@Composable
+private fun CloudGlyph(size: androidx.compose.ui.unit.Dp, color: Color) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val sw = w * 0.09f
+        drawCircle(color, w * 0.17f, androidx.compose.ui.geometry.Offset(w * 0.32f, w * 0.46f), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+        drawCircle(color, w * 0.23f, androidx.compose.ui.geometry.Offset(w * 0.53f, w * 0.38f), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+        drawCircle(color, w * 0.15f, androidx.compose.ui.geometry.Offset(w * 0.73f, w * 0.50f), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(w * 0.30f, w * 0.64f),
+            androidx.compose.ui.geometry.Offset(w * 0.74f, w * 0.64f),
+            sw,
+            androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
+}
+
+/** 钥匙图标（未配置地址时） */
+@Composable
+private fun KeyGlyph(size: androidx.compose.ui.unit.Dp, color: Color) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val sw = w * 0.1f
+        drawCircle(color, w * 0.2f, androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.36f), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(w * 0.42f, w * 0.50f),
+            androidx.compose.ui.geometry.Offset(w * 0.82f, w * 0.90f),
+            sw,
+            androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(w * 0.66f, w * 0.74f),
+            androidx.compose.ui.geometry.Offset(w * 0.56f, w * 0.84f),
+            sw,
+            androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
+}
+
+

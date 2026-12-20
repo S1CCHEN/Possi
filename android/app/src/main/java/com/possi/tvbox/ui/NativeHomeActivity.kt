@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -63,7 +64,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.Offset
@@ -83,6 +88,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +98,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -250,6 +257,10 @@ private fun NativeRoot(
 ) {
     var route by remember { mutableStateOf(if (startRoute.isNotEmpty()) startRoute else "home") }
     var lastMain by remember { mutableStateOf("home") }
+    /* 详情 / 搜索各自记「我从哪来」：从搜索结果点进去的详情，返回要回搜索，
+       而不是被 lastMain 一把带回首页 */
+    var detailBack by remember { mutableStateOf("home") }
+    var searchBack by remember { mutableStateOf("home") }
     var detailId by remember { mutableStateOf("") }
     var searchKw by remember { mutableStateOf(startKw) }
     var sourceText by remember { mutableStateOf("连接中…") }
@@ -302,28 +313,28 @@ private fun NativeRoot(
     Box(Modifier.fillMaxSize().background(Tok.bg)) {
         when (route) {
             "home" -> HomeScreen(rem, library, rows) { item ->
-                lastMain = "home"; detailId = item.id; route = "detail"
+                lastMain = "home"; detailBack = "home"; detailId = item.id; route = "detail"
             }
             "hall" -> HallScreen(rem, engine) { item ->
-                lastMain = "hall"; detailId = item.id; route = "detail"
+                lastMain = "hall"; detailBack = "hall"; detailId = item.id; route = "detail"
             }
             "live" -> LiveScreen(rem, engine)
-            "drive" -> DriveScreen(rem, engine)
+            "drive" -> DriveScreen(rem, engine, library)
             "music" -> MusicScreen(rem, engine)
             "settings" -> SettingsScreen(
                 rem, engine, settingsTab,
                 onClose = { route = lastMain }
             ) { p -> onPrefs(p) }
             "search" -> SearchScreen(
-                rem, engine,
+                rem, engine, library,
                 initialKw = searchKw,
-                onBack = { route = lastMain },
-                onPick = { item -> detailId = item.id; route = "detail" }
+                onBack = { route = searchBack },
+                onPick = { item -> detailBack = "search"; detailId = item.id; route = "detail" }
             )
             "detail" -> DetailScreen(
                 rem, engine, detailId,
-                onSearch = { kw -> searchKw = kw; route = "search" },
-                onBack = { route = lastMain }
+                onSearch = { kw -> searchKw = kw; searchBack = "detail"; route = "search" },
+                onBack = { route = detailBack }
             )
         }
 
@@ -334,7 +345,7 @@ private fun NativeRoot(
                 current = route,
                 sourceText = sourceText,
                 onNav = { navigated = true; route = it },
-                onSearch = { navigated = true; lastMain = route; searchKw = ""; route = "search" },
+                onSearch = { navigated = true; lastMain = route; searchBack = route; searchKw = ""; route = "search" },
                 onSettings = { navigated = true; lastMain = route; settingsTab = 0; route = "settings" },
                 onSources = { navigated = true; lastMain = route; settingsTab = 2; route = "settings" }
             )
@@ -750,6 +761,19 @@ private fun HomeRail(
     upTarget: androidx.compose.ui.focus.FocusRequester? = null
 ) {
     val rowState = rememberLazyListState()
+    /* 横向焦点自己管：LazyRow 只组装屏幕内的卡，按到最右那张后，
+       Compose 的二维焦点搜索会去找「右上方」的顶栏搜索圆，看着就是光标乱跳。
+       这里左右键只在本行走，下一张没上屏就先滚一格再交焦点，和旧版 focus.js 一致。 */
+    val focusReqs = remember(rail.items.size) {
+        List(rail.items.size) { FocusRequester() }
+    }
+    var focusIdx by remember { mutableIntStateOf(0) }
+    val rowScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val stepPx = with(density) { (rem.r(13.45f) + rem.r(3.4f)).toPx() }
+    /* 行内滚动只留一个在跑：连按右键时如果每次 keydown 都起一个 animateScrollBy，
+       几个动画叠在一起会把行来回拉，表现就是「按一下抖一下」 */
+    var railJob by remember { mutableStateOf<Job?>(null) }
     /* 横向滚动时把右边还没进来的 3 张先拉下来（走同一套缓存/闸门），滚过去就是现成的 */
     LaunchedEffect(rowState, rail.items.size) {
         snapshotFlow { rowState.firstVisibleItemIndex }.collectLatest { first ->
@@ -770,7 +794,36 @@ private fun HomeRail(
     )
     LazyRow(
         state = rowState,
-        modifier = Modifier.padding(bottom = rem.r(0.55f)),
+        modifier = Modifier
+            .padding(bottom = rem.r(0.55f))
+            .onKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (e.key != Key.DirectionLeft && e.key != Key.DirectionRight) {
+                    return@onKeyEvent false
+                }
+                val dir = if (e.key == Key.DirectionRight) 1 else -1
+                val next = focusIdx + dir
+                if (next !in rail.items.indices) return@onKeyEvent true
+                val visible = rowState.layoutInfo.visibleItemsInfo.any { it.index == next }
+                if (visible && runCatching { focusReqs[next].requestFocus() }.isSuccess) {
+                    focusIdx = next
+                    return@onKeyEvent true
+                }
+                /* 先把上一段滚动停掉再滚：连按时多个 animateScrollBy 会叠着拉，
+                   行看着就是来回抖。这里始终只留一个滚动作业 */
+                railJob?.cancel()
+                railJob = rowScope.launch {
+                    runCatching { rowState.animateScrollBy(if (dir > 0) stepPx else -stepPx) }
+                    repeat(10) {
+                        if (runCatching { focusReqs[next].requestFocus() }.isSuccess) {
+                            focusIdx = next
+                            return@launch
+                        }
+                        delay(35)
+                    }
+                }
+                true
+            },
         /* 网页版 #screen-home .rail-track：padding 2.6rem 2.1rem .25rem 5.3rem、gap 3.4rem。
            左侧 5.3rem 是序号槽，右 2.1rem 让最后一张不贴边 */
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
@@ -783,14 +836,17 @@ private fun HomeRail(
     ) {
         items(rail.items.size, key = { rail.items[it].id }) { i ->
             var m: androidx.compose.ui.Modifier =
-                androidx.compose.ui.Modifier.width(rem.r(13.45f))
+                androidx.compose.ui.Modifier.width(rem.r(13.45f)).focusRequester(focusReqs[i])
             if (i == 0) {
                 if (firstFocus != null) m = m.focusRequester(firstFocus)
                 if (upTarget != null) {
                     m = m.focusProperties { up = upTarget }
                 }
             }
-            HomePosterCard(rem, rail.items[i], i, m) { onPick(rail.items[i]) }
+            HomePosterCard(
+                rem, rail.items[i], i, m,
+                onFocus = { if (it) focusIdx = i }
+            ) { onPick(rail.items[i]) }
         }
     }
 }

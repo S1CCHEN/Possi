@@ -1432,10 +1432,11 @@ window.PossiAPI = (function () {
     if (cfg.exact !== undefined) SEARCH_CFG.exact = !!cfg.exact;
   }
 
-  /** 精确匹配过滤：去掉 HTML 标签后按空格拆词，片名必须包含所有词 */
+  /** 精确匹配过滤：去掉 HTML 标签后按空白/全角标点拆词，片名必须包含所有词 */
   function filterExact(items, kw) {
     var terms = String(kw || '').toLowerCase().replace(/<[^>]+>/g, ' ')
-      .split(/\s+/).filter(function (x) { return !!x; });
+      .split(/[\s\u3000,，、;；:：·•\-—《》【】\[\]()（）!！?？"'“”‘’]+/)
+      .filter(function (x) { return !!x; });
     if (!terms.length) return items || [];
     return (items || []).filter(function (it) {
       var t = String((it && it.title) || '').toLowerCase();
@@ -1446,9 +1447,85 @@ window.PossiAPI = (function () {
     });
   }
 
+  /* 关键词容错：用户输入常带全角逗号 / 空格（「鬼灭之刃，猗窝座再袭」），
+     CMS 的 LIKE 按整串匹配会直接 0 结果。拆成若干候选依次兜底：
+     原文 → 空格连写 → 去标点连写 → 最长一段（最有辨识度的副标题/片名）→ 首段。
+     正常单词查询只返回原文一个候选，不多发请求。 */
+  function kwVariants(kw) {
+    var raw = String(kw || '').replace(/^\s+|\s+$/g, '');
+    if (!raw) return [''];
+    var parts = raw.split(/[\s\u3000,，、;；:：·•\-—《》【】\[\]()（）!！?？"'“”‘’]+/)
+      .filter(function (x) { return !!x; });
+    var out = [];
+    function add(x) {
+      x = String(x || '').replace(/^\s+|\s+$/g, '');
+      if (x && out.indexOf(x) < 0) out.push(x);
+    }
+    add(raw);
+    if (parts.length > 1) {
+      add(parts.join(' '));
+      add(parts.join(''));
+      var longest = parts.slice().sort(function (a, b) { return b.length - a.length; })[0];
+      add(longest);
+      add(parts[0]);
+    } else {
+      var core = raw.replace(/剧场版|劇場版|电影版|电影|电视剧|全集|在线观看|高清|蓝光|国语|粤语|中字/g, ' ')
+        .replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+      if (core && core !== raw) add(core);
+    }
+    return out.slice(0, 5);
+  }
+
+  /** 豆瓣联想：把用户的口语/缺字查询纠正成官方片名（排序与「最佳匹配」用）。
+      先试原文，没结果再用拆出来的核心词（如「猗窝座再袭」）试一次。 */
+  function doubanSuggest(kw) {
+    var vars = kwVariants(kw);
+    function one(q) {
+      var url = 'https://movie.douban.com/j/subject_suggest?q=' + encodeURIComponent(q);
+      return httpText(url, UA_BROWSER, 6).then(function (text) {
+        var list = parseLooseJson(text) || [];
+        if (!Array.isArray(list)) return [];
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+          var c = list[i] || {};
+          var title = String(c.title || '').replace(/^\s+|\s+$/g, '');
+          if (!title) continue;
+          out.push({
+            id: String(c.id || ''),
+            title: title,
+            year: String(c.year || ''),
+            type: String(c.type || ''),
+            subTitle: String(c.sub_title || '')
+          });
+        }
+        return out.slice(0, 6);
+      }).catch(function () { return []; });
+    }
+    // 依次尝试每个候选词，命中即停（口语查询往往要试到「核心段」才有结果）
+    var qi = 0;
+    function next() {
+      if (qi >= vars.length) return Promise.resolve([]);
+      var pick = vars[qi++];
+      return one(pick).then(function (r) { return r.length ? r : next(); });
+    }
+    return next();
+  }
+
+  /** 单站点按候选词依次搜，命中即停；网络错误不换词重试（避免死站点放大请求） */
+  function searchSiteVariants(site, variants, idx) {
+    return searchOne(site, variants[idx]).then(function (g) {
+      if (g && g.items && g.items.length) return g;
+      if (g && g.error) return g;
+      if (idx + 1 < variants.length) return searchSiteVariants(site, variants, idx + 1);
+      return g;
+    });
+  }
+
   /** sites: 额外要搜的站点；onGroup: 每搜完一个站点就回调一次（边搜边出结果）
-      onProgress: 有站点完成/出错时回调 {done,total,site}；缓存命中会一次性回调满进度 */
-  function aggregateSearch(kw, sites, onGroup, onProgress) {
+      onProgress: 有站点完成/出错时回调 {done,total,site}；缓存命中会一次性回调满进度
+      shouldAbort: 可选，返回 true 表示这次搜索已被新关键词取代 → 不再派发后面的站点、不再回调、结果不入缓存 */
+  function aggregateSearch(kw, sites, onGroup, onProgress, shouldAbort) {
+    function aborted() { try { return !!(shouldAbort && shouldAbort()); } catch (e) { return false; } }
     /* 同一个关键词 2 分钟内再搜，直接拿缓存先上屏：
        电视上反复搜索很常见，没必要每次把几十个站点再问一遍。
        缓存键带精确/模糊模式，切模式后不吃旧结果。 */
@@ -1456,6 +1533,7 @@ window.PossiAPI = (function () {
     var ck = String(kw || '').toLowerCase() + (exact ? '|exact' : '');
     var hit = SEARCH_CACHE[ck];
     if (hit && Date.now() - hit.t < 120000 && hit.groups.length) {
+      if (aborted()) return Promise.resolve([]);
       if (onGroup) {
         hit.groups.forEach(function (g) {
           try { onGroup(g); } catch (e) { /* 渲染出错不影响其它站点 */ }
@@ -1507,14 +1585,17 @@ window.PossiAPI = (function () {
       }
     }
 
+    var branches = kwVariants(kw);
     /* 不要用 Promise.all 一把梭：spider 站点要跑加固包里的网络请求，
        慢的一个能拖到几十秒，整批结果全被它卡住 —— 谁先回来谁先上屏。 */
     function worker() {
+      if (aborted()) return Promise.resolve();
       if (next >= pool.length || Date.now() > deadline) return Promise.resolve();
       var site = pool[next];
       var idx = next;
       next++;
-      return searchOne(site, kw).then(function (g) {
+      return searchSiteVariants(site, branches, 0).then(function (g) {
+        if (aborted()) return Promise.resolve();
         g.order = idx;
         if (exact && g && g.items && g.items.length) {
           var before = g.items.length;
@@ -1538,6 +1619,7 @@ window.PossiAPI = (function () {
     var count = Math.min(LIMIT, pool.length);
     for (var w = 0; w < count; w++) workers.push(worker());
     return Promise.all(workers).then(function () {
+      if (aborted()) return [];
       var out = groups.filter(function (g) { return g && g.items && g.items.length; })
         .sort(function (a, b) { return a.order - b.order; });
       /* 只缓存有结果的，避免把「全部失败」也钉住 2 分钟 */
@@ -1786,6 +1868,8 @@ window.PossiAPI = (function () {
     doubanList: doubanList,
     doubanRows: doubanRows,
     hotSearchTitles: hotSearchTitles,
+    doubanSuggest: doubanSuggest,
+    kwVariants: kwVariants,
     doubanCast: doubanCast,
     hydratePics: hydratePics,
     imageDataUri: imageDataUri,
